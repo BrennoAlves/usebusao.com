@@ -1,4 +1,4 @@
-# BusTime
+# HorarioBus
 
 Sistema de horários de ônibus mobile-first com scraping automático.
 
@@ -110,10 +110,10 @@ Variáveis de ambiente (`.env`):
 ```env
 # Aplicação
 DEBUG=false
-APP_NAME=BusTime
+APP_NAME=HorarioBus
 
 # Banco de dados
-DATABASE_URL=sqlite+aiosqlite:///./bustime.db
+DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
 
 # Admin
 ADMIN_API_KEY=sua-chave-secreta

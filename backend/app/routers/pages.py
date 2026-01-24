@@ -151,7 +151,7 @@ async def home(request: Request, db: AsyncSession = Depends(get_db)):
             "empresas": empresas_data,
             "rotas_populares": rotas_populares,
             "mudancas_recentes": mudancas_recentes,
-            "page_title": "BusTime - Horários de Ônibus",
+            "page_title": "HorarioBus - Horários de Ônibus",
         }
     )
 
@@ -212,7 +212,7 @@ async def empresa_page(
             "request": request,
             "empresa": empresa,
             "rotas": rotas_data,
-            "page_title": f"{empresa.nome} - BusTime",
+            "page_title": f"{empresa.nome} - HorarioBus",
         }
     )
 
@@ -271,7 +271,7 @@ async def rota_page(
             "horarios_tabela": horarios_tabela,
             "max_linhas": max_linhas,
             "mudancas": mudancas,
-            "page_title": f"Rota {rota.numero} - {rota.nome} - BusTime",
+            "page_title": f"Rota {rota.numero} - {rota.nome} - HorarioBus",
         }
     )
 
@@ -318,6 +318,6 @@ async def busca_page(
             "request": request,
             "query": q,
             "resultados": resultados,
-            "page_title": f"Busca: {q} - BusTime" if q else "Busca - BusTime",
+            "page_title": f"Busca: {q} - HorarioBus" if q else "Busca - HorarioBus",
         }
     )

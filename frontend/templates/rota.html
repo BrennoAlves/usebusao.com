@@ -275,17 +275,17 @@
             });
 
             // Save preference to localStorage
-            const savedDirecao = localStorage.getItem('bustime_direcao_' + {{ rota.id }});
+            const savedDirecao = localStorage.getItem('horariobus_direcao_' + {{ rota.id }});
             if (savedDirecao === 'dir2') {
                 dir2Radio.checked = true;
                 dir2Radio.dispatchEvent(new Event('change'));
             }
 
             dir1Radio.addEventListener('change', function() {
-                localStorage.setItem('bustime_direcao_' + {{ rota.id }}, 'dir1');
+                localStorage.setItem('horariobus_direcao_' + {{ rota.id }}, 'dir1');
             });
             dir2Radio.addEventListener('change', function() {
-                localStorage.setItem('bustime_direcao_' + {{ rota.id }}, 'dir2');
+                localStorage.setItem('horariobus_direcao_' + {{ rota.id }}, 'dir2');
             });
         }
     });

@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan handler."""
     # Startup
     logger = get_logger()
-    logger.info("Starting BusTime application...")
+    logger.info("Starting HorarioBus application...")
     await init_db()
     logger.info("Database initialized")
 
@@ -33,7 +33,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    logger.info("Shutting down BusTime application...")
+    logger.info("Shutting down HorarioBus application...")
     stop_scheduler()
     await close_db()
     logger.info("Application shutdown complete")

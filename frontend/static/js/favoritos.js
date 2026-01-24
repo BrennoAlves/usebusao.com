@@ -1,10 +1,10 @@
 /**
- * BusTime - Favorites System
+ * HorarioBus - Favorites System
  * Manages route favorites using localStorage
  */
 
 const Favoritos = {
-    STORAGE_KEY: 'bustime_favoritos',
+    STORAGE_KEY: 'horariobus_favoritos',
 
     /**
      * Get all favorites from localStorage
@@ -29,7 +29,7 @@ const Favoritos = {
             localStorage.setItem(this.STORAGE_KEY, JSON.stringify(favorites));
             // Backup to cookie (for 30 days)
             const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
-            document.cookie = `bustime_fav_backup=${encodeURIComponent(JSON.stringify(favorites))};expires=${expires};path=/;SameSite=Lax`;
+            document.cookie = `horariobus_fav_backup=${encodeURIComponent(JSON.stringify(favorites))};expires=${expires};path=/;SameSite=Lax`;
         } catch (e) {
             console.error('Error saving favorites:', e);
         }
@@ -256,7 +256,7 @@ const Favoritos = {
      */
     markChangesSeen: function(rotaId) {
         try {
-            const key = `bustime_changes_seen_${rotaId}`;
+            const key = `horariobus_changes_seen_${rotaId}`;
             localStorage.setItem(key, new Date().toISOString());
         } catch (e) {
             console.error('Error marking changes as seen:', e);
@@ -271,7 +271,7 @@ const Favoritos = {
      */
     wereChangesSeen: function(rotaId, lastChange) {
         try {
-            const key = `bustime_changes_seen_${rotaId}`;
+            const key = `horariobus_changes_seen_${rotaId}`;
             const seenAt = localStorage.getItem(key);
             if (!seenAt) return false;
             return new Date(seenAt) >= new Date(lastChange);
@@ -289,7 +289,7 @@ const Favoritos = {
             const cookies = document.cookie.split(';');
             for (const cookie of cookies) {
                 const [name, value] = cookie.trim().split('=');
-                if (name === 'bustime_fav_backup' && value) {
+                if (name === 'horariobus_fav_backup' && value) {
                     try {
                         const backup = JSON.parse(decodeURIComponent(value));
                         if (Array.isArray(backup) && backup.length > 0) {

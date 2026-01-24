@@ -1,4 +1,4 @@
-# Memória de Desenvolvimento - BusTime
+# Memória de Desenvolvimento - HorarioBus
 
 > Documento de trabalho para servir como memória do projeto.
 > Última atualização: 2026-01-23 (atualizado com scraper Del Rei)
@@ -16,7 +16,7 @@
 
 ## 1. Visão Geral do Projeto
 
-**BusTime** é um sistema de horários de ônibus mobile-first com scraping automático. O objetivo é fornecer uma interface simples para consulta de horários de ônibus de diversas empresas, com atualizações automáticas semanais via web scraping.
+**HorarioBus** é um sistema de horários de ônibus mobile-first com scraping automático. O objetivo é fornecer uma interface simples para consulta de horários de ônibus de diversas empresas, com atualizações automáticas semanais via web scraping.
 
 ### Stack Tecnológica
 - **Backend**: FastAPI (Python 3.11+)
@@ -307,11 +307,11 @@ rota: Rota
 ```env
 # Aplicação
 DEBUG=false
-APP_NAME=BusTime
+APP_NAME=HorarioBus
 APP_VERSION=1.0.0
 
 # Banco de dados
-DATABASE_URL=sqlite+aiosqlite:///./bustime.db
+DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
 
 # API
 API_PREFIX=/api
@@ -324,7 +324,7 @@ RATE_LIMIT_WINDOW=60
 # Scraping
 SCRAPER_TIMEOUT=30
 SCRAPER_RETRY_ATTEMPTS=3
-SCRAPER_USER_AGENT=BusTime/1.0 (+https://bustime.app)
+SCRAPER_USER_AGENT=HorarioBus/1.0 (+https://horariobus.app)
 
 # Scheduler
 SCHEDULER_ENABLED=true
@@ -432,7 +432,7 @@ alembic upgrade head
 alembic downgrade -1
 
 # Ver logs
-tail -f logs/bustime.log
+tail -f logs/horariobus.log
 
 # Acessar admin (curl)
 curl -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/

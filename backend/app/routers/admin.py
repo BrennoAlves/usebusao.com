@@ -75,7 +75,7 @@ async def admin_dashboard(
                 "errors_7d": error_count,
             },
             "logs": logs,
-            "page_title": "Admin Dashboard - BusTime",
+            "page_title": "Admin Dashboard - HorarioBus",
         }
     )
 
@@ -130,7 +130,7 @@ async def admin_logs(
             "current_status": status,
             "page": page,
             "total_pages": total_pages,
-            "page_title": "Logs - Admin - BusTime",
+            "page_title": "Logs - Admin - HorarioBus",
         }
     )
 
@@ -153,7 +153,7 @@ async def admin_controles(
         {
             "request": request,
             "empresas": empresas,
-            "page_title": "Controles - Admin - BusTime",
+            "page_title": "Controles - Admin - HorarioBus",
         }
     )
 
