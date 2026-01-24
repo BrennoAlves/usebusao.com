@@ -1,0 +1,323 @@
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, Request, HTTPException
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from ..database import get_db
+from ..models import Empresa, Rota, Horario, MudancaHorario
+from ..services.diff import DiffService
+
+
+def _agrupar_horarios_tabela(horarios):
+    """
+    Agrupa horários por direção e período (úteis/sábado/domingo).
+
+    Detecta automaticamente os nomes das direções a partir das observações.
+
+    Returns dict with structure:
+    {
+        "direcoes": ["Saída da Cidade", "Saída do Trevo"],
+        "dir1": {"nome": "...", "uteis": [...], "sabado": [...], "domingo": [...]},
+        "dir2": {"nome": "...", "uteis": [...], "sabado": [...], "domingo": [...]}
+    }
+    """
+    # First, collect all unique direction names from observacao
+    direcoes_encontradas = set()
+    for h in horarios:
+        if h.observacao:
+            direcoes_encontradas.add(h.observacao.strip())
+
+    # Convert to sorted list
+    direcoes_lista = sorted(list(direcoes_encontradas))
+
+    # If no directions found, use defaults
+    if not direcoes_lista:
+        direcoes_lista = ["Saída da Cidade", "Saída do Trevo"]
+    elif len(direcoes_lista) == 1:
+        # Only one direction found
+        direcoes_lista.append("")
+
+    # Ensure we have at most 2 directions
+    direcoes_lista = direcoes_lista[:2]
+
+    resultado = {
+        "direcoes": direcoes_lista,
+        "dir1": {"nome": direcoes_lista[0] if direcoes_lista else "", "uteis": [], "sabado": [], "domingo": []},
+        "dir2": {"nome": direcoes_lista[1] if len(direcoes_lista) > 1 else "", "uteis": [], "sabado": [], "domingo": []},
+    }
+
+    for h in sorted(horarios, key=lambda x: x.hora):
+        # Determine direction based on observacao field
+        obs = (h.observacao or "").strip()
+
+        if obs == direcoes_lista[0]:
+            direcao = "dir1"
+        elif len(direcoes_lista) > 1 and obs == direcoes_lista[1]:
+            direcao = "dir2"
+        else:
+            # Default to first direction
+            direcao = "dir1"
+
+        # Determine period based on day of week
+        if h.dia_semana in [0, 1, 2, 3, 4]:  # Mon-Fri
+            periodo = "uteis"
+        elif h.dia_semana == 5:  # Saturday
+            periodo = "sabado"
+        else:  # Sunday/Holiday
+            periodo = "domingo"
+
+        hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, 'strftime') else str(h.hora)[:5]
+
+        # Avoid duplicates
+        if hora_str not in resultado[direcao][periodo]:
+            resultado[direcao][periodo].append(hora_str)
+
+    # Sort each list
+    for direcao in ["dir1", "dir2"]:
+        for periodo in ["uteis", "sabado", "domingo"]:
+            resultado[direcao][periodo].sort()
+
+    return resultado
+
+router = APIRouter()
+
+# Setup templates
+frontend_path = Path(__file__).parent.parent.parent.parent / "frontend"
+templates = Jinja2Templates(directory=frontend_path / "templates")
+
+
+@router.get("/", response_class=HTMLResponse)
+async def home(request: Request, db: AsyncSession = Depends(get_db)):
+    """Home page with search, favorites, popular routes and companies."""
+    # Get all active companies
+    query = select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)
+    result = await db.execute(query)
+    empresas = result.scalars().all()
+
+    # Get route counts
+    empresas_data = []
+    for empresa in empresas:
+        count_query = select(func.count(Rota.id)).where(
+            Rota.empresa_id == empresa.id,
+            Rota.ativa == True
+        )
+        count_result = await db.execute(count_query)
+        rotas_count = count_result.scalar() or 0
+
+        empresas_data.append({
+            "id": empresa.id,
+            "nome": empresa.nome,
+            "slug": empresa.slug,
+            "rotas_count": rotas_count,
+            "ultima_atualizacao": empresa.ultima_atualizacao,
+        })
+
+    # Get popular routes (routes with most schedules)
+    rotas_populares_query = (
+        select(Rota, Empresa, func.count(Horario.id).label('horarios_count'))
+        .join(Empresa, Rota.empresa_id == Empresa.id)
+        .outerjoin(Horario, Horario.rota_id == Rota.id)
+        .where(Rota.ativa == True)
+        .group_by(Rota.id, Empresa.id)
+        .having(func.count(Horario.id) > 0)
+        .order_by(func.count(Horario.id).desc())
+        .limit(6)
+    )
+    rotas_result = await db.execute(rotas_populares_query)
+    rotas_populares = [
+        {
+            "id": rota.id,
+            "numero": rota.numero,
+            "nome": rota.nome,
+            "empresa_nome": empresa.nome,
+            "empresa_slug": empresa.slug,
+            "horarios_count": count,
+        }
+        for rota, empresa, count in rotas_result.all()
+    ]
+
+    # Get recent changes
+    diff_service = DiffService(db)
+    mudancas_recentes = await diff_service.get_recent_changes(days=7, limit=5)
+
+    return templates.TemplateResponse(
+        "index.html",
+        {
+            "request": request,
+            "empresas": empresas_data,
+            "rotas_populares": rotas_populares,
+            "mudancas_recentes": mudancas_recentes,
+            "page_title": "BusTime - Horários de Ônibus",
+        }
+    )
+
+
+@router.get("/empresa/{slug}", response_class=HTMLResponse)
+async def empresa_page(
+    request: Request,
+    slug: str,
+    db: AsyncSession = Depends(get_db)
+):
+    """Company page with list of routes."""
+    # Get empresa
+    query = select(Empresa).where(Empresa.slug == slug)
+    result = await db.execute(query)
+    empresa = result.scalar_one_or_none()
+
+    if not empresa:
+        raise HTTPException(status_code=404, detail="Empresa não encontrada")
+
+    # Get routes with schedule count, filtering out empty routes
+    rotas_query = (
+        select(Rota, func.count(Horario.id).label('horarios_count'))
+        .outerjoin(Horario, Horario.rota_id == Rota.id)
+        .where(Rota.empresa_id == empresa.id, Rota.ativa == True)
+        .group_by(Rota.id)
+        .having(func.count(Horario.id) > 0)  # Filter out routes with no schedules
+        .order_by(Rota.numero)
+    )
+    rotas_result = await db.execute(rotas_query)
+    rotas = [row[0] for row in rotas_result.all()]
+
+    # Check for recent changes for each route
+    from datetime import datetime, timedelta
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+
+    rotas_data = []
+    for rota in rotas:
+        mudanca_query = select(func.count(MudancaHorario.id)).where(
+            MudancaHorario.rota_id == rota.id,
+            MudancaHorario.data >= seven_days_ago
+        )
+        mudanca_result = await db.execute(mudanca_query)
+        tem_mudancas = (mudanca_result.scalar() or 0) > 0
+
+        rotas_data.append({
+            "id": rota.id,
+            "numero": rota.numero,
+            "nome": rota.nome,
+            "origem": rota.origem,
+            "destino": rota.destino,
+            "tipo": rota.tipo,
+            "tem_mudancas_recentes": tem_mudancas,
+        })
+
+    return templates.TemplateResponse(
+        "empresa.html",
+        {
+            "request": request,
+            "empresa": empresa,
+            "rotas": rotas_data,
+            "page_title": f"{empresa.nome} - BusTime",
+        }
+    )
+
+
+@router.get("/rota/{rota_id}", response_class=HTMLResponse)
+async def rota_page(
+    request: Request,
+    rota_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """Route details page with schedules."""
+    # Get route with empresa
+    query = (
+        select(Rota)
+        .options(selectinload(Rota.empresa), selectinload(Rota.horarios))
+        .where(Rota.id == rota_id)
+    )
+    result = await db.execute(query)
+    rota = result.scalar_one_or_none()
+
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota não encontrada")
+
+    # Group schedules by direction and period (new structure)
+    horarios_tabela = _agrupar_horarios_tabela(rota.horarios)
+
+    # Calculate max rows needed for table display
+    max_linhas = max(
+        len(horarios_tabela["dir1"]["uteis"]),
+        len(horarios_tabela["dir1"]["sabado"]),
+        len(horarios_tabela["dir1"]["domingo"]),
+        len(horarios_tabela["dir2"]["uteis"]),
+        len(horarios_tabela["dir2"]["sabado"]),
+        len(horarios_tabela["dir2"]["domingo"]),
+        1  # At least 1 row
+    )
+
+    # Get recent changes
+    from datetime import datetime, timedelta
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+
+    mudancas_query = (
+        select(MudancaHorario)
+        .where(MudancaHorario.rota_id == rota_id, MudancaHorario.data >= seven_days_ago)
+        .order_by(MudancaHorario.data.desc())
+    )
+    mudancas_result = await db.execute(mudancas_query)
+    mudancas = mudancas_result.scalars().all()
+
+    return templates.TemplateResponse(
+        "rota.html",
+        {
+            "request": request,
+            "rota": rota,
+            "empresa": rota.empresa,
+            "horarios_tabela": horarios_tabela,
+            "max_linhas": max_linhas,
+            "mudancas": mudancas,
+            "page_title": f"Rota {rota.numero} - {rota.nome} - BusTime",
+        }
+    )
+
+
+@router.get("/busca", response_class=HTMLResponse)
+async def busca_page(
+    request: Request,
+    q: str = "",
+    db: AsyncSession = Depends(get_db)
+):
+    """Search page for routes."""
+    resultados = []
+
+    if q and len(q) >= 2:
+        # Search routes by number or name
+        search_term = f"%{q}%"
+        query = (
+            select(Rota)
+            .options(selectinload(Rota.empresa))
+            .where(
+                Rota.ativa == True,
+                (Rota.numero.ilike(search_term) | Rota.nome.ilike(search_term))
+            )
+            .order_by(Rota.numero)
+            .limit(50)
+        )
+        result = await db.execute(query)
+        rotas = result.scalars().all()
+
+        resultados = [
+            {
+                "id": rota.id,
+                "numero": rota.numero,
+                "nome": rota.nome,
+                "empresa_nome": rota.empresa.nome if rota.empresa else None,
+                "empresa_slug": rota.empresa.slug if rota.empresa else None,
+            }
+            for rota in rotas
+        ]
+
+    return templates.TemplateResponse(
+        "busca.html",
+        {
+            "request": request,
+            "query": q,
+            "resultados": resultados,
+            "page_title": f"Busca: {q} - BusTime" if q else "Busca - BusTime",
+        }
+    )

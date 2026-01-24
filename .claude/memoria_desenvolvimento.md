@@ -1,0 +1,560 @@
+# Memória de Desenvolvimento - BusTime
+
+> Documento de trabalho para servir como memória do projeto.
+> Última atualização: 2026-01-23 (atualizado com scraper Del Rei)
+
+---
+
+## REGRAS DE OURO
+
+1. **SEMPRE verificar a estrutura real do projeto antes de criar arquivos ou executar comandos**
+2. O venv está na RAIZ do projeto: `/onibus/.venv`
+3. Os requirements ficam em SUBPASTAS: `backend/requirements.txt`, `frontend/requirements.txt`
+4. Ativar venv com: `source /Users/desk/Documents/GitHub/onibus/.venv/bin/activate`
+
+---
+
+## 1. Visão Geral do Projeto
+
+**BusTime** é um sistema de horários de ônibus mobile-first com scraping automático. O objetivo é fornecer uma interface simples para consulta de horários de ônibus de diversas empresas, com atualizações automáticas semanais via web scraping.
+
+### Stack Tecnológica
+- **Backend**: FastAPI (Python 3.11+)
+- **Banco de Dados**: SQLite (dev) / PostgreSQL (prod) via SQLAlchemy 2.0 (async)
+- **Frontend**: Jinja2 Templates + Bootstrap 5 (via CDN)
+- **Scraping**: httpx + BeautifulSoup4 + lxml
+- **Agendamento**: APScheduler
+- **Migrations**: Alembic
+
+---
+
+## 2. Estrutura de Arquivos Criados
+
+```
+onibus/
+├── .claude/
+│   ├── PRD_Sistema_Horarios_Onibus.md   # PRD original
+│   └── memoria_desenvolvimento.md        # Este arquivo
+├── README.md                             # Documentação principal
+├── backend/
+│   ├── .env.example                      # Template de configuração
+│   ├── alembic.ini                       # Configuração Alembic
+│   ├── requirements.txt                  # Dependências Python
+│   ├── alembic/
+│   │   ├── env.py                        # Configuração migrations
+│   │   ├── script.py.mako                # Template migrations
+│   │   └── versions/                     # Migrations (vazio inicialmente)
+│   └── app/
+│       ├── __init__.py
+│       ├── main.py                       # Entry point FastAPI
+│       ├── config.py                     # Settings + Logging
+│       ├── database.py                   # Conexão async SQLite
+│       ├── models/
+│       │   ├── __init__.py               # Exporta todos os modelos
+│       │   ├── empresa.py                # Modelo Empresa
+│       │   ├── rota.py                   # Modelo Rota
+│       │   ├── horario.py                # Modelo Horario
+│       │   ├── log_execucao.py           # Modelo LogExecucao
+│       │   └── mudanca_horario.py        # Modelo MudancaHorario
+│       ├── schemas/
+│       │   ├── __init__.py               # Exporta todos os schemas
+│       │   ├── empresa.py                # Schemas Empresa
+│       │   ├── rota.py                   # Schemas Rota
+│       │   ├── horario.py                # Schemas Horario
+│       │   ├── log_execucao.py           # Schemas Log
+│       │   └── mudanca_horario.py        # Schemas Mudança
+│       ├── routers/
+│       │   ├── __init__.py               # Exporta todos os routers
+│       │   ├── health.py                 # GET /health, GET /ping
+│       │   ├── empresas.py               # CRUD empresas API
+│       │   ├── rotas.py                  # CRUD rotas API
+│       │   ├── pages.py                  # Páginas frontend
+│       │   └── admin.py                  # Dashboard admin
+│       ├── services/
+│       │   ├── __init__.py
+│       │   ├── scheduler.py              # APScheduler config
+│       │   ├── diff.py                   # Detecção de mudanças
+│       │   └── scraper_service.py        # Orquestração de scraping
+│       └── scrapers/
+│           ├── __init__.py               # Registry de scrapers
+│           ├── base.py                   # BaseScraper (httpx)
+│           ├── playwright_base.py        # PlaywrightBaseScraper
+│           └── delrei.py                 # DelReiScraper
+└── frontend/
+    ├── requirements.txt                  # Info sobre CDN (sem deps)
+    ├── static/
+    │   ├── css/
+    │   │   └── style.css                 # Estilos customizados
+    │   └── js/
+    │       └── favoritos.js              # Sistema de favoritos
+    └── templates/
+        ├── base.html                     # Layout base
+        ├── index.html                    # Página inicial
+        ├── empresa.html                  # Lista de rotas
+        ├── rota.html                     # Detalhes da rota
+        ├── busca.html                    # Página de busca
+        ├── admin/
+        │   ├── dashboard.html            # Dashboard admin
+        │   ├── logs.html                 # Logs de execução
+        │   └── controles.html            # Controles de scraping
+        └── errors/
+            ├── 404.html                  # Página não encontrada
+            └── 500.html                  # Erro interno
+```
+
+---
+
+## 3. Modelos de Dados
+
+### 3.1 Empresa
+```python
+id: int (PK, autoincrement)
+nome: str (255, not null)
+slug: str (100, unique, indexed)  # URL-friendly identifier
+site_url: str | None (500)
+ativa: bool (default True)
+ultima_atualizacao: datetime | None
+created_at: datetime
+updated_at: datetime
+
+# Relationships
+rotas: list[Rota]  # cascade delete
+logs: list[LogExecucao]  # cascade delete
+```
+
+### 3.2 Rota
+```python
+id: int (PK, autoincrement)
+empresa_id: int (FK -> empresas.id, indexed)
+numero: str (50, not null)  # Ex: "101", "T5"
+nome: str (255, not null)   # Ex: "Centro - Terminal"
+origem: str | None (255)
+destino: str | None (255)
+tipo: str | None (50)       # "urbano", "intermunicipal", etc.
+descricao: str | None (Text)
+ativa: bool (default True)
+created_at: datetime
+updated_at: datetime
+
+# Relationships
+empresa: Empresa
+horarios: list[Horario]  # cascade delete
+mudancas: list[MudancaHorario]  # cascade delete
+```
+
+### 3.3 Horario
+```python
+id: int (PK, autoincrement)
+rota_id: int (FK -> rotas.id, indexed)
+dia_semana: int (0=Segunda, 6=Domingo)
+hora: time (not null)
+observacao: str | None (255)
+created_at: datetime
+updated_at: datetime
+
+# Relationships
+rota: Rota
+
+# Property
+dia_nome: str  # "Segunda-feira", etc.
+```
+
+### 3.4 LogExecucao
+```python
+id: int (PK, autoincrement)
+timestamp: datetime (indexed)
+empresa_id: int | None (FK -> empresas.id, indexed)
+status: str (50)  # "success", "error", "warning"
+operacao: str (100)  # "scraping", "update", etc.
+detalhes: str | None (Text)
+duracao_segundos: float | None
+rotas_atualizadas: int | None
+horarios_atualizados: int | None
+
+# Relationships
+empresa: Empresa | None
+```
+
+### 3.5 MudancaHorario
+```python
+id: int (PK, autoincrement)
+rota_id: int (FK -> rotas.id, indexed)
+data: datetime (indexed)
+tipo: str (50)  # "adicao", "remocao", "alteracao"
+detalhes: str | None (Text)
+dia_semana: int | None
+hora_anterior: str | None (10)
+hora_nova: str | None (10)
+
+# Relationships
+rota: Rota
+```
+
+---
+
+## 4. Endpoints da API
+
+### 4.1 Health
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/health` | Status detalhado (DB, scheduler) |
+| GET | `/ping` | Keep-alive simples |
+
+### 4.2 Empresas (prefix: `/api`)
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/empresas` | Lista empresas com contagem de rotas |
+| GET | `/empresas/{slug}` | Detalhes de uma empresa |
+| GET | `/empresas/{slug}/rotas` | Rotas de uma empresa |
+| POST | `/empresas` | Criar empresa (201) |
+| PATCH | `/empresas/{slug}` | Atualizar empresa |
+
+### 4.3 Rotas (prefix: `/api`)
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/rotas/{id}` | Detalhes da rota com horários |
+| GET | `/rotas/{id}/horarios` | Horários agrupados por dia |
+| GET | `/rotas/{id}/mudancas` | Mudanças recentes (30 dias) |
+| POST | `/rotas` | Criar rota (201) |
+| PATCH | `/rotas/{id}` | Atualizar rota |
+
+### 4.4 Admin (prefix: `/admin`)
+**Requer header `X-API-Key`**
+
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/` | Dashboard HTML |
+| GET | `/logs` | Logs HTML com filtros |
+| GET | `/controles` | Controles HTML |
+| POST | `/api/scraping/trigger` | Disparar scraping manual |
+| POST | `/api/empresas/{id}/toggle` | Ativar/desativar empresa |
+| POST | `/api/rotas/{id}/toggle` | Ativar/desativar rota |
+| GET | `/api/logs/export` | Exportar logs (JSON/CSV) |
+
+### 4.5 Páginas Frontend
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/` | Home com lista de empresas |
+| GET | `/empresa/{slug}` | Rotas de uma empresa |
+| GET | `/rota/{id}` | Detalhes e horários |
+| GET | `/busca?q=termo` | Buscar rotas |
+
+---
+
+## 5. Funcionalidades Implementadas
+
+### 5.1 Backend
+
+#### Rate Limiting
+- Implementado como middleware ASGI customizado
+- 100 requests por 60 segundos por IP
+- Retorna 429 quando excede
+
+#### Logging Estruturado
+- JSON em produção, texto em desenvolvimento
+- Campos: timestamp, level, message, module, function, line
+- Contexto adicional: empresa_id, rota_id, operation
+- LoggerAdapter para logs com contexto
+
+#### Scraper Base
+- Retry com backoff exponencial (1s, 5s, 15s)
+- Timeout configurável (default 30s)
+- User-Agent customizado
+- Validação de dados antes de persistir
+- Métodos abstratos: `parse_rotas()`, `parse_horarios()`
+
+#### Scheduler
+- APScheduler com AsyncIOScheduler
+- Job semanal de scraping (domingo 2h AM)
+- Job keep-alive a cada 10 minutos
+- Timezone: America/Sao_Paulo
+
+#### Diff Service
+- Compara horários antigos vs novos
+- Detecta: adições, remoções, alterações
+- Registra em MudancaHorario
+- Limpeza automática de mudanças > 30 dias
+
+### 5.2 Frontend
+
+#### Sistema de Favoritos
+- localStorage para persistência
+- Backup em cookie (30 dias)
+- Restauração automática de backup
+- Funções: add, remove, toggle, isFavorito
+- Renderização na home page
+
+#### Templates
+- Layout responsivo com Bootstrap 5
+- Breadcrumbs para navegação
+- Abas para horários por dia
+- Badges para mudanças recentes
+- Filtro de rotas em tempo real
+- Tooltips para observações
+
+#### Admin Dashboard
+- Cards com estatísticas
+- Tabela de últimas execuções
+- Filtros por empresa/status
+- Paginação de logs
+- Exportação JSON/CSV
+- Botões de toggle ativo/inativo
+
+---
+
+## 6. Configurações (.env)
+
+```env
+# Aplicação
+DEBUG=false
+APP_NAME=BusTime
+APP_VERSION=1.0.0
+
+# Banco de dados
+DATABASE_URL=sqlite+aiosqlite:///./bustime.db
+
+# API
+API_PREFIX=/api
+CORS_ORIGINS=["*"]
+
+# Rate limiting
+RATE_LIMIT_REQUESTS=100
+RATE_LIMIT_WINDOW=60
+
+# Scraping
+SCRAPER_TIMEOUT=30
+SCRAPER_RETRY_ATTEMPTS=3
+SCRAPER_USER_AGENT=BusTime/1.0 (+https://bustime.app)
+
+# Scheduler
+SCHEDULER_ENABLED=true
+SCRAPING_CRON_DAY=sun
+SCRAPING_CRON_HOUR=2
+SCRAPING_CRON_MINUTE=0
+
+# Admin
+ADMIN_API_KEY=change-me-in-production
+
+# Keep-alive
+KEEP_ALIVE_INTERVAL=600
+```
+
+---
+
+## 7. Dependências (requirements.txt)
+
+```
+# FastAPI and server
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+
+# Database
+sqlalchemy>=2.0.0
+alembic>=1.13.0
+aiosqlite>=0.19.0
+
+# Web scraping
+beautifulsoup4>=4.12.0
+httpx>=0.26.0
+playwright>=1.41.0
+lxml>=5.1.0
+
+# Scheduling
+apscheduler>=3.10.0
+
+# Configuration
+python-dotenv>=1.0.0
+pydantic-settings>=2.1.0
+
+# Templates
+jinja2>=3.1.0
+
+# Utilities
+python-multipart>=0.0.6
+```
+
+---
+
+## 8. Correções Feitas Durante Desenvolvimento
+
+### 8.1 Import Error - EmpresaWithRotasCount
+**Problema**: `ImportError: cannot import name 'EmpresaWithRotasCount' from 'app.schemas'`
+
+**Solução**: Adicionado `EmpresaWithRotasCount` ao `__init__.py` de schemas:
+```python
+from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate, EmpresaWithRotasCount
+```
+
+### 8.2 pydantic-settings
+**Problema**: `pydantic_settings` não estava no requirements.txt
+
+**Solução**: Adicionado `pydantic-settings>=2.1.0` ao requirements.txt
+
+---
+
+## 9. Próximos Passos (Pendente)
+
+### 9.1 Scraper Del Rei ✅
+- [x] URL da empresa piloto recebida: https://viacaodelrei.com.br/linhas/
+- [x] Scraper implementado com Playwright + pdfplumber
+- [x] Parsing ajustado para estrutura real (flip boxes + PDFs)
+- [x] Horários extraídos por posição X no PDF (6 colunas)
+- [ ] Rodar scraping inicial para popular banco de dados
+- [ ] Tratar linhas operadas pela DKN Transporte
+
+### 9.2 Para Implementar (Fase 4)
+- [ ] Testes unitários (pytest)
+- [ ] Testes de integração
+- [ ] Testes e2e (Playwright)
+- [ ] Cache de respostas
+- [ ] PWA (manifest.json, service worker)
+- [ ] SEO (meta tags, sitemap.xml, robots.txt)
+- [ ] Google AdSense
+- [ ] Deploy Oracle Cloud / Vercel
+- [ ] CI/CD com GitHub Actions
+
+---
+
+## 10. Comandos Úteis
+
+```bash
+# Iniciar servidor de desenvolvimento
+cd backend
+uvicorn app.main:app --reload
+
+# Criar migration
+alembic revision --autogenerate -m "Descrição"
+
+# Aplicar migrations
+alembic upgrade head
+
+# Reverter última migration
+alembic downgrade -1
+
+# Ver logs
+tail -f logs/bustime.log
+
+# Acessar admin (curl)
+curl -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/
+
+# Disparar scraping manual
+curl -X POST -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/api/scraping/trigger
+```
+
+---
+
+## 11. Notas Técnicas
+
+### 11.1 Async/Await
+Todo o backend usa async/await:
+- `AsyncSession` para SQLAlchemy
+- `httpx.AsyncClient` para requests HTTP
+- `AsyncIOScheduler` para APScheduler
+
+### 11.2 Rate Limiter
+Implementado como middleware ASGI (não Starlette middleware) para funcionar corretamente com FastAPI. Usa dicionário em memória - em produção considerar Redis.
+
+### 11.3 Templates
+Os templates Jinja2 ficam em `frontend/templates/` mas são servidos pelo FastAPI. O path é resolvido relativamente ao `main.py`.
+
+### 11.4 Static Files
+Servidos via `StaticFiles` do FastAPI montado em `/static`. CSS e JS ficam em `frontend/static/`.
+
+### 11.5 Scrapers com Playwright
+Para sites que usam JavaScript para renderizar conteúdo (como WordPress + Elementor), usamos Playwright em vez de httpx + BeautifulSoup simples.
+
+**Estrutura**:
+- `scrapers/playwright_base.py` - Base class com Playwright
+- `scrapers/delrei.py` - Scraper específico para Viação Del Rei
+- `scrapers/__init__.py` - Registry de scrapers por slug
+
+**Registry**:
+```python
+SCRAPER_REGISTRY = {
+    "viacao-del-rei": DelReiScraper,
+    "del-rei": DelReiScraper,
+    "delrei": DelReiScraper,
+}
+```
+
+---
+
+## 12. Empresas Cadastradas
+
+### 12.1 Viação Del Rei
+- **Slug**: `viacao-del-rei`
+- **Site**: https://viacaodelrei.com.br/linhas/
+- **Tecnologia**: WordPress + Elementor (JavaScript dinâmico)
+- **Scraper**: `DelReiScraper` (Playwright + pdfplumber)
+- **Tipo de rotas**: Intermunicipal
+- **Total de linhas**: 31 (algumas operadas pela DKN Transporte)
+
+**Estrutura do site**:
+- Rotas listadas em "flip boxes" do Elementor
+- Cada flip box tem título "LINHA: XXX" e link para PDF
+- PDFs em: `https://viacaodelrei.com.br/linha/XXX.pdf`
+
+**Estrutura dos PDFs** (detecção dinâmica de colunas):
+- O scraper detecta automaticamente as colunas baseado nos cabeçalhos (SEGUNDA, SÁBADO, DOMINGO)
+- Suporta layouts variados entre diferentes PDFs
+- Detecta pares de cabeçalhos para separar lado esquerdo/direito
+- Cada lado tem 3 colunas: Seg-Sex, Sábado, Dom/Feriado
+
+**Status das rotas**:
+- 16 rotas com extração bem sucedida (2127 horários)
+- 7 rotas sem horários (5 PDFs 404, 2 comunicados)
+- 8 rotas operadas por DKN (não processadas)
+- Taxa de sucesso: 69.6%
+
+**Para testar o scraper**:
+```bash
+cd backend
+source ../.venv/bin/activate
+python seed_delrei.py        # Cadastra empresa no banco
+python test_delrei_scraper.py # Testa o scraper
+```
+
+**Dependências extras**: `pdfplumber`, `pymupdf`
+
+---
+
+## 13. Histórico de Sessões
+
+### Sessão 3 - 2026-01-24 (Debug do Scraper)
+- Análise linha por linha dos dados extraídos
+- Identificados problemas na detecção de colunas por posição X fixa
+- Implementada detecção dinâmica de colunas baseada nos cabeçalhos do PDF
+- Correções feitas:
+  1. Detecção automática de SEGUNDA, SÁBADO, DOMINGO nos PDFs
+  2. Separação correta de lados quando cabeçalhos estão perto do centro
+  3. Tratamento de variações como "SEXTA-FEIRA" e "SEGUNDA, QUARTA E SEXTA"
+  4. Remoção de FERIADO como coluna separada (faz parte de DOMINGO E FERIADO)
+- **Resultado final**: 16 rotas, 2127 horários, taxa de sucesso 69.6%
+- PDFs problemáticos identificados:
+  - 102, 111: Comunicados de alteração (linhas descontinuadas)
+  - 112, 113, 114, 117, 127: PDFs inexistentes (erro 404)
+
+### Sessão 2 - 2026-01-24 (Scraper Del Rei)
+- Implementado `PlaywrightBaseScraper` para sites com JavaScript
+- Criado `DelReiScraper` para Viação Del Rei
+- Configurado registry de scrapers em `scrapers/__init__.py`
+- Scripts de teste: `seed_delrei.py`, `test_delrei_scraper.py`
+- Descoberto que horários estão em PDFs (não HTML)
+- Implementado parsing de PDF com `pdfplumber` e detecção por posição X
+- **Resultado inicial**: 31 rotas encontradas
+
+### Sessão 1 - 2026-01-23
+- Implementação completa das Fases 1, 2 e 3 do plano
+- Criados 48 arquivos
+- Backend funcional com API REST
+- Frontend com Bootstrap 5
+- Admin dashboard
+- Sistema de favoritos
+- Scheduler configurado
+- Diff service para mudanças
+
+**Bugs corrigidos**:
+1. Import de EmpresaWithRotasCount
+2. Dependência pydantic-settings
+
+**Aguardando**: URL da empresa piloto para scraper

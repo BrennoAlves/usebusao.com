@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">
+        <i class="bi bi-list-ul me-2"></i>Logs de Execução
+    </h1>
+    <a href="/admin/" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Voltar
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Empresa</label>
+                <select name="empresa_id" class="form-select">
+                    <option value="">Todas</option>
+                    {% for empresa in empresas %}
+                    <option value="{{ empresa.id }}"
+                            {% if current_empresa_id == empresa.id %}selected{% endif %}>
+                        {{ empresa.nome }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="success" {% if current_status == 'success' %}selected{% endif %}>Sucesso</option>
+                    <option value="error" {% if current_status == 'error' %}selected{% endif %}>Erro</option>
+                    <option value="warning" {% if current_status == 'warning' %}selected{% endif %}>Aviso</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-filter me-1"></i>Filtrar
+                </button>
+                <a href="/admin/logs" class="btn btn-outline-secondary">Limpar</a>
+            </div>
+            <div class="col-md-2 text-end">
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-download me-1"></i>Exportar
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/admin/api/logs/export?format=json&days=30">JSON (30 dias)</a></li>
+                        <li><a class="dropdown-item" href="/admin/api/logs/export?format=csv&days=30">CSV (30 dias)</a></li>
+                    </ul>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Logs Table -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Data/Hora</th>
+                    <th>Empresa</th>
+                    <th>Operação</th>
+                    <th>Status</th>
+                    <th>Detalhes</th>
+                    <th>Duração</th>
+                    <th>Rotas</th>
+                    <th>Horários</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td>{{ log.id }}</td>
+                    <td>{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+                    <td>{{ log.empresa_id or 'Sistema' }}</td>
+                    <td>{{ log.operacao }}</td>
+                    <td>
+                        <span class="badge
+                            {% if log.status == 'success' %}bg-success
+                            {% elif log.status == 'error' %}bg-danger
+                            {% else %}bg-warning{% endif %}">
+                            {{ log.status }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if log.detalhes %}
+                        <span class="text-truncate d-inline-block" style="max-width: 200px;"
+                              data-bs-toggle="tooltip" title="{{ log.detalhes }}">
+                            {{ log.detalhes }}
+                        </span>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td>
+                        {% if log.duracao_segundos %}
+                        {{ "%.2f"|format(log.duracao_segundos) }}s
+                        {% else %}-{% endif %}
+                    </td>
+                    <td>{{ log.rotas_atualizadas or '-' }}</td>
+                    <td>{{ log.horarios_atualizados or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-4">
+                        Nenhum log encontrado
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page - 1 }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">
+                Anterior
+            </a>
+        </li>
+
+        {% for p in range(1, total_pages + 1) %}
+        {% if p <= 3 or p > total_pages - 3 or (p >= page - 1 and p <= page + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">
+                {{ p }}
+            </a>
+        </li>
+        {% elif p == 4 or p == total_pages - 3 %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        {% endfor %}
+
+        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page + 1 }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">
+                Próximo
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Initialize tooltips
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+        new bootstrap.Tooltip(el);
+    });
+</script>
+{% endblock %}
