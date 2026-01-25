@@ -1,22 +1,22 @@
-# Memória de Desenvolvimento - HorarioBus
+# Memória de Desenvolvimento - UseBusao
 
-> Documento de trabalho para servir como memória do projeto.
-> Última atualização: 2026-01-23 (atualizado com scraper Del Rei)
+> Documento de trabalho para servir como memoria do projeto.
+> Ultima atualizacao: 2026-01-25 (implementacao de seguranca)
 
 ---
 
 ## REGRAS DE OURO
 
 1. **SEMPRE verificar a estrutura real do projeto antes de criar arquivos ou executar comandos**
-2. O venv está na RAIZ do projeto: `/onibus/.venv`
-3. Os requirements ficam em SUBPASTAS: `backend/requirements.txt`, `frontend/requirements.txt`
-4. Ativar venv com: `source /Users/desk/Documents/GitHub/onibus/.venv/bin/activate`
+2. O venv está na RAIZ do projeto: `usebusao/.venv`
+3. Requirements unificado na raiz: `requirements.txt`
+4. Ativar venv com: `source .venv/bin/activate`
 
 ---
 
 ## 1. Visão Geral do Projeto
 
-**HorarioBus** é um sistema de horários de ônibus mobile-first com scraping automático. O objetivo é fornecer uma interface simples para consulta de horários de ônibus de diversas empresas, com atualizações automáticas semanais via web scraping.
+**UseBusao** é um sistema de horários de ônibus mobile-first com scraping automático. O objetivo é fornecer uma interface simples para consulta de horários de ônibus de diversas empresas, com atualizações automáticas semanais via web scraping.
 
 ### Stack Tecnológica
 - **Backend**: FastAPI (Python 3.11+)
@@ -28,78 +28,86 @@
 
 ---
 
-## 2. Estrutura de Arquivos Criados
+## 2. Estrutura de Arquivos (Monolito)
 
 ```
-onibus/
+usebusao/
 ├── .claude/
 │   ├── PRD_Sistema_Horarios_Onibus.md   # PRD original
-│   └── memoria_desenvolvimento.md        # Este arquivo
-├── README.md                             # Documentação principal
-├── backend/
-│   ├── .env.example                      # Template de configuração
-│   ├── alembic.ini                       # Configuração Alembic
-│   ├── requirements.txt                  # Dependências Python
-│   ├── alembic/
-│   │   ├── env.py                        # Configuração migrations
-│   │   ├── script.py.mako                # Template migrations
-│   │   └── versions/                     # Migrations (vazio inicialmente)
-│   └── app/
-│       ├── __init__.py
-│       ├── main.py                       # Entry point FastAPI
-│       ├── config.py                     # Settings + Logging
-│       ├── database.py                   # Conexão async SQLite
-│       ├── models/
-│       │   ├── __init__.py               # Exporta todos os modelos
-│       │   ├── empresa.py                # Modelo Empresa
-│       │   ├── rota.py                   # Modelo Rota
-│       │   ├── horario.py                # Modelo Horario
-│       │   ├── log_execucao.py           # Modelo LogExecucao
-│       │   └── mudanca_horario.py        # Modelo MudancaHorario
-│       ├── schemas/
-│       │   ├── __init__.py               # Exporta todos os schemas
-│       │   ├── empresa.py                # Schemas Empresa
-│       │   ├── rota.py                   # Schemas Rota
-│       │   ├── horario.py                # Schemas Horario
-│       │   ├── log_execucao.py           # Schemas Log
-│       │   └── mudanca_horario.py        # Schemas Mudança
-│       ├── routers/
-│       │   ├── __init__.py               # Exporta todos os routers
-│       │   ├── health.py                 # GET /health, GET /ping
-│       │   ├── empresas.py               # CRUD empresas API
-│       │   ├── rotas.py                  # CRUD rotas API
-│       │   ├── pages.py                  # Páginas frontend
-│       │   └── admin.py                  # Dashboard admin
-│       ├── services/
-│       │   ├── __init__.py
-│       │   ├── scheduler.py              # APScheduler config
-│       │   ├── diff.py                   # Detecção de mudanças
-│       │   └── scraper_service.py        # Orquestração de scraping
-│       └── scrapers/
-│           ├── __init__.py               # Registry de scrapers
-│           ├── base.py                   # BaseScraper (httpx)
-│           ├── playwright_base.py        # PlaywrightBaseScraper
-│           └── delrei.py                 # DelReiScraper
-└── frontend/
-    ├── requirements.txt                  # Info sobre CDN (sem deps)
-    ├── static/
-    │   ├── css/
-    │   │   └── style.css                 # Estilos customizados
-    │   └── js/
-    │       └── favoritos.js              # Sistema de favoritos
-    └── templates/
-        ├── base.html                     # Layout base
-        ├── index.html                    # Página inicial
-        ├── empresa.html                  # Lista de rotas
-        ├── rota.html                     # Detalhes da rota
-        ├── busca.html                    # Página de busca
-        ├── admin/
-        │   ├── dashboard.html            # Dashboard admin
-        │   ├── logs.html                 # Logs de execução
-        │   └── controles.html            # Controles de scraping
-        └── errors/
-            ├── 404.html                  # Página não encontrada
-            └── 500.html                  # Erro interno
+│   ├── memoria_desenvolvimento.md        # Este arquivo
+│   └── notas.md                          # Anotações rápidas
+├── alembic/
+│   ├── env.py                            # Configuração migrations
+│   ├── script.py.mako                    # Template migrations
+│   └── versions/                         # Migrations
+├── app/
+│   ├── __init__.py
+│   ├── main.py                           # Entry point FastAPI
+│   ├── config.py                         # Settings + Logging
+│   ├── database.py                       # Conexão async SQLite
+│   ├── constants.py                      # Constantes (enums)
+│   ├── types.py                          # TypedDicts
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── empresa.py
+│   │   ├── rota.py
+│   │   ├── horario.py
+│   │   ├── log_execucao.py
+│   │   └── mudanca_horario.py
+│   ├── schemas/
+│   │   └── ...
+│   ├── routers/
+│   │   ├── health.py                     # GET /health, GET /ping
+│   │   ├── empresas.py                   # CRUD empresas API
+│   │   ├── rotas.py                      # CRUD rotas API
+│   │   ├── pages.py                      # Páginas frontend
+│   │   └── admin.py                      # Dashboard admin
+│   ├── services/
+│   │   ├── scheduler.py                  # APScheduler (diário 2h)
+│   │   ├── diff.py                       # Detecção de mudanças
+│   │   └── scraper_service.py            # Orquestração de scraping
+│   ├── scrapers/
+│   │   ├── __init__.py                   # Registry de scrapers
+│   │   ├── base.py                       # BaseScraper (httpx)
+│   │   ├── playwright_base.py            # PlaywrightBaseScraper
+│   │   └── delrei.py                     # DelReiScraper
+│   ├── static/
+│   │   ├── css/
+│   │   │   └── style.css
+│   │   ├── js/
+│   │   │   └── favoritos.js
+│   │   └── img/
+│   │       └── bus_custom.png
+│   └── templates/
+│       ├── base.html
+│       ├── index.html
+│       ├── empresa.html
+│       ├── rota.html
+│       ├── busca.html
+│       ├── admin/
+│       │   ├── dashboard.html
+│       │   ├── logs.html
+│       │   └── controles.html
+│       └── errors/
+│           ├── 404.html
+│           └── 500.html
+├── deploy/
+│   └── usebusao.service                # Systemd service file
+├── scripts/
+│   ├── popular_banco_delrei.py
+│   ├── run_scraping.py
+│   └── seed_delrei.py
+├── tests/
+│   ├── pytest.ini
+│   ├── test_constants.py
+│   ├── test_types.py
+│   └── scrapers/
+│       └── test_delrei_scraper.py
+├── .env.example
+├── .gitignore
+├── alembic.ini
+├── README.md
+└── requirements.txt                      # Único arquivo de deps
 ```
 
 ---
@@ -201,31 +209,32 @@ rota: Rota
 | GET | `/ping` | Keep-alive simples |
 
 ### 4.2 Empresas (prefix: `/api`)
-| Método | Endpoint | Descrição |
-|--------|----------|-----------|
-| GET | `/empresas` | Lista empresas com contagem de rotas |
-| GET | `/empresas/{slug}` | Detalhes de uma empresa |
-| GET | `/empresas/{slug}/rotas` | Rotas de uma empresa |
-| POST | `/empresas` | Criar empresa (201) |
-| PATCH | `/empresas/{slug}` | Atualizar empresa |
+| Metodo | Endpoint | Descricao | Auth |
+|--------|----------|-----------|------|
+| GET | `/empresas` | Lista empresas com contagem de rotas | - |
+| GET | `/empresas/{slug}` | Detalhes de uma empresa | - |
+| GET | `/empresas/{slug}/rotas` | Rotas de uma empresa | - |
+| POST | `/empresas` | Criar empresa (201) | Cookie ou X-API-Key |
+| PATCH | `/empresas/{slug}` | Atualizar empresa | Cookie ou X-API-Key |
 
 ### 4.3 Rotas (prefix: `/api`)
-| Método | Endpoint | Descrição |
-|--------|----------|-----------|
-| GET | `/rotas/{id}` | Detalhes da rota com horários |
-| GET | `/rotas/{id}/horarios` | Horários agrupados por dia |
-| GET | `/rotas/{id}/mudancas` | Mudanças recentes (30 dias) |
-| POST | `/rotas` | Criar rota (201) |
-| PATCH | `/rotas/{id}` | Atualizar rota |
+| Metodo | Endpoint | Descricao | Auth |
+|--------|----------|-----------|------|
+| GET | `/rotas/{id}` | Detalhes da rota com horarios | - |
+| GET | `/rotas/{id}/horarios` | Horarios agrupados por dia | - |
+| GET | `/rotas/{id}/mudancas` | Mudancas recentes (30 dias) | - |
+| POST | `/rotas` | Criar rota (201) | Cookie ou X-API-Key |
+| PATCH | `/rotas/{id}` | Atualizar rota | Cookie ou X-API-Key |
 
-### 4.4 Admin (prefix: `/admin`)
-**Requer header `X-API-Key`**
+### 4.4 Admin (prefix: `/adoado`)
+**Requer login via `/adoado/login`**
 
-| Método | Endpoint | Descrição |
+| Metodo | Endpoint | Descricao |
 |--------|----------|-----------|
+| GET | `/login` | Pagina de login |
+| POST | `/login` | Processar login |
+| GET | `/logout` | Logout (invalida sessao) |
 | GET | `/` | Dashboard HTML |
-| GET | `/logs` | Logs HTML com filtros |
-| GET | `/controles` | Controles HTML |
 | POST | `/api/scraping/trigger` | Disparar scraping manual |
 | POST | `/api/empresas/{id}/toggle` | Ativar/desativar empresa |
 | POST | `/api/rotas/{id}/toggle` | Ativar/desativar rota |
@@ -265,9 +274,10 @@ rota: Rota
 
 #### Scheduler
 - APScheduler com AsyncIOScheduler
-- Job semanal de scraping (domingo 2h AM)
+- Job **diário** de scraping (todo dia às 2h AM)
 - Job keep-alive a cada 10 minutos
 - Timezone: America/Sao_Paulo
+- Configurável via `SCRAPING_CRON_DAY=*` (diário) ou `SCRAPING_CRON_DAY=sun` (semanal)
 
 #### Diff Service
 - Compara horários antigos vs novos
@@ -302,20 +312,20 @@ rota: Rota
 
 ---
 
-## 6. Configurações (.env)
+## 6. Configuracoes (.env)
 
 ```env
-# Aplicação
+# Aplicacao
 DEBUG=false
-APP_NAME=HorarioBus
+APP_NAME=UseBusao
 APP_VERSION=1.0.0
 
 # Banco de dados
-DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
+DATABASE_URL=sqlite+aiosqlite:///./usebusao.db
 
 # API
 API_PREFIX=/api
-CORS_ORIGINS=["*"]
+CORS_ORIGINS=["http://localhost:3000"]  # Restritivo por padrao
 
 # Rate limiting
 RATE_LIMIT_REQUESTS=100
@@ -324,16 +334,19 @@ RATE_LIMIT_WINDOW=60
 # Scraping
 SCRAPER_TIMEOUT=30
 SCRAPER_RETRY_ATTEMPTS=3
-SCRAPER_USER_AGENT=HorarioBus/1.0 (+https://horariobus.app)
+SCRAPER_USER_AGENT=UseBusao/1.0 (+https://usebusao.app)
 
-# Scheduler
+# Scheduler (diario as 2h)
 SCHEDULER_ENABLED=true
-SCRAPING_CRON_DAY=sun
+SCRAPING_CRON_DAY=*
 SCRAPING_CRON_HOUR=2
 SCRAPING_CRON_MINUTE=0
 
-# Admin
+# Admin - GERAR COM: openssl rand -hex 32
 ADMIN_API_KEY=change-me-in-production
+
+# Privacidade - GERAR COM: openssl rand -hex 16
+IP_HASH_SALT=
 
 # Keep-alive
 KEEP_ALIVE_INTERVAL=600
@@ -392,53 +405,87 @@ from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate,
 
 ---
 
-## 9. Próximos Passos (Pendente)
+## 9. Proximos Passos (Pendente)
 
-### 9.1 Scraper Del Rei ✅
+### 9.1 Scraper Del Rei
 - [x] URL da empresa piloto recebida: https://viacaodelrei.com.br/linhas/
 - [x] Scraper implementado com Playwright + pdfplumber
 - [x] Parsing ajustado para estrutura real (flip boxes + PDFs)
-- [x] Horários extraídos por posição X no PDF (6 colunas)
+- [x] Horarios extraidos por posicao X no PDF (6 colunas)
 - [ ] Rodar scraping inicial para popular banco de dados
 - [ ] Tratar linhas operadas pela DKN Transporte
 
-### 9.2 Para Implementar (Fase 4)
-- [ ] Testes unitários (pytest)
-- [ ] Testes de integração
+### 9.2 Seguranca
+- [x] Proteger APIs de escrita com autenticacao
+- [x] Cookie com flag `secure` em producao
+- [x] Invalidar sessao no logout
+- [x] CORS restritivo por padrao
+- [x] Warning para senha padrao
+- [x] Docs escondidos em producao
+- [x] Rate limit com cleanup
+- [x] Hash de IP com salt
+
+### 9.3 Deploy
+- [ ] ~~CI/CD com GitHub Actions~~ (removido - deploy manual)
+- [x] Branch `prod` para deploy
+- [x] Arquivo systemd para Oracle Cloud
+- [x] Guia de deploy (DEPLOY.md)
+- [ ] Configurar servidor Oracle Cloud
+- [ ] Configurar dominio e HTTPS
+
+### 9.4 Para Implementar (Fase 4)
+- [ ] Testes unitarios (pytest)
+- [ ] Testes de integracao
 - [ ] Testes e2e (Playwright)
 - [ ] Cache de respostas
 - [ ] PWA (manifest.json, service worker)
 - [ ] SEO (meta tags, sitemap.xml, robots.txt)
 - [ ] Google AdSense
-- [ ] Deploy Oracle Cloud / Vercel
-- [ ] CI/CD com GitHub Actions
 
 ---
 
-## 10. Comandos Úteis
+## 10. Comandos Uteis
 
 ```bash
+# Ativar ambiente virtual
+source .venv/bin/activate
+
 # Iniciar servidor de desenvolvimento
-cd backend
 uvicorn app.main:app --reload
 
+# Executar testes
+pytest tests/ -v
+
 # Criar migration
-alembic revision --autogenerate -m "Descrição"
+alembic revision --autogenerate -m "Descricao"
 
 # Aplicar migrations
 alembic upgrade head
 
-# Reverter última migration
+# Reverter ultima migration
 alembic downgrade -1
 
-# Ver logs
-tail -f logs/horariobus.log
+# Acessar admin (navegador)
+# Va para: http://localhost:8000/adoado/login
 
-# Acessar admin (curl)
-curl -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/
+# Disparar scraping manual (via API com X-API-Key)
+curl -X POST http://localhost:8000/adoado/api/scraping/trigger \
+  -H "X-API-Key: change-me-in-production"
 
-# Disparar scraping manual
-curl -X POST -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/api/scraping/trigger
+# Criar empresa (requer autenticacao)
+curl -X POST http://localhost:8000/api/empresas \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: change-me-in-production" \
+  -d '{"nome":"Empresa","slug":"empresa"}'
+
+# Deploy para producao
+git checkout prod
+git merge main
+git push origin prod  # Dispara deploy automatico
+
+# Gerar chaves seguras para producao
+openssl rand -hex 32  # ADMIN_API_KEY
+openssl rand -hex 16  # IP_HASH_SALT
 ```
 
 ---
@@ -455,10 +502,10 @@ Todo o backend usa async/await:
 Implementado como middleware ASGI (não Starlette middleware) para funcionar corretamente com FastAPI. Usa dicionário em memória - em produção considerar Redis.
 
 ### 11.3 Templates
-Os templates Jinja2 ficam em `frontend/templates/` mas são servidos pelo FastAPI. O path é resolvido relativamente ao `main.py`.
+Os templates Jinja2 ficam em `app/templates/` e são servidos pelo FastAPI. O path é resolvido relativamente ao `main.py`.
 
 ### 11.4 Static Files
-Servidos via `StaticFiles` do FastAPI montado em `/static`. CSS e JS ficam em `frontend/static/`.
+Servidos via `StaticFiles` do FastAPI montado em `/static`. CSS, JS e imagens ficam em `app/static/`.
 
 ### 11.5 Scrapers com Playwright
 Para sites que usam JavaScript para renderizar conteúdo (como WordPress + Elementor), usamos Playwright em vez de httpx + BeautifulSoup simples.
@@ -557,4 +604,129 @@ python test_delrei_scraper.py # Testa o scraper
 1. Import de EmpresaWithRotasCount
 2. Dependência pydantic-settings
 
-**Aguardando**: URL da empresa piloto para scraper
+
+### Sessão 4 - 2026-01-24 (Refatoração Frontend - Neobrutalismo)
+- **Tema Visual**:
+  - Adoção da estética **Neobrutalista ("Brite")**: Alto contraste, bordas grossas (`2-3px solid #000`), sombras projeatadas duras (`box-shadow: 4px 4px 0px #000`).
+  - Cores: Amarelo (`#ffc107`) para ações, Roxo (`bg-brutal-main`) para Navbar, Branco (`#ffffff`) para cards.
+  - Tipografia: Fonte **Inter** (Google Fonts).
+
+- **Identidade Visual**:
+  - Implementação de logo personalizado (PNG) fornecido pelo usuário (`bus_custom.png`).
+  - Remoção de sombra ("flat look") especificamente no ícone do banner principal.
+
+- **Frontend (UX/UI)**:
+  - **Navbar**: Removido link redundante "Início".
+  - **Hero Section**: Layout centralizado com busca proeminente.
+  - **Cards**: Estilização consistente para rotas e empresas com efeitos de hover e badges de alto contraste.
+  - **Badges**: Criação de `badge-intermunicipal` (fundo escuro, texto branco) para corrigir problemas de legibilidade.
+  - **Rodapé**: Simplificado, texto 100% branco, link de créditos atualizado.
+
+- **Melhorias Funcionais**:
+  - **Favoritos**: Botão de ação (Favoritar/Remover) reestilizado para estados explícitos (Amarelo/Estrela para adicionar, Vermelho/Lixeira para remover). Correção de inconsistência visual na Home.
+  - **Tratamento de Erros**: Exibição tratada para rotas deletadas na seção "Mudanças Recentes".
+
+- **Arquivos Impactados**:
+  - Templates: `base.html`, `index.html`, `rota.html`.
+  - CSS: `frontend/static/css/style.css` (criação de utilitários `.brutal-box`, `.brutal-shadow`, `.brutal-border`).
+  - JS: `favoritos.js` (lógica de estilo do botão).
+
+
+### Sessao 5 - 2026-01-25 (Reestruturacao para Monolito)
+
+**Objetivo**: Organizar projeto para deploy na Oracle Cloud (monolito).
+
+- **Reestruturacao Completa**:
+  - Eliminadas pastas separadas `backend/` e `frontend/`
+  - Codigo movido para raiz: `app/`, `alembic/`, `tests/`, `scripts/`
+  - Templates e static files movidos para `app/templates/` e `app/static/`
+  - Unico `requirements.txt` na raiz (unificou prod + dev)
+  - Removido venv duplicado (havia um na raiz e outro em backend/)
+
+- **Scheduler Atualizado**:
+  - Alterado de **semanal** (domingo 2h) para **diario** (todo dia 2h)
+  - Configuracao via `SCRAPING_CRON_DAY=*`
+
+- **Deploy Configurado**:
+  - `.github/workflows/deploy.yml` - CI/CD via GitHub Actions + SSH
+  - `deploy/usebusao.service` - Arquivo systemd para Oracle Cloud
+  - Sem Docker (muito pesado para Always Free tier)
+
+
+### Sessao 6 - 2026-01-25 (Implementacao de Seguranca)
+
+**Objetivo**: Implementar todas as correcoes de seguranca identificadas no relatorio.
+
+- **Branch de Producao**:
+  - Criada branch `prod` separada para deploy
+  - GitHub Actions agora faz deploy apenas da branch `prod`
+  - Branch `main` para desenvolvimento
+
+- **Autenticacao de API**:
+  - Criada dependencia `require_api_auth` em `app/routers/admin.py`
+  - Aceita autenticacao via cookie de sessao OU header `X-API-Key`
+  - Endpoints protegidos: `POST /api/empresas`, `PATCH /api/empresas/{slug}`, `POST /api/rotas`, `PATCH /api/rotas/{id}`
+
+- **Seguranca de Cookie**:
+  - Adicionada flag `secure=not settings.debug` no cookie de login
+  - Em producao, cookie so e enviado via HTTPS
+  - Logout agora invalida sessao no servidor (deleta token de `_admin_sessions`)
+
+- **Configuracoes de Producao**:
+  - CORS default alterado de `["*"]` para `["http://localhost:3000"]`
+  - Adicionado `ip_hash_salt` para hash de IPs com salt
+  - Docs (`/docs`, `/redoc`, `/openapi.json`) desabilitados quando `DEBUG=false`
+  - Warning no log se usar `admin_api_key` padrao
+
+- **Rate Limit**:
+  - Adicionado cleanup periodico de IPs inativos (a cada 5 minutos)
+  - Previne memory leak em producao
+
+- **Arquivos Criados/Modificados**:
+  - `.env.production` - Template para producao
+  - `.env.example` - Atualizado com `IP_HASH_SALT`
+  - `DEPLOY.md` - Guia completo de primeiro deploy
+  - `README.md` - Atualizado com info de seguranca
+  - `deploy/usebusao.service` - Corrigido path (removido `backend/`)
+  - `app/config.py` - Adicionado `ip_hash_salt`
+  - `app/main.py` - Docs condicionais, warning, rate limit cleanup
+  - `app/routers/admin.py` - `require_api_auth`, cookie secure, logout fix
+  - `app/routers/empresas.py` - Auth em POST/PATCH
+  - `app/routers/rotas.py` - Auth em POST/PATCH
+  - `app/services/estatisticas.py` - Hash IP com salt
+
+- **Checklist de Seguranca Implementado**:
+  - [x] API de escrita protegida
+  - [x] Cookie com flag `secure`
+  - [x] Sessao invalidada no logout
+  - [x] CORS restritivo por padrao
+  - [x] Warning para senha padrao
+  - [x] Docs escondidos em producao
+  - [x] Rate limit com cleanup
+  - [x] Hash de IP com salt
+
+**Commit**: `f6be1ff` - "Implementar correcoes de seguranca para producao"
+
+
+### Sessao 5 (continuacao) - Estrutura Final
+
+```
+usebusao/
+├── .claude/
+├── alembic/
+├── app/
+│   ├── static/
+│   ├── templates/
+│   └── ...
+├── deploy/
+├── scripts/
+├── tests/
+├── .env.example
+├── .env.production
+├── .gitignore
+├── alembic.ini
+├── DEPLOY.md
+├── README.md
+├── RELATORIO_SEGURANCA.md
+└── requirements.txt
+```

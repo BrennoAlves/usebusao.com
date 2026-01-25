@@ -1,47 +1,46 @@
-# HorarioBus
+# UseBusao
 
-Sistema de horários de ônibus mobile-first com scraping automático.
+Sistema de horarios de onibus mobile-first com scraping automatico.
 
 ## Funcionalidades
 
-- Consulta de horários de ônibus por empresa e rota
+- Consulta de horarios de onibus por empresa e rota
 - Sistema de favoritos usando localStorage
-- Detecção automática de mudanças nos horários
-- Scraping automático semanal
-- Dashboard administrativo
-- API REST completa
+- Deteccao automatica de mudancas nos horarios
+- Scraping automatico diario (2h da madrugada)
+- Dashboard administrativo com login seguro
+- API REST completa com autenticacao
 
 ## Requisitos
 
 - Python 3.11+
-- SQLite (desenvolvimento) ou PostgreSQL (produção)
+- SQLite (desenvolvimento) ou PostgreSQL (producao)
 
-## Instalação
+## Instalacao Local
 
-1. Clone o repositório:
+1. Clone o repositorio:
 ```bash
 git clone <repo-url>
-cd onibus
+cd usebusao
 ```
 
 2. Crie e ative um ambiente virtual:
 ```bash
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
+python -m venv .venv
+source .venv/bin/activate  # Linux/Mac
 # ou
-venv\Scripts\activate  # Windows
+.venv\Scripts\activate  # Windows
 ```
 
-3. Instale as dependências:
+3. Instale as dependencias:
 ```bash
-cd backend
 pip install -r requirements.txt
 ```
 
-4. Crie o arquivo `.env` (opcional):
+4. Crie o arquivo `.env`:
 ```bash
 cp .env.example .env
-# Edite o arquivo com suas configurações
+# Edite o arquivo com suas configuracoes
 ```
 
 5. Execute as migrations:
@@ -57,138 +56,176 @@ uvicorn app.main:app --reload
 ## Estrutura do Projeto
 
 ```
-onibus/
-├── backend/
-│   ├── app/
-│   │   ├── main.py          # Entry point FastAPI
-│   │   ├── config.py        # Configurações
-│   │   ├── database.py      # Conexão com banco
-│   │   ├── models/          # Modelos SQLAlchemy
-│   │   ├── schemas/         # Schemas Pydantic
-│   │   ├── routers/         # Endpoints da API
-│   │   ├── services/        # Lógica de negócio
-│   │   └── scrapers/        # Scrapers de sites
-│   ├── alembic/             # Migrations
-│   └── requirements.txt
-└── frontend/
-    ├── templates/           # Templates Jinja2
-    └── static/              # CSS, JS, imagens
+usebusao/
+├── .claude/              # Documentacao do projeto
+├── alembic/              # Migrations do banco
+├── app/
+│   ├── models/           # Modelos SQLAlchemy
+│   ├── routers/          # Endpoints da API
+│   ├── schemas/          # Schemas Pydantic
+│   ├── scrapers/         # Scrapers de sites
+│   ├── services/         # Logica de negocio
+│   ├── static/           # CSS, JS, imagens
+│   ├── templates/        # Templates Jinja2
+│   ├── main.py           # Entry point FastAPI
+│   ├── config.py         # Configuracoes
+│   └── database.py       # Conexao com banco
+├── deploy/               # Arquivos de deploy
+├── scripts/              # Scripts utilitarios
+├── tests/                # Testes
+├── .env.example          # Template de configuracao
+├── .env.production       # Template para producao
+├── alembic.ini           # Configuracao Alembic
+├── DEPLOY.md             # Guia de primeiro deploy
+└── requirements.txt      # Dependencias Python
 ```
 
-## Uso
+## Endpoints
 
-### Endpoints Principais
+### Paginas Frontend
 
-- `GET /` - Página inicial
-- `GET /empresa/{slug}` - Rotas de uma empresa
-- `GET /rota/{id}` - Detalhes de uma rota
-- `GET /busca?q=termo` - Buscar rotas
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /` | Pagina inicial |
+| `GET /empresa/{slug}` | Rotas de uma empresa |
+| `GET /rota/{id}` | Detalhes de uma rota |
+| `GET /busca?q=termo` | Buscar rotas |
 
-### API
+### API (Leitura - Publica)
 
-- `GET /api/empresas` - Listar empresas
-- `GET /api/empresas/{slug}` - Detalhes da empresa
-- `GET /api/rotas/{id}` - Detalhes da rota
-- `GET /api/rotas/{id}/horarios` - Horários da rota
-- `GET /api/rotas/{id}/mudancas` - Mudanças recentes
-- `GET /health` - Health check
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /api/empresas` | Listar empresas |
+| `GET /api/empresas/{slug}` | Detalhes da empresa |
+| `GET /api/empresas/{slug}/rotas` | Rotas da empresa |
+| `GET /api/rotas/{id}` | Detalhes da rota |
+| `GET /api/rotas/{id}/horarios` | Horarios da rota |
+| `GET /api/rotas/{id}/mudancas` | Mudancas recentes |
+| `GET /health` | Health check |
+
+### API (Escrita - Requer Autenticacao)
+
+| Endpoint | Autenticacao |
+|----------|--------------|
+| `POST /api/empresas` | Cookie ou `X-API-Key` |
+| `PATCH /api/empresas/{slug}` | Cookie ou `X-API-Key` |
+| `POST /api/rotas` | Cookie ou `X-API-Key` |
+| `PATCH /api/rotas/{id}` | Cookie ou `X-API-Key` |
 
 ### Admin
 
-Acesse `/admin` com o header `X-API-Key` configurado.
+Acesse `/adoado/login` para fazer login no painel administrativo.
 
-Endpoints administrativos:
-- `GET /admin/` - Dashboard
-- `GET /admin/logs` - Logs de execução
-- `GET /admin/controles` - Controles de scraping
-- `POST /admin/api/scraping/trigger` - Iniciar scraping manual
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /adoado/` | Dashboard |
+| `POST /adoado/api/scraping/trigger` | Iniciar scraping |
+| `POST /adoado/api/empresas/{id}/toggle` | Ativar/desativar empresa |
+| `POST /adoado/api/rotas/{id}/toggle` | Ativar/desativar rota |
+| `GET /adoado/api/logs/export` | Exportar logs (JSON/CSV) |
 
-## Configuração
+## Configuracao
 
-Variáveis de ambiente (`.env`):
+### Variaveis de Ambiente
+
+Copie `.env.example` para `.env` e configure:
 
 ```env
-# Aplicação
-DEBUG=false
-APP_NAME=HorarioBus
+# Aplicacao
+DEBUG=true                    # false em producao
+APP_NAME=UseBusao
 
 # Banco de dados
-DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
+DATABASE_URL=sqlite+aiosqlite:///./usebusao.db
 
-# Admin
-ADMIN_API_KEY=sua-chave-secreta
+# CORS - Dominios permitidos
+CORS_ORIGINS=["http://localhost:3000"]
 
-# Scheduler
+# Admin - IMPORTANTE: mudar em producao!
+# Gerar com: openssl rand -hex 32
+ADMIN_API_KEY=change-me-in-production
+
+# Privacidade - Salt para hash de IPs
+# Gerar com: openssl rand -hex 16
+IP_HASH_SALT=
+
+# Scheduler (scraping diario as 2h)
 SCHEDULER_ENABLED=true
-SCRAPING_CRON_DAY=sun
 SCRAPING_CRON_HOUR=2
 ```
 
-## Adicionando Scrapers
+### Producao
 
-Para adicionar suporte a uma nova empresa:
+Para producao, use o template `.env.production` e siga o guia em [DEPLOY.md](DEPLOY.md).
 
-1. Crie um novo scraper em `backend/app/scrapers/`:
+## Deploy
 
-```python
-from .base import BaseScraper
+Veja o guia completo em [DEPLOY.md](DEPLOY.md).
 
-class MinhaEmpresaScraper(BaseScraper):
-    async def parse_rotas(self, html: str) -> list[dict]:
-        # Implementar parsing de rotas
-        pass
-
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict]:
-        # Implementar parsing de horários
-        pass
+Resumo:
+1. Clone o repositorio no servidor
+2. Crie o venv e instale dependencias
+3. Configure o `.env` com chaves seguras
+4. Copie o arquivo de servico systemd:
+```bash
+sudo cp deploy/usebusao.service /etc/systemd/system/
+sudo systemctl enable usebusao
+sudo systemctl start usebusao
 ```
 
-2. Registre o scraper em `scraper_service.py`:
+### Atualizar em producao
 
-```python
-async def _get_scraper(self, empresa: Empresa) -> BaseScraper | None:
-    if empresa.slug == "minha-empresa":
-        from ..scrapers.minha_empresa import MinhaEmpresaScraper
-        return MinhaEmpresaScraper(empresa.id, empresa.slug, empresa.site_url)
-    return None
+```bash
+ssh usuario@servidor
+cd ~/usebusao
+git pull
+source .venv/bin/activate
+pip install -r requirements.txt
+sudo systemctl restart usebusao
 ```
+
+## Seguranca
+
+O projeto implementa:
+
+- Rate limiting (100 req/min por IP)
+- Rate limiting de login (5 tentativas/15min)
+- Cookies HttpOnly e Secure
+- Protecao CSRF (SameSite)
+- Hash de IPs com salt para privacidade
+- ORM (previne SQL Injection)
+- Jinja2 auto-escape (previne XSS)
+- Docs desabilitados em producao
+- URL admin obscura
+
+Veja o relatorio completo em [RELATORIO_SEGURANCA.md](RELATORIO_SEGURANCA.md).
 
 ## Desenvolvimento
 
 ### Executar testes
 
 ```bash
-pytest
+pytest tests/ -v
 ```
 
 ### Gerar migration
 
 ```bash
-alembic revision --autogenerate -m "Descrição da mudança"
+alembic revision --autogenerate -m "Descricao da mudanca"
 alembic upgrade head
 ```
 
-## Deploy
+### Disparar scraping manual
 
-### Oracle Cloud / VPS
-
-1. Configure as variáveis de ambiente
-2. Use Gunicorn com Uvicorn workers:
 ```bash
-gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
+# Via curl (com autenticacao)
+curl -X POST http://localhost:8000/adoado/api/scraping/trigger \
+  -H "X-API-Key: sua-chave"
+
+# Ou via script
+python scripts/run_scraping.py
 ```
 
-### Docker
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0"]
-```
-
-## Licença
+## Licenca
 
 MIT

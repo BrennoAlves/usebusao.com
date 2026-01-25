@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block meta_description %}Horários de ônibus da {{ empresa.nome }}. Veja todas as rotas e linhas disponíveis.{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="bg-light py-2">
+    <div class="container">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ empresa.nome }}</li>
+        </ol>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<!-- Company Header -->
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h1 class="h3 mb-1">{{ empresa.nome }}</h1>
+        {% if empresa.ultima_atualizacao %}
+        <p class="text-muted small mb-0">
+            <i class="bi bi-clock me-1"></i>
+            Última atualização: {{ empresa.ultima_atualizacao.strftime('%d/%m/%Y às %H:%M') }}
+        </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Search/Filter -->
+<div class="mb-4">
+    <div class="input-group">
+        <span class="input-group-text bg-white" style="border: 3px solid #000; border-right: none; border-radius: 0;">
+            <i class="bi bi-search"></i>
+        </span>
+        <input type="text" class="form-control" id="filtro-rotas"
+               placeholder="Filtrar rotas..." aria-label="Filtrar rotas"
+               style="border: 3px solid #000; border-left: none; border-radius: 0;">
+    </div>
+</div>
+
+<!-- Routes List -->
+{% if rotas %}
+<div class="list-group" id="rotas-list">
+    {% for rota in rotas %}
+    <a href="/rota/{{ rota.id }}"
+       class="list-group-item list-group-item-action rota-item"
+       data-numero="{{ rota.numero }}"
+       data-nome="{{ rota.nome }}"
+       style="border: 2px solid #000; margin-bottom: 5px; box-shadow: 4px 4px 0px 0px #000;">
+        <div class="d-flex w-100 justify-content-between align-items-center">
+            <div>
+                <span class="badge bg-primary me-2" style="border: 2px solid #000; border-radius: 0;">{{ rota.numero }}</span>
+                <span class="rota-nome fw-bold">{{ rota.nome }}</span>
+                {% if rota.tem_mudancas_recentes %}
+                <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes" style="border: 2px solid #000; border-radius: 0;">
+                    <i class="bi bi-exclamation-circle"></i>
+                </span>
+                {% endif %}
+            </div>
+            <div class="text-end">
+                {% if rota.origem and rota.destino %}
+                <small class="text-muted d-none d-md-inline fw-bold">
+                    {{ rota.origem }} <i class="bi bi-arrow-right"></i> {{ rota.destino }}
+                </small>
+                {% endif %}
+                <i class="bi bi-chevron-right ms-2"></i>
+            </div>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+
+<p class="text-muted small mt-3" id="rotas-count">
+    {{ rotas|length }} rota(s) encontrada(s)
+</p>
+{% else %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle me-2"></i>
+    Nenhuma rota cadastrada para esta empresa.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Filter routes
+    const filtroInput = document.getElementById('filtro-rotas');
+    const rotasList = document.getElementById('rotas-list');
+    const rotasCount = document.getElementById('rotas-count');
+
+    if (filtroInput && rotasList) {
+        filtroInput.addEventListener('input', function() {
+            const termo = this.value.toLowerCase().trim();
+            const rotas = rotasList.querySelectorAll('.rota-item');
+            let visibleCount = 0;
+
+            rotas.forEach(function(rota) {
+                const numero = rota.dataset.numero.toLowerCase();
+                const nome = rota.dataset.nome.toLowerCase();
+                const match = numero.includes(termo) || nome.includes(termo);
+
+                rota.style.display = match ? '' : 'none';
+                if (match) visibleCount++;
+            });
+
+            if (rotasCount) {
+                rotasCount.textContent = visibleCount + ' rota(s) encontrada(s)';
+            }
+        });
+    }
+</script>
+{% endblock %}
