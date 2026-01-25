@@ -4,52 +4,58 @@
 
 {% block content %}
 <!-- Hero Section with Search -->
-<section class="hero-search mb-4">
-    <div class="text-center py-4">
-        <h1 class="h3 mb-3">
-            <i class="bi bi-bus-front text-primary me-2"></i>
-            Encontre seu horário de ônibus
+<!-- Hero Section with Search -->
+<!-- Hero Section with Search -->
+<section class="hero-search brutal-box mb-5 text-center">
+    <div class="py-4">
+        <h1 class="mb-4 d-flex align-items-center justify-content-center">
+            <img src="/static/img/bus_custom.png" alt="Logo" width="60" class="me-3">
+            HORARIOBUS
         </h1>
-        <form action="/busca" method="get" class="mx-auto" style="max-width: 500px;">
-            <div class="input-group input-group-lg shadow-sm">
-                <input type="search" class="form-control" name="q"
-                       placeholder="Buscar por número ou nome da rota..."
-                       aria-label="Buscar rota" autofocus>
-                <button class="btn btn-primary" type="submit">
-                    <i class="bi bi-search"></i>
-                    <span class="d-none d-sm-inline ms-1">Buscar</span>
+        <p class="lead fw-bold mb-4 px-3 bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow">
+            ENCONTRE SEU DESTINO AGORA
+        </p>
+        
+        <form action="/busca" method="get" class="mx-auto px-3 mt-4" style="max-width: 600px;">
+            <div class="input-group input-group-lg d-flex">
+                <input type="search" class="form-control fw-bold fs-4" name="q"
+                       placeholder="DIGITE O NÚMERO OU ROTA..."
+                       aria-label="Buscar rota">
+                <button class="btn btn-dark fw-bold d-flex align-items-center fs-5 px-4" type="submit">
+                    <i class="bi bi-search me-2"></i>BUSCAR
                 </button>
             </div>
         </form>
     </div>
 </section>
 
-<!-- Favorites Section with Next Schedules -->
-<section id="favoritos-section" class="mb-4 d-none">
-    <h2 class="h5 mb-3">
-        <i class="bi bi-star-fill text-warning me-2"></i>Meus Favoritos
+<!-- Favorites Section -->
+<section id="favoritos-section" class="mb-5 d-none">
+    <h2 class="h4 mb-4 fw-bold text-uppercase bg-warning d-inline-block border border-3 border-dark p-2 brutal-shadow">
+        <i class="bi bi-star-fill me-2"></i>Meus Favoritos
     </h2>
-    <div id="favoritos-list" class="row row-cols-1 row-cols-md-2 g-3">
+    <div id="favoritos-list" class="row row-cols-1 row-cols-md-2 g-4">
         <!-- Populated by JavaScript -->
     </div>
 </section>
 
 <!-- Popular Routes Section -->
+<!-- Popular Routes Section -->
 {% if rotas_populares %}
-<section class="mb-4">
-    <h2 class="h5 mb-3">
-        <i class="bi bi-graph-up text-success me-2"></i>Rotas Populares
+<section class="mb-5">
+    <h2 class="h4 mb-4 fw-bold text-uppercase" style="background-color: var(--brutal-cyan); display: inline-block; border: 3px solid #000; padding: 0.5rem; box-shadow: 4px 4px 0px 0px #000;">
+        <i class="bi bi-graph-up me-2"></i>Rotas Populares
     </h2>
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-6 g-2">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
         {% for rota in rotas_populares %}
         <div class="col">
-            <a href="/rota/{{ rota.id }}" class="card h-100 text-decoration-none rota-popular-card">
-                <div class="card-body p-2 text-center">
-                    <span class="badge bg-primary mb-1">{{ rota.numero }}</span>
-                    <p class="card-text small text-dark mb-0 text-truncate" title="{{ rota.nome }}">
-                        {{ rota.nome }}
-                    </p>
-                    <small class="text-muted">{{ rota.horarios_count }} horários</small>
+            <a href="/rota/{{ rota.id }}" class="card h-100 text-decoration-none text-dark bg-white">
+                <div class="card-body p-4 text-center d-flex flex-column justify-content-center align-items-center">
+                    <span class="badge bg-warning text-dark fs-4 mb-3">{{ rota.numero }}</span>
+                    <h5 class="card-title fw-black mb-2 w-100 text-wrap">{{ rota.nome }}</h5>
+                    {% if rota.intermunicipal %}
+                    <span class="badge badge-intermunicipal mb-2">INTERMUNICIPAL</span>
+                    {% endif %}
                 </div>
             </a>
         </div>
@@ -58,83 +64,111 @@
 </section>
 {% endif %}
 
-<!-- Recent Changes Section -->
-{% if mudancas_recentes %}
-<section class="mb-4">
-    <h2 class="h5 mb-3">
-        <i class="bi bi-bell text-info me-2"></i>Mudanças Recentes
-    </h2>
-    <div class="list-group list-group-flush">
-        {% for mudanca in mudancas_recentes[:5] %}
-        <a href="/rota/{{ mudanca.rota_id }}" class="list-group-item list-group-item-action">
-            <div class="d-flex w-100 justify-content-between align-items-center">
-                <div>
-                    <span class="badge
-                        {% if mudanca.tipo == 'adicao' %}bg-success
-                        {% elif mudanca.tipo == 'remocao' %}bg-danger
-                        {% else %}bg-warning text-dark{% endif %} me-2">
-                        {% if mudanca.tipo == 'adicao' %}+
-                        {% elif mudanca.tipo == 'remocao' %}-
-                        {% else %}~{% endif %}
-                    </span>
-                    <strong>{{ mudanca.rota.numero if mudanca.rota else 'N/A' }}</strong>
-                    <span class="text-muted">- {{ mudanca.detalhes or mudanca.tipo }}</span>
-                </div>
-                <small class="text-muted">{{ mudanca.data.strftime('%d/%m') }}</small>
-            </div>
-        </a>
-        {% endfor %}
-    </div>
-</section>
-{% endif %}
-
 <!-- Companies Section -->
-<section>
-    <h2 class="h5 mb-3">
-        <i class="bi bi-building me-2"></i>Empresas de Ônibus
+<section class="mb-5">
+    <h2 class="h4 mb-4 fw-bold text-uppercase bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow">
+        <i class="bi bi-building me-2"></i>Busque por viação
     </h2>
 
     {% if empresas %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         {% for empresa in empresas %}
         <div class="col">
-            <div class="card h-100 empresa-card">
+            <div class="card h-100 bg-white">
                 <div class="card-body">
-                    <h3 class="card-title h6">
-                        <a href="/empresa/{{ empresa.slug }}" class="stretched-link text-decoration-none">
+                    <h3 class="card-title h5 fw-black text-uppercase mb-3">
+                        <a href="/empresa/{{ empresa.slug }}" class="stretched-link text-decoration-none text-dark">
                             {{ empresa.nome }}
                         </a>
                     </h3>
-                    <p class="card-text text-muted small mb-0">
-                        <i class="bi bi-signpost-2 me-1"></i>{{ empresa.rotas_count }} rotas
-                    </p>
+                    <div class="d-flex align-items-center mb-0">
+                         <span class="badge bg-info text-dark me-2">
+                            <i class="bi bi-signpost-2 me-1"></i>{{ empresa.rotas_count }} rotas
+                         </span>
+                    </div>
                 </div>
-                <div class="card-footer bg-transparent border-0 small text-muted">
-                    {% if empresa.ultima_atualizacao %}
-                    <i class="bi bi-clock me-1"></i>
-                    Atualizado em {{ empresa.ultima_atualizacao.strftime('%d/%m/%Y') }}
-                    {% else %}
-                    <i class="bi bi-clock me-1"></i>
-                    Aguardando atualização
-                    {% endif %}
+                <div class="card-footer bg-transparent border-top-0 pt-0 pb-3">
+                    <small class="fw-bold text-dark">
+                        {% if empresa.ultima_atualizacao %}
+                        <i class="bi bi-clock me-1"></i>{{ empresa.ultima_atualizacao.strftime('%d/%m/%Y') }}
+                        {% else %}
+                        <i class="bi bi-hourglass me-1"></i>Aguardando dados
+                        {% endif %}
+                    </small>
                 </div>
             </div>
         </div>
         {% endfor %}
     </div>
     {% else %}
-    <div class="alert alert-info">
-        <i class="bi bi-info-circle me-2"></i>
-        Nenhuma empresa cadastrada ainda. Os dados serão carregados automaticamente.
+    <div class="alert alert-info border-3 border-dark brutal-shadow rounded-0 bg-white">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        Nenhuma empresa cadastrada ainda.
     </div>
     {% endif %}
 </section>
 
-<!-- LGPD Notice -->
-<section class="mt-5">
-    <div class="alert alert-secondary small">
-        <i class="bi bi-shield-check me-2"></i>
-        <strong>Aviso de privacidade:</strong> Este site utiliza localStorage para salvar seus favoritos localmente no seu navegador. Nenhum dado pessoal é coletado ou enviado para servidores externos.
+<!-- Recent Changes Section (Moved to Bottom) -->
+{% if mudancas_recentes %}
+<section class="mb-5">
+    <h2 class="h4 mb-4 fw-bold text-uppercase" style="background-color: var(--brutal-pink); display: inline-block; border: 3px solid #000; padding: 0.5rem; box-shadow: 4px 4px 0px 0px #000;">
+        <i class="bi bi-bell me-2"></i>Mudanças Recentes
+    </h2>
+    <div class="list-group">
+        {% for mudanca in mudancas_recentes[:5] %}
+        <a href="{% if mudanca.rota %}/rota/{{ mudanca.rota.id }}{% else %}#{% endif %}" 
+           class="list-group-item list-group-item-action d-flex w-100 justify-content-between align-items-center mb-2 bg-white" 
+           style="border: 3px solid #000; box-shadow: 4px 4px 0px 0px #000;">
+            <div class="d-flex align-items-center">
+                <span class="badge
+                    {% if mudanca.tipo == 'adicao' %}bg-success
+                    {% elif mudanca.tipo == 'remocao' %}bg-danger
+                    {% else %}bg-warning{% endif %} me-3 fs-6 p-2">
+                    {% if mudanca.tipo == 'adicao' %}<i class="bi bi-plus-lg"></i>
+                    {% elif mudanca.tipo == 'remocao' %}<i class="bi bi-trash"></i>
+                    {% else %}<i class="bi bi-pencil"></i>{% endif %}
+                </span>
+                <div>
+                    {% if mudanca.rota %}
+                        <strong class="fs-5 d-block">ROTA {{ mudanca.rota.numero }}</strong>
+                        <span class="text-muted small fw-bold">{{ mudanca.rota.nome }}</span>
+                    {% else %}
+                        <strong class="fs-5 d-block text-danger">Rota Indisponível</strong>
+                        <span class="text-muted small fw-bold">ID: {{ mudanca.rota_id }}</span>
+                    {% endif %}
+                    <div class="text-dark mt-1">{{ mudanca.detalhes or mudanca.tipo }}</div>
+                </div>
+            </div>
+            <small class="fw-bold bg-white border border-2 border-dark px-2 py-1 ms-2">{{ mudanca.data.strftime('%d/%m') }}</small>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Community & Legal Notices -->
+<section class="mt-5 mb-4">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="p-4 bg-white border border-3 border-dark brutal-shadow h-100">
+                <h5 class="fw-bold text-uppercase mb-3"><i class="bi bi-people-fill me-2"></i>Projeto Comunitário</h5>
+                <p class="small mb-0 fw-bold">
+                    O <strong>HorarioBus</strong> é uma iniciativa sem fins lucrativos desenvolvida para incentivar o uso do transporte público.
+                    Este projeto não possui vínculo com empresas de ônibus. 
+                    <br><br>
+                    Os anúncios exibidos ajudam exclusivamente a custear as despesas com o servidor e manutenção.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-4 bg-white border border-3 border-dark brutal-shadow h-100">
+                <h5 class="fw-bold text-uppercase mb-3"><i class="bi bi-shield-lock-fill me-2"></i>Privacidade & Cookies</h5>
+                <p class="small mb-0 fw-bold">
+                    Utilizamos cookies e armazenamento local apenas para melhorar sua experiência (como salvar seus favoritos). 
+                    Nenhum dado pessoal é coletado ou compartilhado com terceiros.
+                </p>
+            </div>
+        </div>
     </div>
 </section>
 {% endblock %}

@@ -19,16 +19,16 @@
 <div class="d-flex justify-content-between align-items-start mb-3">
     <div class="flex-grow-1">
         <h1 class="h3 mb-2">
-            <span class="badge bg-primary me-2">{{ rota.numero }}</span>
-            {{ rota.nome }}
+            <span class="badge bg-primary me-2" style="border: 3px solid #000; border-radius: 0;">{{ rota.numero }}</span>
+            <span class="fw-bold">{{ rota.nome }}</span>
         </h1>
         {% if rota.origem and rota.destino %}
         <div class="d-flex align-items-center mb-2">
-            <span class="badge bg-light text-dark border me-2">
+            <span class="badge bg-light text-dark border me-2" style="border: 2px solid #000 !important; border-radius: 0;">
                 <i class="bi bi-geo-alt-fill text-success me-1"></i>{{ rota.origem }}
             </span>
-            <i class="bi bi-arrow-right text-muted"></i>
-            <span class="badge bg-light text-dark border ms-2">
+            <i class="bi bi-arrow-right text-muted fw-bold"></i>
+            <span class="badge bg-light text-dark border ms-2" style="border: 2px solid #000 !important; border-radius: 0;">
                 <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ rota.destino }}
             </span>
         </div>
@@ -40,7 +40,7 @@
         </p>
         {% endif %}
         {% if rota.tipo %}
-        <span class="badge bg-secondary">{{ rota.tipo }}</span>
+        <span class="badge badge-intermunicipal">{{ rota.tipo|upper }}</span>
         {% endif %}
     </div>
     <button class="btn btn-outline-warning flex-shrink-0 ms-2" id="btn-favorito"
@@ -48,7 +48,8 @@
             data-rota-numero="{{ rota.numero }}"
             data-rota-nome="{{ rota.nome }}"
             data-empresa-slug="{{ empresa.slug }}"
-            data-empresa-nome="{{ empresa.nome }}">
+            data-empresa-nome="{{ empresa.nome }}"
+            style="border: 3px solid #000; border-radius: 0; color: #000; font-weight: bold; background-color: #fff;">
         <i class="bi bi-star" id="favorito-icon"></i>
         <span class="d-none d-sm-inline" id="favorito-text">Favoritar</span>
     </button>
@@ -275,17 +276,19 @@
             });
 
             // Save preference to localStorage
-            const savedDirecao = localStorage.getItem('horariobus_direcao_' + {{ rota.id }});
+            // Save preference to localStorage
+            const rotaId = "{{ rota.id }}";
+            const savedDirecao = localStorage.getItem('horariobus_direcao_' + rotaId);
             if (savedDirecao === 'dir2') {
                 dir2Radio.checked = true;
                 dir2Radio.dispatchEvent(new Event('change'));
             }
 
             dir1Radio.addEventListener('change', function() {
-                localStorage.setItem('horariobus_direcao_' + {{ rota.id }}, 'dir1');
+                localStorage.setItem('horariobus_direcao_' + rotaId, 'dir1');
             });
             dir2Radio.addEventListener('change', function() {
-                localStorage.setItem('horariobus_direcao_' + {{ rota.id }}, 'dir2');
+                localStorage.setItem('horariobus_direcao_' + rotaId, 'dir2');
             });
         }
     });

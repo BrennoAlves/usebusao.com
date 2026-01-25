@@ -30,11 +30,12 @@
 <!-- Search/Filter -->
 <div class="mb-4">
     <div class="input-group">
-        <span class="input-group-text bg-white">
+        <span class="input-group-text bg-white" style="border: 3px solid #000; border-right: none; border-radius: 0;">
             <i class="bi bi-search"></i>
         </span>
         <input type="text" class="form-control" id="filtro-rotas"
-               placeholder="Filtrar rotas..." aria-label="Filtrar rotas">
+               placeholder="Filtrar rotas..." aria-label="Filtrar rotas"
+               style="border: 3px solid #000; border-left: none; border-radius: 0;">
     </div>
 </div>
 
@@ -45,20 +46,21 @@
     <a href="/rota/{{ rota.id }}"
        class="list-group-item list-group-item-action rota-item"
        data-numero="{{ rota.numero }}"
-       data-nome="{{ rota.nome }}">
+       data-nome="{{ rota.nome }}"
+       style="border: 2px solid #000; margin-bottom: 5px; box-shadow: 4px 4px 0px 0px #000;">
         <div class="d-flex w-100 justify-content-between align-items-center">
             <div>
-                <span class="badge bg-primary me-2">{{ rota.numero }}</span>
-                <span class="rota-nome">{{ rota.nome }}</span>
+                <span class="badge bg-primary me-2" style="border: 2px solid #000; border-radius: 0;">{{ rota.numero }}</span>
+                <span class="rota-nome fw-bold">{{ rota.nome }}</span>
                 {% if rota.tem_mudancas_recentes %}
-                <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes">
+                <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes" style="border: 2px solid #000; border-radius: 0;">
                     <i class="bi bi-exclamation-circle"></i>
                 </span>
                 {% endif %}
             </div>
             <div class="text-end">
                 {% if rota.origem and rota.destino %}
-                <small class="text-muted d-none d-md-inline">
+                <small class="text-muted d-none d-md-inline fw-bold">
                     {{ rota.origem }} <i class="bi bi-arrow-right"></i> {{ rota.destino }}
                 </small>
                 {% endif %}

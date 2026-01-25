@@ -102,10 +102,26 @@ const Favoritos = {
         const text = document.getElementById('favorito-text');
 
         // Set initial state
+        const updateButtonState = (isFav) => {
+            if (isFav) {
+                btn.classList.remove('btn-outline-warning');
+                btn.classList.add('btn-danger', 'text-white');
+                btn.style.backgroundColor = '#ff7675'; // Explicit red
+                btn.style.color = '#fff !important';
+                if (icon) icon.className = 'bi bi-trash-fill';
+                if (text) text.textContent = 'Remover dos Favoritos';
+            } else {
+                btn.classList.remove('btn-danger', 'text-white');
+                btn.classList.add('btn-outline-warning');
+                btn.style.backgroundColor = '#fff';
+                btn.style.color = '#000';
+                if (icon) icon.className = 'bi bi-star';
+                if (text) text.textContent = 'Adicionar aos Favoritos';
+            }
+        };
+
         if (this.isFavorito(rotaId)) {
-            btn.classList.add('favorited');
-            if (icon) icon.classList.replace('bi-star', 'bi-star-fill');
-            if (text) text.textContent = 'Favoritado';
+            updateButtonState(true);
         }
 
         // Handle click
@@ -119,16 +135,7 @@ const Favoritos = {
             };
 
             const isFavorito = this.toggle(rota);
-
-            if (isFavorito) {
-                btn.classList.add('favorited');
-                if (icon) icon.classList.replace('bi-star', 'bi-star-fill');
-                if (text) text.textContent = 'Favoritado';
-            } else {
-                btn.classList.remove('favorited');
-                if (icon) icon.classList.replace('bi-star-fill', 'bi-star');
-                if (text) text.textContent = 'Favoritar';
-            }
+            updateButtonState(isFavorito);
         });
     },
 
@@ -192,10 +199,11 @@ const Favoritos = {
                                 <span class="badge bg-primary me-2">${fav.rotaNumero}</span>
                                 <span class="text-dark">${fav.rotaNome}</span>
                             </a>
-                            <button class="btn btn-sm btn-link text-danger p-0 remove-fav"
+                            <button class="btn btn-sm btn-danger remove-fav d-flex align-items-center justify-content-center"
                                     data-rota-id="${fav.rotaId}"
-                                    title="Remover dos favoritos">
-                                <i class="bi bi-x-lg"></i>
+                                    title="Remover dos favoritos"
+                                    style="width: 32px; height: 32px; border: 2px solid #000; border-radius: 4px;">
+                                <i class="bi bi-trash-fill"></i>
                             </button>
                         </div>
                         <small class="text-muted d-block mb-2">${fav.empresaNome}</small>

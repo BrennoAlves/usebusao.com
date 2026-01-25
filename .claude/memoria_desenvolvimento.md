@@ -557,4 +557,29 @@ python test_delrei_scraper.py # Testa o scraper
 1. Import de EmpresaWithRotasCount
 2. Dependência pydantic-settings
 
-**Aguardando**: URL da empresa piloto para scraper
+
+### Sessão 4 - 2026-01-24 (Refatoração Frontend - Neobrutalismo)
+- **Tema Visual**:
+  - Adoção da estética **Neobrutalista ("Brite")**: Alto contraste, bordas grossas (`2-3px solid #000`), sombras projeatadas duras (`box-shadow: 4px 4px 0px #000`).
+  - Cores: Amarelo (`#ffc107`) para ações, Roxo (`bg-brutal-main`) para Navbar, Branco (`#ffffff`) para cards.
+  - Tipografia: Fonte **Inter** (Google Fonts).
+
+- **Identidade Visual**:
+  - Implementação de logo personalizado (PNG) fornecido pelo usuário (`bus_custom.png`).
+  - Remoção de sombra ("flat look") especificamente no ícone do banner principal.
+
+- **Frontend (UX/UI)**:
+  - **Navbar**: Removido link redundante "Início".
+  - **Hero Section**: Layout centralizado com busca proeminente.
+  - **Cards**: Estilização consistente para rotas e empresas com efeitos de hover e badges de alto contraste.
+  - **Badges**: Criação de `badge-intermunicipal` (fundo escuro, texto branco) para corrigir problemas de legibilidade.
+  - **Rodapé**: Simplificado, texto 100% branco, link de créditos atualizado.
+
+- **Melhorias Funcionais**:
+  - **Favoritos**: Botão de ação (Favoritar/Remover) reestilizado para estados explícitos (Amarelo/Estrela para adicionar, Vermelho/Lixeira para remover). Correção de inconsistência visual na Home.
+  - **Tratamento de Erros**: Exibição tratada para rotas deletadas na seção "Mudanças Recentes".
+
+- **Arquivos Impactados**:
+  - Templates: `base.html`, `index.html`, `rota.html`.
+  - CSS: `frontend/static/css/style.css` (criação de utilitários `.brutal-box`, `.brutal-shadow`, `.brutal-border`).
+  - JS: `favoritos.js` (lógica de estilo do botão).
