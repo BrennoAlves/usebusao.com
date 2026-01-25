@@ -65,5 +65,5 @@ test-results/
 # Scraper results (temporary)
 *_results.json
 
-# Claude Code
+# Claude Code (apenas settings locais, manter documentação)
 .claude/settings.local.json

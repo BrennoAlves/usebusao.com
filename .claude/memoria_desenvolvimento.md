@@ -1,16 +1,16 @@
 # Memória de Desenvolvimento - HorarioBus
 
 > Documento de trabalho para servir como memória do projeto.
-> Última atualização: 2026-01-23 (atualizado com scraper Del Rei)
+> Última atualização: 2026-01-25 (reestruturação para monolito)
 
 ---
 
 ## REGRAS DE OURO
 
 1. **SEMPRE verificar a estrutura real do projeto antes de criar arquivos ou executar comandos**
-2. O venv está na RAIZ do projeto: `/onibus/.venv`
-3. Os requirements ficam em SUBPASTAS: `backend/requirements.txt`, `frontend/requirements.txt`
-4. Ativar venv com: `source /Users/desk/Documents/GitHub/onibus/.venv/bin/activate`
+2. O venv está na RAIZ do projeto: `horariobus/.venv`
+3. Requirements unificado na raiz: `requirements.txt`
+4. Ativar venv com: `source .venv/bin/activate`
 
 ---
 
@@ -28,78 +28,89 @@
 
 ---
 
-## 2. Estrutura de Arquivos Criados
+## 2. Estrutura de Arquivos (Monolito)
 
 ```
-onibus/
+horariobus/
 ├── .claude/
 │   ├── PRD_Sistema_Horarios_Onibus.md   # PRD original
-│   └── memoria_desenvolvimento.md        # Este arquivo
-├── README.md                             # Documentação principal
-├── backend/
-│   ├── .env.example                      # Template de configuração
-│   ├── alembic.ini                       # Configuração Alembic
-│   ├── requirements.txt                  # Dependências Python
-│   ├── alembic/
-│   │   ├── env.py                        # Configuração migrations
-│   │   ├── script.py.mako                # Template migrations
-│   │   └── versions/                     # Migrations (vazio inicialmente)
-│   └── app/
-│       ├── __init__.py
-│       ├── main.py                       # Entry point FastAPI
-│       ├── config.py                     # Settings + Logging
-│       ├── database.py                   # Conexão async SQLite
-│       ├── models/
-│       │   ├── __init__.py               # Exporta todos os modelos
-│       │   ├── empresa.py                # Modelo Empresa
-│       │   ├── rota.py                   # Modelo Rota
-│       │   ├── horario.py                # Modelo Horario
-│       │   ├── log_execucao.py           # Modelo LogExecucao
-│       │   └── mudanca_horario.py        # Modelo MudancaHorario
-│       ├── schemas/
-│       │   ├── __init__.py               # Exporta todos os schemas
-│       │   ├── empresa.py                # Schemas Empresa
-│       │   ├── rota.py                   # Schemas Rota
-│       │   ├── horario.py                # Schemas Horario
-│       │   ├── log_execucao.py           # Schemas Log
-│       │   └── mudanca_horario.py        # Schemas Mudança
-│       ├── routers/
-│       │   ├── __init__.py               # Exporta todos os routers
-│       │   ├── health.py                 # GET /health, GET /ping
-│       │   ├── empresas.py               # CRUD empresas API
-│       │   ├── rotas.py                  # CRUD rotas API
-│       │   ├── pages.py                  # Páginas frontend
-│       │   └── admin.py                  # Dashboard admin
-│       ├── services/
-│       │   ├── __init__.py
-│       │   ├── scheduler.py              # APScheduler config
-│       │   ├── diff.py                   # Detecção de mudanças
-│       │   └── scraper_service.py        # Orquestração de scraping
-│       └── scrapers/
-│           ├── __init__.py               # Registry de scrapers
-│           ├── base.py                   # BaseScraper (httpx)
-│           ├── playwright_base.py        # PlaywrightBaseScraper
-│           └── delrei.py                 # DelReiScraper
-└── frontend/
-    ├── requirements.txt                  # Info sobre CDN (sem deps)
-    ├── static/
-    │   ├── css/
-    │   │   └── style.css                 # Estilos customizados
-    │   └── js/
-    │       └── favoritos.js              # Sistema de favoritos
-    └── templates/
-        ├── base.html                     # Layout base
-        ├── index.html                    # Página inicial
-        ├── empresa.html                  # Lista de rotas
-        ├── rota.html                     # Detalhes da rota
-        ├── busca.html                    # Página de busca
-        ├── admin/
-        │   ├── dashboard.html            # Dashboard admin
-        │   ├── logs.html                 # Logs de execução
-        │   └── controles.html            # Controles de scraping
-        └── errors/
-            ├── 404.html                  # Página não encontrada
-            └── 500.html                  # Erro interno
+│   ├── memoria_desenvolvimento.md        # Este arquivo
+│   └── notas.md                          # Anotações rápidas
+├── .github/
+│   └── workflows/
+│       └── deploy.yml                    # CI/CD GitHub Actions
+├── alembic/
+│   ├── env.py                            # Configuração migrations
+│   ├── script.py.mako                    # Template migrations
+│   └── versions/                         # Migrations
+├── app/
+│   ├── __init__.py
+│   ├── main.py                           # Entry point FastAPI
+│   ├── config.py                         # Settings + Logging
+│   ├── database.py                       # Conexão async SQLite
+│   ├── constants.py                      # Constantes (enums)
+│   ├── types.py                          # TypedDicts
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── empresa.py
+│   │   ├── rota.py
+│   │   ├── horario.py
+│   │   ├── log_execucao.py
+│   │   └── mudanca_horario.py
+│   ├── schemas/
+│   │   └── ...
+│   ├── routers/
+│   │   ├── health.py                     # GET /health, GET /ping
+│   │   ├── empresas.py                   # CRUD empresas API
+│   │   ├── rotas.py                      # CRUD rotas API
+│   │   ├── pages.py                      # Páginas frontend
+│   │   └── admin.py                      # Dashboard admin
+│   ├── services/
+│   │   ├── scheduler.py                  # APScheduler (diário 2h)
+│   │   ├── diff.py                       # Detecção de mudanças
+│   │   └── scraper_service.py            # Orquestração de scraping
+│   ├── scrapers/
+│   │   ├── __init__.py                   # Registry de scrapers
+│   │   ├── base.py                       # BaseScraper (httpx)
+│   │   ├── playwright_base.py            # PlaywrightBaseScraper
+│   │   └── delrei.py                     # DelReiScraper
+│   ├── static/
+│   │   ├── css/
+│   │   │   └── style.css
+│   │   ├── js/
+│   │   │   └── favoritos.js
+│   │   └── img/
+│   │       └── bus_custom.png
+│   └── templates/
+│       ├── base.html
+│       ├── index.html
+│       ├── empresa.html
+│       ├── rota.html
+│       ├── busca.html
+│       ├── admin/
+│       │   ├── dashboard.html
+│       │   ├── logs.html
+│       │   └── controles.html
+│       └── errors/
+│           ├── 404.html
+│           └── 500.html
+├── deploy/
+│   └── horariobus.service                # Systemd service file
+├── scripts/
+│   ├── popular_banco_delrei.py
+│   ├── run_scraping.py
+│   └── seed_delrei.py
+├── tests/
+│   ├── pytest.ini
+│   ├── test_constants.py
+│   ├── test_types.py
+│   └── scrapers/
+│       └── test_delrei_scraper.py
+├── .env.example
+├── .gitignore
+├── alembic.ini
+├── README.md
+└── requirements.txt                      # Único arquivo de deps
 ```
 
 ---
@@ -265,9 +276,10 @@ rota: Rota
 
 #### Scheduler
 - APScheduler com AsyncIOScheduler
-- Job semanal de scraping (domingo 2h AM)
+- Job **diário** de scraping (todo dia às 2h AM)
 - Job keep-alive a cada 10 minutos
 - Timezone: America/Sao_Paulo
+- Configurável via `SCRAPING_CRON_DAY=*` (diário) ou `SCRAPING_CRON_DAY=sun` (semanal)
 
 #### Diff Service
 - Compara horários antigos vs novos
@@ -326,9 +338,9 @@ SCRAPER_TIMEOUT=30
 SCRAPER_RETRY_ATTEMPTS=3
 SCRAPER_USER_AGENT=HorarioBus/1.0 (+https://horariobus.app)
 
-# Scheduler
+# Scheduler (diário às 2h)
 SCHEDULER_ENABLED=true
-SCRAPING_CRON_DAY=sun
+SCRAPING_CRON_DAY=*
 SCRAPING_CRON_HOUR=2
 SCRAPING_CRON_MINUTE=0
 
@@ -418,9 +430,14 @@ from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate,
 ## 10. Comandos Úteis
 
 ```bash
+# Ativar ambiente virtual
+source .venv/bin/activate
+
 # Iniciar servidor de desenvolvimento
-cd backend
 uvicorn app.main:app --reload
+
+# Executar testes
+pytest tests/ -v
 
 # Criar migration
 alembic revision --autogenerate -m "Descrição"
@@ -431,14 +448,14 @@ alembic upgrade head
 # Reverter última migration
 alembic downgrade -1
 
-# Ver logs
-tail -f logs/horariobus.log
-
 # Acessar admin (curl)
 curl -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/
 
 # Disparar scraping manual
 curl -X POST -H "X-API-Key: change-me-in-production" http://localhost:8000/admin/api/scraping/trigger
+
+# Deploy (após configurar secrets no GitHub)
+git push origin main  # Dispara deploy automático
 ```
 
 ---
@@ -455,10 +472,10 @@ Todo o backend usa async/await:
 Implementado como middleware ASGI (não Starlette middleware) para funcionar corretamente com FastAPI. Usa dicionário em memória - em produção considerar Redis.
 
 ### 11.3 Templates
-Os templates Jinja2 ficam em `frontend/templates/` mas são servidos pelo FastAPI. O path é resolvido relativamente ao `main.py`.
+Os templates Jinja2 ficam em `app/templates/` e são servidos pelo FastAPI. O path é resolvido relativamente ao `main.py`.
 
 ### 11.4 Static Files
-Servidos via `StaticFiles` do FastAPI montado em `/static`. CSS e JS ficam em `frontend/static/`.
+Servidos via `StaticFiles` do FastAPI montado em `/static`. CSS, JS e imagens ficam em `app/static/`.
 
 ### 11.5 Scrapers com Playwright
 Para sites que usam JavaScript para renderizar conteúdo (como WordPress + Elementor), usamos Playwright em vez de httpx + BeautifulSoup simples.
@@ -583,3 +600,61 @@ python test_delrei_scraper.py # Testa o scraper
   - Templates: `base.html`, `index.html`, `rota.html`.
   - CSS: `frontend/static/css/style.css` (criação de utilitários `.brutal-box`, `.brutal-shadow`, `.brutal-border`).
   - JS: `favoritos.js` (lógica de estilo do botão).
+
+
+### Sessão 5 - 2026-01-25 (Reestruturação para Monolito)
+
+**Objetivo**: Organizar projeto para deploy na Oracle Cloud (monolito).
+
+- **Reestruturação Completa**:
+  - Eliminadas pastas separadas `backend/` e `frontend/`
+  - Código movido para raiz: `app/`, `alembic/`, `tests/`, `scripts/`
+  - Templates e static files movidos para `app/templates/` e `app/static/`
+  - Único `requirements.txt` na raiz (unificou prod + dev)
+  - Removido venv duplicado (havia um na raiz e outro em backend/)
+
+- **Scheduler Atualizado**:
+  - Alterado de **semanal** (domingo 2h) para **diário** (todo dia 2h)
+  - Configuração via `SCRAPING_CRON_DAY=*`
+
+- **Deploy Configurado**:
+  - `.github/workflows/deploy.yml` - CI/CD via GitHub Actions + SSH
+  - `deploy/horariobus.service` - Arquivo systemd para Oracle Cloud
+  - Sem Docker (muito pesado para Always Free tier)
+
+- **Limpeza**:
+  - Removido `frontend/requirements.txt` (só tinha comentários)
+  - Removido `requirements-dev.txt` (unificado)
+  - Ajustado `.gitignore` para manter docs do `.claude/`
+  - `pytest.ini` movido para `tests/`
+
+- **Paths Atualizados**:
+  - `app/main.py` - Corrigido path de static/templates
+  - `app/routers/pages.py` - Corrigido path de templates
+  - `app/routers/admin.py` - Corrigido path de templates
+
+- **Testes Executados**:
+  - 18 testes passando
+  - Health endpoint: OK
+  - API empresas: OK
+  - Home page: OK (HTML renderizado)
+
+**Estrutura Final**:
+```
+horariobus/
+├── .claude/
+├── .github/workflows/
+├── alembic/
+├── app/
+│   ├── static/
+│   ├── templates/
+│   └── ...
+├── deploy/
+├── scripts/
+├── tests/
+├── .env.example
+├── .gitignore
+├── alembic.ini
+├── README.md
+└── requirements.txt
+```

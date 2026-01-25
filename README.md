@@ -7,7 +7,7 @@ Sistema de horários de ônibus mobile-first com scraping automático.
 - Consulta de horários de ônibus por empresa e rota
 - Sistema de favoritos usando localStorage
 - Detecção automática de mudanças nos horários
-- Scraping automático semanal
+- Scraping automático diário (2h da madrugada)
 - Dashboard administrativo
 - API REST completa
 
@@ -21,20 +21,19 @@ Sistema de horários de ônibus mobile-first com scraping automático.
 1. Clone o repositório:
 ```bash
 git clone <repo-url>
-cd onibus
+cd horariobus
 ```
 
 2. Crie e ative um ambiente virtual:
 ```bash
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
+python -m venv .venv
+source .venv/bin/activate  # Linux/Mac
 # ou
-venv\Scripts\activate  # Windows
+.venv\Scripts\activate  # Windows
 ```
 
 3. Instale as dependências:
 ```bash
-cd backend
 pip install -r requirements.txt
 ```
 
@@ -57,22 +56,27 @@ uvicorn app.main:app --reload
 ## Estrutura do Projeto
 
 ```
-onibus/
-├── backend/
-│   ├── app/
-│   │   ├── main.py          # Entry point FastAPI
-│   │   ├── config.py        # Configurações
-│   │   ├── database.py      # Conexão com banco
-│   │   ├── models/          # Modelos SQLAlchemy
-│   │   ├── schemas/         # Schemas Pydantic
-│   │   ├── routers/         # Endpoints da API
-│   │   ├── services/        # Lógica de negócio
-│   │   └── scrapers/        # Scrapers de sites
-│   ├── alembic/             # Migrations
-│   └── requirements.txt
-└── frontend/
-    ├── templates/           # Templates Jinja2
-    └── static/              # CSS, JS, imagens
+horariobus/
+├── .claude/              # Documentação do projeto
+├── .github/workflows/    # CI/CD (GitHub Actions)
+├── alembic/              # Migrations do banco
+├── app/
+│   ├── models/           # Modelos SQLAlchemy
+│   ├── routers/          # Endpoints da API
+│   ├── schemas/          # Schemas Pydantic
+│   ├── scrapers/         # Scrapers de sites
+│   ├── services/         # Lógica de negócio
+│   ├── static/           # CSS, JS, imagens
+│   ├── templates/        # Templates Jinja2
+│   ├── main.py           # Entry point FastAPI
+│   ├── config.py         # Configurações
+│   └── database.py       # Conexão com banco
+├── deploy/               # Arquivos de deploy
+├── scripts/              # Scripts utilitários
+├── tests/                # Testes
+├── .env.example          # Template de configuração
+├── alembic.ini           # Configuração Alembic
+└── requirements.txt      # Dependências Python
 ```
 
 ## Uso
@@ -118,39 +122,31 @@ DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
 # Admin
 ADMIN_API_KEY=sua-chave-secreta
 
-# Scheduler
+# Scheduler (scraping diário às 2h)
 SCHEDULER_ENABLED=true
-SCRAPING_CRON_DAY=sun
+SCRAPING_CRON_DAY=*
 SCRAPING_CRON_HOUR=2
 ```
 
-## Adicionando Scrapers
+## Deploy (Oracle Cloud)
 
-Para adicionar suporte a uma nova empresa:
+### Via GitHub Actions
 
-1. Crie um novo scraper em `backend/app/scrapers/`:
+O deploy é automático ao fazer push na branch `main`. Configure os secrets no GitHub:
 
-```python
-from .base import BaseScraper
+- `ORACLE_HOST` - IP do servidor
+- `ORACLE_USER` - Usuário SSH (ex: ubuntu)
+- `ORACLE_SSH_KEY` - Chave SSH privada
 
-class MinhaEmpresaScraper(BaseScraper):
-    async def parse_rotas(self, html: str) -> list[dict]:
-        # Implementar parsing de rotas
-        pass
+### Configuração do Servidor
 
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict]:
-        # Implementar parsing de horários
-        pass
-```
-
-2. Registre o scraper em `scraper_service.py`:
-
-```python
-async def _get_scraper(self, empresa: Empresa) -> BaseScraper | None:
-    if empresa.slug == "minha-empresa":
-        from ..scrapers.minha_empresa import MinhaEmpresaScraper
-        return MinhaEmpresaScraper(empresa.id, empresa.slug, empresa.site_url)
-    return None
+1. Clone o repositório no servidor
+2. Crie o venv e instale dependências
+3. Copie o arquivo de serviço:
+```bash
+sudo cp deploy/horariobus.service /etc/systemd/system/
+sudo systemctl enable horariobus
+sudo systemctl start horariobus
 ```
 
 ## Desenvolvimento
@@ -158,7 +154,7 @@ async def _get_scraper(self, empresa: Empresa) -> BaseScraper | None:
 ### Executar testes
 
 ```bash
-pytest
+pytest tests/ -v
 ```
 
 ### Gerar migration
@@ -166,27 +162,6 @@ pytest
 ```bash
 alembic revision --autogenerate -m "Descrição da mudança"
 alembic upgrade head
-```
-
-## Deploy
-
-### Oracle Cloud / VPS
-
-1. Configure as variáveis de ambiente
-2. Use Gunicorn com Uvicorn workers:
-```bash
-gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker
-```
-
-### Docker
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0"]
 ```
 
 ## Licença

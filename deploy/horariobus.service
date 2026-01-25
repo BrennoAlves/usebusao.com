@@ -1,0 +1,22 @@
+# Systemd service file for HorarioBus
+# Copy to: /etc/systemd/system/horariobus.service
+# Enable: sudo systemctl enable horariobus
+# Start: sudo systemctl start horariobus
+
+[Unit]
+Description=HorarioBus - Sistema de Horários de Ônibus
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/horariobus/backend
+Environment="PATH=/home/ubuntu/horariobus/backend/.venv/bin"
+EnvironmentFile=/home/ubuntu/horariobus/backend/.env
+ExecStart=/home/ubuntu/horariobus/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
