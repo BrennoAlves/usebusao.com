@@ -36,9 +36,6 @@ usebusao/
 │   ├── PRD_Sistema_Horarios_Onibus.md   # PRD original
 │   ├── memoria_desenvolvimento.md        # Este arquivo
 │   └── notas.md                          # Anotações rápidas
-├── .github/
-│   └── workflows/
-│       └── deploy.yml                    # CI/CD GitHub Actions
 ├── alembic/
 │   ├── env.py                            # Configuração migrations
 │   ├── script.py.mako                    # Template migrations
@@ -429,7 +426,7 @@ from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate,
 - [x] Hash de IP com salt
 
 ### 9.3 Deploy
-- [x] CI/CD com GitHub Actions
+- [ ] ~~CI/CD com GitHub Actions~~ (removido - deploy manual)
 - [x] Branch `prod` para deploy
 - [x] Arquivo systemd para Oracle Cloud
 - [x] Guia de deploy (DEPLOY.md)
@@ -716,7 +713,6 @@ python test_delrei_scraper.py # Testa o scraper
 ```
 usebusao/
 ├── .claude/
-├── .github/workflows/
 ├── alembic/
 ├── app/
 │   ├── static/

@@ -58,7 +58,6 @@ uvicorn app.main:app --reload
 ```
 usebusao/
 ├── .claude/              # Documentacao do projeto
-├── .github/workflows/    # CI/CD (GitHub Actions)
 ├── alembic/              # Migrations do banco
 ├── app/
 │   ├── models/           # Modelos SQLAlchemy
@@ -161,30 +160,6 @@ Para producao, use o template `.env.production` e siga o guia em [DEPLOY.md](DEP
 
 ## Deploy
 
-### Branches
-
-| Branch | Proposito |
-|--------|-----------|
-| `main` | Desenvolvimento |
-| `prod` | Producao (deploy automatico) |
-
-### GitHub Actions
-
-O deploy e automatico ao fazer push na branch `prod`:
-
-```bash
-git checkout prod
-git merge main
-git push origin prod
-```
-
-Configure os secrets no GitHub:
-- `ORACLE_HOST` - IP do servidor
-- `ORACLE_USER` - Usuario SSH (ex: ubuntu)
-- `ORACLE_SSH_KEY` - Chave SSH privada
-
-### Configuracao do Servidor
-
 Veja o guia completo em [DEPLOY.md](DEPLOY.md).
 
 Resumo:
@@ -196,6 +171,17 @@ Resumo:
 sudo cp deploy/usebusao.service /etc/systemd/system/
 sudo systemctl enable usebusao
 sudo systemctl start usebusao
+```
+
+### Atualizar em producao
+
+```bash
+ssh usuario@servidor
+cd ~/usebusao
+git pull
+source .venv/bin/activate
+pip install -r requirements.txt
+sudo systemctl restart usebusao
 ```
 
 ## Seguranca

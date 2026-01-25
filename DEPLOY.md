@@ -16,9 +16,8 @@ Guia completo para o primeiro deploy do UseBusao na Oracle Cloud (Always Free Ti
 8. [Configurar Systemd](#8-configurar-systemd)
 9. [Configurar Nginx (Reverse Proxy)](#9-configurar-nginx-reverse-proxy)
 10. [Configurar HTTPS com Certbot](#10-configurar-https-com-certbot)
-11. [Configurar GitHub Actions](#11-configurar-github-actions)
-12. [Verificacao Final](#12-verificacao-final)
-13. [Manutencao](#13-manutencao)
+11. [Verificacao Final](#11-verificacao-final)
+12. [Manutencao](#12-manutencao)
 
 ---
 
@@ -31,7 +30,7 @@ Guia completo para o primeiro deploy do UseBusao na Oracle Cloud (Always Free Ti
 
 ### Na Oracle Cloud:
 - Conta Oracle Cloud (Always Free Tier)
-- Dominio registrado (ex: `usebusao.app`) - opcional para HTTPS
+- Dominio registrado (ex: `usebusao.com`) - opcional para HTTPS
 
 ---
 
@@ -237,7 +236,7 @@ APP_VERSION=1.0.0
 DATABASE_URL=sqlite+aiosqlite:///./usebusao.db
 
 # API - IMPORTANTE: Colocar seu dominio
-CORS_ORIGINS=["https://usebusao.app","https://www.usebusao.app"]
+CORS_ORIGINS=["https://usebusao.com","https://www.usebusao.com"]
 
 # Rate limiting
 RATE_LIMIT_REQUESTS=100
@@ -246,7 +245,7 @@ RATE_LIMIT_WINDOW=60
 # Scraping
 SCRAPER_TIMEOUT=30
 SCRAPER_RETRY_ATTEMPTS=3
-SCRAPER_USER_AGENT=UseBusao/1.0 (+https://usebusao.app)
+SCRAPER_USER_AGENT=UseBusao/1.0 (+https://usebusao.com)
 
 # Scheduler
 SCHEDULER_ENABLED=true
@@ -331,7 +330,7 @@ sudo nano /etc/nginx/sites-available/usebusao
 ```nginx
 server {
     listen 80;
-    server_name usebusao.app www.usebusao.app;
+    server_name usebusao.com www.usebusao.com;
 
     location / {
         proxy_pass http://127.0.0.1:8000;
@@ -375,7 +374,7 @@ sudo systemctl reload nginx
 ### 10.1 Obter Certificado SSL
 
 ```bash
-sudo certbot --nginx -d usebusao.app -d www.usebusao.app
+sudo certbot --nginx -d usebusao.com -d www.usebusao.com
 ```
 
 ### 10.2 Seguir Instrucoes
@@ -392,78 +391,26 @@ sudo certbot renew --dry-run
 
 ---
 
-## 11. Configurar GitHub Actions
+## 11. Verificacao Final
 
-### 11.1 Gerar Chave SSH para Deploy
-
-Na sua maquina local:
-
-```bash
-# Gerar chave especifica para deploy
-ssh-keygen -t ed25519 -f ~/.ssh/usebusao_deploy -C "deploy@usebusao"
-
-# Nao coloque senha (deixe vazio)
-```
-
-### 11.2 Adicionar Chave Publica ao Servidor
-
-```bash
-# Copiar chave publica
-cat ~/.ssh/usebusao_deploy.pub
-
-# No servidor, adicionar ao authorized_keys
-ssh usebusao
-echo "CHAVE_PUBLICA_AQUI" >> ~/.ssh/authorized_keys
-```
-
-### 11.3 Configurar Secrets no GitHub
-
-1. Va para: **Settings > Secrets and variables > Actions**
-2. Adicione os seguintes secrets:
-
-| Secret | Valor |
-|--------|-------|
-| `ORACLE_HOST` | IP do servidor |
-| `ORACLE_USER` | `ubuntu` |
-| `ORACLE_SSH_KEY` | Conteudo de `~/.ssh/usebusao_deploy` (chave PRIVADA) |
-
-### 11.4 Testar Deploy
-
-```bash
-# Na sua maquina local
-git checkout prod
-git push origin prod
-```
-
-O GitHub Actions vai:
-1. Conectar via SSH no servidor
-2. Fazer `git pull` da branch `prod`
-3. Instalar dependencias
-4. Reiniciar o servico
-
----
-
-## 12. Verificacao Final
-
-### 12.1 Checklist
+### 11.1 Checklist
 
 - [ ] Aplicacao rodando: `curl http://localhost:8000/health`
-- [ ] Nginx funcionando: `curl http://usebusao.app`
-- [ ] HTTPS funcionando: `curl https://usebusao.app`
-- [ ] Docs desabilitados: `curl https://usebusao.app/docs` (deve retornar 404)
-- [ ] Admin acessivel: `https://usebusao.app/adoado/login`
-- [ ] GitHub Actions configurado
+- [ ] Nginx funcionando: `curl http://usebusao.com`
+- [ ] HTTPS funcionando: `curl https://usebusao.com`
+- [ ] Docs desabilitados: `curl https://usebusao.com/docs` (deve retornar 404)
+- [ ] Admin acessivel: `https://usebusao.com/adoado/login`
 
 ### 12.2 Testar Autenticacao API
 
 ```bash
 # Deve retornar 401 (nao autenticado)
-curl -X POST https://usebusao.app/api/empresas \
+curl -X POST https://usebusao.com/api/empresas \
   -H "Content-Type: application/json" \
   -d '{"nome":"Teste","slug":"teste"}'
 
 # Com API Key deve funcionar
-curl -X POST https://usebusao.app/api/empresas \
+curl -X POST https://usebusao.com/api/empresas \
   -H "Content-Type: application/json" \
   -H "X-API-Key: SUA_ADMIN_API_KEY" \
   -d '{"nome":"Teste","slug":"teste"}'
@@ -486,7 +433,7 @@ curl -X POST http://localhost:8000/adoado/api/scraping/trigger \
 
 ---
 
-## 13. Manutencao
+## 12. Manutencao
 
 ### 13.1 Comandos Uteis
 
