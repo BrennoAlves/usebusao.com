@@ -11,12 +11,12 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     # Application
-    app_name: str = "HorarioBus"
+    app_name: str = "UseBusao"
     app_version: str = "1.0.0"
     debug: bool = False
 
     # Database
-    database_url: str = "sqlite+aiosqlite:///./horariobus.db"
+    database_url: str = "sqlite+aiosqlite:///./usebusao.db"
 
     # API
     api_prefix: str = "/api"
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # Scraping
     scraper_timeout: int = 30  # seconds
     scraper_retry_attempts: int = 3
-    scraper_user_agent: str = "HorarioBus/1.0 (+https://horariobus.app)"
+    scraper_user_agent: str = "UseBusao/1.0 (+https://usebusao.com)"
 
     # Scheduler
     scheduler_enabled: bool = True
@@ -89,7 +89,7 @@ class JSONFormatter(logging.Formatter):
 def setup_logging(debug: bool = False) -> logging.Logger:
     """Configure structured logging for the application."""
 
-    logger = logging.getLogger("horariobus")
+    logger = logging.getLogger("usebusao")
     logger.setLevel(logging.DEBUG if debug else logging.INFO)
 
     # Remove existing handlers
@@ -116,7 +116,7 @@ def setup_logging(debug: bool = False) -> logging.Logger:
 
 def get_logger() -> logging.Logger:
     """Get the application logger."""
-    return logging.getLogger("horariobus")
+    return logging.getLogger("usebusao")
 
 
 class LoggerAdapter(logging.LoggerAdapter):

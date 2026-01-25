@@ -278,17 +278,17 @@
             // Save preference to localStorage
             // Save preference to localStorage
             const rotaId = "{{ rota.id }}";
-            const savedDirecao = localStorage.getItem('horariobus_direcao_' + rotaId);
+            const savedDirecao = localStorage.getItem('usebusao_direcao_' + rotaId);
             if (savedDirecao === 'dir2') {
                 dir2Radio.checked = true;
                 dir2Radio.dispatchEvent(new Event('change'));
             }
 
             dir1Radio.addEventListener('change', function() {
-                localStorage.setItem('horariobus_direcao_' + rotaId, 'dir1');
+                localStorage.setItem('usebusao_direcao_' + rotaId, 'dir1');
             });
             dir2Radio.addEventListener('change', function() {
-                localStorage.setItem('horariobus_direcao_' + rotaId, 'dir2');
+                localStorage.setItem('usebusao_direcao_' + rotaId, 'dir2');
             });
         }
     });

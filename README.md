@@ -1,27 +1,27 @@
-# HorarioBus
+# UseBusao
 
-Sistema de horários de ônibus mobile-first com scraping automático.
+Sistema de horarios de onibus mobile-first com scraping automatico.
 
 ## Funcionalidades
 
-- Consulta de horários de ônibus por empresa e rota
+- Consulta de horarios de onibus por empresa e rota
 - Sistema de favoritos usando localStorage
-- Detecção automática de mudanças nos horários
-- Scraping automático diário (2h da madrugada)
-- Dashboard administrativo
-- API REST completa
+- Deteccao automatica de mudancas nos horarios
+- Scraping automatico diario (2h da madrugada)
+- Dashboard administrativo com login seguro
+- API REST completa com autenticacao
 
 ## Requisitos
 
 - Python 3.11+
-- SQLite (desenvolvimento) ou PostgreSQL (produção)
+- SQLite (desenvolvimento) ou PostgreSQL (producao)
 
-## Instalação
+## Instalacao Local
 
-1. Clone o repositório:
+1. Clone o repositorio:
 ```bash
 git clone <repo-url>
-cd horariobus
+cd usebusao
 ```
 
 2. Crie e ative um ambiente virtual:
@@ -32,15 +32,15 @@ source .venv/bin/activate  # Linux/Mac
 .venv\Scripts\activate  # Windows
 ```
 
-3. Instale as dependências:
+3. Instale as dependencias:
 ```bash
 pip install -r requirements.txt
 ```
 
-4. Crie o arquivo `.env` (opcional):
+4. Crie o arquivo `.env`:
 ```bash
 cp .env.example .env
-# Edite o arquivo com suas configurações
+# Edite o arquivo com suas configuracoes
 ```
 
 5. Execute as migrations:
@@ -56,8 +56,8 @@ uvicorn app.main:app --reload
 ## Estrutura do Projeto
 
 ```
-horariobus/
-├── .claude/              # Documentação do projeto
+usebusao/
+├── .claude/              # Documentacao do projeto
 ├── .github/workflows/    # CI/CD (GitHub Actions)
 ├── alembic/              # Migrations do banco
 ├── app/
@@ -65,89 +65,154 @@ horariobus/
 │   ├── routers/          # Endpoints da API
 │   ├── schemas/          # Schemas Pydantic
 │   ├── scrapers/         # Scrapers de sites
-│   ├── services/         # Lógica de negócio
+│   ├── services/         # Logica de negocio
 │   ├── static/           # CSS, JS, imagens
 │   ├── templates/        # Templates Jinja2
 │   ├── main.py           # Entry point FastAPI
-│   ├── config.py         # Configurações
-│   └── database.py       # Conexão com banco
+│   ├── config.py         # Configuracoes
+│   └── database.py       # Conexao com banco
 ├── deploy/               # Arquivos de deploy
-├── scripts/              # Scripts utilitários
+├── scripts/              # Scripts utilitarios
 ├── tests/                # Testes
-├── .env.example          # Template de configuração
-├── alembic.ini           # Configuração Alembic
-└── requirements.txt      # Dependências Python
+├── .env.example          # Template de configuracao
+├── .env.production       # Template para producao
+├── alembic.ini           # Configuracao Alembic
+├── DEPLOY.md             # Guia de primeiro deploy
+└── requirements.txt      # Dependencias Python
 ```
 
-## Uso
+## Endpoints
 
-### Endpoints Principais
+### Paginas Frontend
 
-- `GET /` - Página inicial
-- `GET /empresa/{slug}` - Rotas de uma empresa
-- `GET /rota/{id}` - Detalhes de uma rota
-- `GET /busca?q=termo` - Buscar rotas
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /` | Pagina inicial |
+| `GET /empresa/{slug}` | Rotas de uma empresa |
+| `GET /rota/{id}` | Detalhes de uma rota |
+| `GET /busca?q=termo` | Buscar rotas |
 
-### API
+### API (Leitura - Publica)
 
-- `GET /api/empresas` - Listar empresas
-- `GET /api/empresas/{slug}` - Detalhes da empresa
-- `GET /api/rotas/{id}` - Detalhes da rota
-- `GET /api/rotas/{id}/horarios` - Horários da rota
-- `GET /api/rotas/{id}/mudancas` - Mudanças recentes
-- `GET /health` - Health check
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /api/empresas` | Listar empresas |
+| `GET /api/empresas/{slug}` | Detalhes da empresa |
+| `GET /api/empresas/{slug}/rotas` | Rotas da empresa |
+| `GET /api/rotas/{id}` | Detalhes da rota |
+| `GET /api/rotas/{id}/horarios` | Horarios da rota |
+| `GET /api/rotas/{id}/mudancas` | Mudancas recentes |
+| `GET /health` | Health check |
+
+### API (Escrita - Requer Autenticacao)
+
+| Endpoint | Autenticacao |
+|----------|--------------|
+| `POST /api/empresas` | Cookie ou `X-API-Key` |
+| `PATCH /api/empresas/{slug}` | Cookie ou `X-API-Key` |
+| `POST /api/rotas` | Cookie ou `X-API-Key` |
+| `PATCH /api/rotas/{id}` | Cookie ou `X-API-Key` |
 
 ### Admin
 
-Acesse `/admin` com o header `X-API-Key` configurado.
+Acesse `/adoado/login` para fazer login no painel administrativo.
 
-Endpoints administrativos:
-- `GET /admin/` - Dashboard
-- `GET /admin/logs` - Logs de execução
-- `GET /admin/controles` - Controles de scraping
-- `POST /admin/api/scraping/trigger` - Iniciar scraping manual
+| Endpoint | Descricao |
+|----------|-----------|
+| `GET /adoado/` | Dashboard |
+| `POST /adoado/api/scraping/trigger` | Iniciar scraping |
+| `POST /adoado/api/empresas/{id}/toggle` | Ativar/desativar empresa |
+| `POST /adoado/api/rotas/{id}/toggle` | Ativar/desativar rota |
+| `GET /adoado/api/logs/export` | Exportar logs (JSON/CSV) |
 
-## Configuração
+## Configuracao
 
-Variáveis de ambiente (`.env`):
+### Variaveis de Ambiente
+
+Copie `.env.example` para `.env` e configure:
 
 ```env
-# Aplicação
-DEBUG=false
-APP_NAME=HorarioBus
+# Aplicacao
+DEBUG=true                    # false em producao
+APP_NAME=UseBusao
 
 # Banco de dados
-DATABASE_URL=sqlite+aiosqlite:///./horariobus.db
+DATABASE_URL=sqlite+aiosqlite:///./usebusao.db
 
-# Admin
-ADMIN_API_KEY=sua-chave-secreta
+# CORS - Dominios permitidos
+CORS_ORIGINS=["http://localhost:3000"]
 
-# Scheduler (scraping diário às 2h)
+# Admin - IMPORTANTE: mudar em producao!
+# Gerar com: openssl rand -hex 32
+ADMIN_API_KEY=change-me-in-production
+
+# Privacidade - Salt para hash de IPs
+# Gerar com: openssl rand -hex 16
+IP_HASH_SALT=
+
+# Scheduler (scraping diario as 2h)
 SCHEDULER_ENABLED=true
-SCRAPING_CRON_DAY=*
 SCRAPING_CRON_HOUR=2
 ```
 
-## Deploy (Oracle Cloud)
+### Producao
 
-### Via GitHub Actions
+Para producao, use o template `.env.production` e siga o guia em [DEPLOY.md](DEPLOY.md).
 
-O deploy é automático ao fazer push na branch `main`. Configure os secrets no GitHub:
+## Deploy
 
+### Branches
+
+| Branch | Proposito |
+|--------|-----------|
+| `main` | Desenvolvimento |
+| `prod` | Producao (deploy automatico) |
+
+### GitHub Actions
+
+O deploy e automatico ao fazer push na branch `prod`:
+
+```bash
+git checkout prod
+git merge main
+git push origin prod
+```
+
+Configure os secrets no GitHub:
 - `ORACLE_HOST` - IP do servidor
-- `ORACLE_USER` - Usuário SSH (ex: ubuntu)
+- `ORACLE_USER` - Usuario SSH (ex: ubuntu)
 - `ORACLE_SSH_KEY` - Chave SSH privada
 
-### Configuração do Servidor
+### Configuracao do Servidor
 
-1. Clone o repositório no servidor
-2. Crie o venv e instale dependências
-3. Copie o arquivo de serviço:
+Veja o guia completo em [DEPLOY.md](DEPLOY.md).
+
+Resumo:
+1. Clone o repositorio no servidor
+2. Crie o venv e instale dependencias
+3. Configure o `.env` com chaves seguras
+4. Copie o arquivo de servico systemd:
 ```bash
-sudo cp deploy/horariobus.service /etc/systemd/system/
-sudo systemctl enable horariobus
-sudo systemctl start horariobus
+sudo cp deploy/usebusao.service /etc/systemd/system/
+sudo systemctl enable usebusao
+sudo systemctl start usebusao
 ```
+
+## Seguranca
+
+O projeto implementa:
+
+- Rate limiting (100 req/min por IP)
+- Rate limiting de login (5 tentativas/15min)
+- Cookies HttpOnly e Secure
+- Protecao CSRF (SameSite)
+- Hash de IPs com salt para privacidade
+- ORM (previne SQL Injection)
+- Jinja2 auto-escape (previne XSS)
+- Docs desabilitados em producao
+- URL admin obscura
+
+Veja o relatorio completo em [RELATORIO_SEGURANCA.md](RELATORIO_SEGURANCA.md).
 
 ## Desenvolvimento
 
@@ -160,10 +225,21 @@ pytest tests/ -v
 ### Gerar migration
 
 ```bash
-alembic revision --autogenerate -m "Descrição da mudança"
+alembic revision --autogenerate -m "Descricao da mudanca"
 alembic upgrade head
 ```
 
-## Licença
+### Disparar scraping manual
+
+```bash
+# Via curl (com autenticacao)
+curl -X POST http://localhost:8000/adoado/api/scraping/trigger \
+  -H "X-API-Key: sua-chave"
+
+# Ou via script
+python scripts/run_scraping.py
+```
+
+## Licenca
 
 MIT

@@ -24,10 +24,10 @@ jobs:
           username: ${{ secrets.ORACLE_USER }}
           key: ${{ secrets.ORACLE_SSH_KEY }}
           script: |
-            cd ~/horariobus
+            cd ~/usebusao
             git fetch origin prod
             git checkout prod
             git pull origin prod
             source .venv/bin/activate
             pip install -r requirements.txt --quiet
-            sudo systemctl restart horariobus
+            sudo systemctl restart usebusao

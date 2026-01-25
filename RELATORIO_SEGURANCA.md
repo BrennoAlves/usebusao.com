@@ -1,4 +1,4 @@
-# Relatório de Segurança - HorarioBus
+# Relatório de Segurança - UseBusao
 
 **Data:** Janeiro 2026
 **Versão analisada:** 1.0.0
@@ -8,7 +8,7 @@
 
 ## Resumo Executivo
 
-O HorarioBus é um sistema bem estruturado para consulta de horários de ônibus. A análise identificou **8 vulnerabilidades** que precisam de atenção, sendo a maioria de fácil correção. O código já implementa boas práticas como rate limiting, hashing de IPs para privacidade, e uso de ORM (SQLAlchemy) que previne SQL Injection.
+O UseBusao é um sistema bem estruturado para consulta de horários de ônibus. A análise identificou **8 vulnerabilidades** que precisam de atenção, sendo a maioria de fácil correção. O código já implementa boas práticas como rate limiting, hashing de IPs para privacidade, e uso de ORM (SQLAlchemy) que previne SQL Injection.
 
 | Criticidade | Quantidade |
 |-------------|------------|
@@ -133,7 +133,7 @@ curl -X GET http://localhost:8000/api/empresas \
 
 ```python
 # app/config.py
-cors_origins: list[str] = ["https://horariobus.app"]  # Domínio de produção
+cors_origins: list[str] = ["https://usebusao.app"]  # Domínio de produção
 
 # .env (para desenvolvimento)
 CORS_ORIGINS=["http://localhost:8000","http://127.0.0.1:8000"]
@@ -357,7 +357,7 @@ class EstatisticasService:
     def _get_salt(cls) -> str:
         if cls._ip_salt is None:
             # Em produção, usar variável de ambiente
-            cls._ip_salt = os.environ.get("IP_HASH_SALT", "horariobus-2024")
+            cls._ip_salt = os.environ.get("IP_HASH_SALT", "usebusao-2024")
         return cls._ip_salt
 
     @staticmethod
@@ -403,7 +403,7 @@ Antes de colocar em produção, verifique:
 
 ## Conclusão
 
-O HorarioBus demonstra boas práticas de desenvolvimento, especialmente para um projeto feito com "vibe coding". As vulnerabilidades encontradas são comuns em projetos desse tipo e de fácil correção. A prioridade deve ser:
+O UseBusao demonstra boas práticas de desenvolvimento, especialmente para um projeto feito com "vibe coding". As vulnerabilidades encontradas são comuns em projetos desse tipo e de fácil correção. A prioridade deve ser:
 
 1. **Urgente:** Proteger APIs de escrita com autenticação
 2. **Importante:** Adicionar flag `secure` ao cookie

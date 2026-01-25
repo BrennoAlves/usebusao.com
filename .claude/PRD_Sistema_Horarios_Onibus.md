@@ -242,7 +242,7 @@ GET /api/rotas/{id}/mudancas
 ### Home (Mobile)
 ```
 ┌──────────────────┐
-│   🚌 HorarioBus     │
+│   🚌 UseBusao     │
 │   [Buscar rotas] │
 ├──────────────────┤
 │                  │
@@ -389,7 +389,7 @@ GET /api/rotas/{id}/mudancas
 ```yaml
 openapi: 3.0.0
 info:
-  title: HorarioBus API
+  title: UseBusao API
   version: 1.0.0
 
 paths:

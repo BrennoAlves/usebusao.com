@@ -1,4 +1,4 @@
-"""Type definitions for HorarioBus."""
+"""Type definitions for UseBusao."""
 from typing import NotRequired, TypedDict
 
 

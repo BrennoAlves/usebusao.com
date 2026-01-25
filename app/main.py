@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan handler."""
     # Startup
     logger = get_logger()
-    logger.info("Starting HorarioBus application...")
+    logger.info("Starting UseBusao application...")
 
     # Security warning for default password
     if settings.admin_api_key == "change-me-in-production":
@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    logger.info("Shutting down HorarioBus application...")
+    logger.info("Shutting down UseBusao application...")
     stop_scheduler()
     await close_db()
     logger.info("Application shutdown complete")
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="Sistema de horários de ônibus com scraping automático",
+    description="Sistema de horarios de onibus com scraping automático",
     docs_url="/docs" if settings.debug else None,
     redoc_url="/redoc" if settings.debug else None,
     openapi_url="/openapi.json" if settings.debug else None,

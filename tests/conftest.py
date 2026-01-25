@@ -1,4 +1,4 @@
-"""Pytest configuration and fixtures for HorarioBus tests."""
+"""Pytest configuration and fixtures for UseBusao tests."""
 import asyncio
 from typing import AsyncGenerator
 

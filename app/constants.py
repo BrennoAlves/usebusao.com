@@ -1,4 +1,4 @@
-"""Constantes compartilhadas do HorarioBus."""
+"""Constantes compartilhadas do UseBusao."""
 from enum import IntEnum, StrEnum
 from typing import Final
 
