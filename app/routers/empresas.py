@@ -7,6 +7,7 @@ from ..database import get_db
 from ..models import Empresa, Rota
 from ..schemas import EmpresaResponse, EmpresaCreate, EmpresaUpdate, EmpresaWithRotasCount
 from ..schemas.rota import RotaResponse
+from .admin import require_api_auth
 
 router = APIRouter()
 
@@ -113,9 +114,10 @@ async def list_empresa_rotas(
 @router.post("/empresas", response_model=EmpresaResponse, status_code=201)
 async def create_empresa(
     empresa_data: EmpresaCreate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _auth: bool = Depends(require_api_auth)
 ):
-    """Create a new company."""
+    """Create a new company. Requires authentication."""
     # Check if slug already exists
     existing = await db.execute(
         select(Empresa).where(Empresa.slug == empresa_data.slug)
@@ -135,9 +137,10 @@ async def create_empresa(
 async def update_empresa(
     slug: str,
     empresa_data: EmpresaUpdate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _auth: bool = Depends(require_api_auth)
 ):
-    """Update a company."""
+    """Update a company. Requires authentication."""
     query = select(Empresa).where(Empresa.slug == slug)
     result = await db.execute(query)
     empresa = result.scalar_one_or_none()

@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from ..database import get_db
 from ..models import Empresa, Rota, Horario, MudancaHorario
 from ..services.diff import DiffService
+from ..services.estatisticas import EstatisticasService
 
 
 def _agrupar_horarios_tabela(horarios):
@@ -116,29 +117,9 @@ async def home(request: Request, db: AsyncSession = Depends(get_db)):
             "ultima_atualizacao": empresa.ultima_atualizacao,
         })
 
-    # Get popular routes (routes with most schedules)
-    rotas_populares_query = (
-        select(Rota, Empresa, func.count(Horario.id).label('horarios_count'))
-        .join(Empresa, Rota.empresa_id == Empresa.id)
-        .outerjoin(Horario, Horario.rota_id == Rota.id)
-        .where(Rota.ativa == True)
-        .group_by(Rota.id, Empresa.id)
-        .having(func.count(Horario.id) > 0)
-        .order_by(func.count(Horario.id).desc())
-        .limit(6)
-    )
-    rotas_result = await db.execute(rotas_populares_query)
-    rotas_populares = [
-        {
-            "id": rota.id,
-            "numero": rota.numero,
-            "nome": rota.nome,
-            "empresa_nome": empresa.nome,
-            "empresa_slug": empresa.slug,
-            "horarios_count": count,
-        }
-        for rota, empresa, count in rotas_result.all()
-    ]
+    # Get popular routes (based on real access count)
+    estatisticas = EstatisticasService(db)
+    rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
 
     # Get recent changes
     diff_service = DiffService(db)
@@ -235,6 +216,12 @@ async def rota_page(
 
     if not rota:
         raise HTTPException(status_code=404, detail="Rota não encontrada")
+
+    # Register access for statistics
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    estatisticas = EstatisticasService(db)
+    await estatisticas.registrar_acesso(rota_id, client_ip, user_agent)
 
     # Group schedules by direction and period (new structure)
     horarios_tabela = _agrupar_horarios_tabela(rota.horarios)

@@ -1,171 +1,259 @@
 import csv
 import io
+import secrets
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, Request, Query, Form, Cookie
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..database import get_db
 from ..models import Empresa, Rota, Horario, LogExecucao, MudancaHorario
-from ..schemas.log_execucao import LogResponse, LogStats
-from ..services.scheduler import trigger_manual_scraping
+from ..services.scheduler import trigger_manual_scraping, get_scheduler
+from ..services.estatisticas import EstatisticasService
 
 router = APIRouter()
 settings = get_settings()
 
-# Setup templates (templates/ is inside app/)
+# Obscure admin prefix (must match main.py)
+ADMIN_PREFIX = "/adoado"
+
+# Setup templates
 app_path = Path(__file__).parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
 
+# Simple session store (in production, use Redis or database)
+_admin_sessions: dict[str, datetime] = {}
 
-def verify_api_key(x_api_key: str = Header(None)):
-    """Verify the admin API key."""
-    if x_api_key != settings.admin_api_key:
-        raise HTTPException(status_code=401, detail="Invalid API key")
+# Login rate limiting: {ip: [timestamps]}
+_login_attempts: dict[str, list[float]] = {}
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_WINDOW_SECONDS = 900  # 15 minutes
+
+
+def check_login_rate_limit(ip: str) -> bool:
+    """Check if IP is rate limited for login attempts. Returns True if allowed."""
+    current_time = time.time()
+
+    # Clean old attempts
+    if ip in _login_attempts:
+        _login_attempts[ip] = [
+            t for t in _login_attempts[ip]
+            if current_time - t < LOGIN_WINDOW_SECONDS
+        ]
+
+    # Check limit
+    if ip in _login_attempts and len(_login_attempts[ip]) >= LOGIN_MAX_ATTEMPTS:
+        return False
+
     return True
 
+
+def record_login_attempt(ip: str):
+    """Record a failed login attempt."""
+    if ip not in _login_attempts:
+        _login_attempts[ip] = []
+    _login_attempts[ip].append(time.time())
+
+
+def clear_login_attempts(ip: str):
+    """Clear login attempts after successful login."""
+    if ip in _login_attempts:
+        del _login_attempts[ip]
+
+
+def create_session() -> str:
+    """Create a new admin session."""
+    token = secrets.token_urlsafe(32)
+    _admin_sessions[token] = datetime.utcnow() + timedelta(hours=24)
+    return token
+
+
+def verify_session(token: str | None) -> bool:
+    """Verify if session is valid."""
+    if not token or token not in _admin_sessions:
+        return False
+    if datetime.utcnow() > _admin_sessions[token]:
+        del _admin_sessions[token]
+        return False
+    return True
+
+
+async def get_admin_session(admin_token: str | None = Cookie(None)):
+    """Dependency to check admin session."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return True
+
+
+async def require_api_auth(
+    request: Request,
+    admin_token: str | None = Cookie(None)
+):
+    """
+    Dependency for API write operations.
+    Accepts either:
+    - Valid admin session cookie (for browser/dashboard)
+    - X-API-Key header (for programmatic access)
+    """
+    # Check session cookie first
+    if verify_session(admin_token):
+        return True
+
+    # Check X-API-Key header
+    api_key = request.headers.get("X-API-Key")
+    if api_key and api_key == settings.admin_api_key:
+        return True
+
+    raise HTTPException(status_code=401, detail="Not authenticated")
+
+
+# ============== LOGIN ==============
+
+@router.get("/login", response_class=HTMLResponse)
+async def admin_login_page(request: Request, error: str = ""):
+    """Admin login page."""
+    return templates.TemplateResponse(
+        "admin/login.html",
+        {
+            "request": request,
+            "error": error,
+            "page_title": "Login - Admin",
+            "admin_prefix": ADMIN_PREFIX
+        }
+    )
+
+
+@router.post("/login")
+async def admin_login(request: Request, passkey: str = Form(...)):
+    """Process admin login with rate limiting."""
+    client_ip = request.client.host if request.client else "unknown"
+
+    # Check rate limit
+    if not check_login_rate_limit(client_ip):
+        return RedirectResponse(
+            url=f"{ADMIN_PREFIX}/login?error=Muitas tentativas. Aguarde 15 minutos.",
+            status_code=303
+        )
+
+    if passkey == settings.admin_api_key:
+        clear_login_attempts(client_ip)
+        token = create_session()
+        response = RedirectResponse(url=f"{ADMIN_PREFIX}/", status_code=303)
+        response.set_cookie(
+            key="admin_token",
+            value=token,
+            httponly=True,
+            max_age=86400,  # 24 hours
+            samesite="lax",
+            secure=not settings.debug  # Only send cookie over HTTPS in production
+        )
+        return response
+
+    # Record failed attempt
+    record_login_attempt(client_ip)
+    return RedirectResponse(url=f"{ADMIN_PREFIX}/login?error=Senha incorreta", status_code=303)
+
+
+@router.get("/logout")
+async def admin_logout(admin_token: str | None = Cookie(None)):
+    """Logout admin and invalidate session."""
+    # Invalidate session token before redirect
+    if admin_token and admin_token in _admin_sessions:
+        del _admin_sessions[admin_token]
+
+    response = RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
+    response.delete_cookie("admin_token")
+    return response
+
+
+# ============== DASHBOARD ==============
 
 @router.get("/", response_class=HTMLResponse)
 async def admin_dashboard(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
+    admin_token: str | None = Cookie(None)
 ):
-    """Admin dashboard page."""
-    # Get statistics
-    empresas_count = await db.execute(select(func.count(Empresa.id)))
-    rotas_count = await db.execute(select(func.count(Rota.id)))
-    horarios_count = await db.execute(select(func.count(Horario.id)))
+    """Admin dashboard."""
+    if not verify_session(admin_token):
+        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
+
+    # Get basic statistics
+    empresas_count = (await db.execute(select(func.count(Empresa.id)))).scalar() or 0
+    rotas_count = (await db.execute(select(func.count(Rota.id)))).scalar() or 0
+    horarios_count = (await db.execute(select(func.count(Horario.id)))).scalar() or 0
+
+    # Get access statistics
+    estatisticas_service = EstatisticasService(db)
+    estatisticas_acessos = await estatisticas_service.get_estatisticas_gerais()
+    top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=30)
+    acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
 
     # Get last 10 executions
-    logs_query = (
-        select(LogExecucao)
-        .order_by(LogExecucao.timestamp.desc())
-        .limit(10)
-    )
-    logs_result = await db.execute(logs_query)
-    logs = logs_result.scalars().all()
+    logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)
+    logs = (await db.execute(logs_query)).scalars().all()
 
     # Get success/error counts from last 7 days
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
-    success_query = select(func.count(LogExecucao.id)).where(
-        LogExecucao.status == "success",
-        LogExecucao.timestamp >= seven_days_ago
-    )
-    error_query = select(func.count(LogExecucao.id)).where(
-        LogExecucao.status == "error",
-        LogExecucao.timestamp >= seven_days_ago
-    )
+    success_count = (await db.execute(
+        select(func.count(LogExecucao.id)).where(
+            LogExecucao.status == "success",
+            LogExecucao.timestamp >= seven_days_ago
+        )
+    )).scalar() or 0
+    error_count = (await db.execute(
+        select(func.count(LogExecucao.id)).where(
+            LogExecucao.status == "error",
+            LogExecucao.timestamp >= seven_days_ago
+        )
+    )).scalar() or 0
 
-    success_count = (await db.execute(success_query)).scalar() or 0
-    error_count = (await db.execute(error_query)).scalar() or 0
+    # Get scheduler info
+    scheduler = get_scheduler()
+    next_scraping = None
+    if scheduler.running:
+        job = scheduler.get_job("daily_scraping")
+        if job:
+            next_scraping = job.next_run_time
 
     return templates.TemplateResponse(
         "admin/dashboard.html",
         {
             "request": request,
             "stats": {
-                "empresas": empresas_count.scalar() or 0,
-                "rotas": rotas_count.scalar() or 0,
-                "horarios": horarios_count.scalar() or 0,
+                "empresas": empresas_count,
+                "rotas": rotas_count,
+                "horarios": horarios_count,
                 "success_7d": success_count,
                 "errors_7d": error_count,
             },
+            "acessos": estatisticas_acessos,
+            "top_rotas": top_rotas,
+            "acessos_por_dia": acessos_por_dia,
+            "next_scraping": next_scraping,
             "logs": logs,
-            "page_title": "Admin Dashboard - HorarioBus",
+            "page_title": "Dashboard - Admin",
+            "admin_prefix": ADMIN_PREFIX,
         }
     )
 
 
-@router.get("/logs", response_class=HTMLResponse)
-async def admin_logs(
-    request: Request,
-    empresa_id: int | None = Query(None),
-    status: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
-):
-    """Admin logs page."""
-    per_page = 50
-    offset = (page - 1) * per_page
-
-    # Build query
-    query = select(LogExecucao).order_by(LogExecucao.timestamp.desc())
-
-    if empresa_id:
-        query = query.where(LogExecucao.empresa_id == empresa_id)
-    if status:
-        query = query.where(LogExecucao.status == status)
-
-    query = query.offset(offset).limit(per_page)
-
-    result = await db.execute(query)
-    logs = result.scalars().all()
-
-    # Get total count
-    count_query = select(func.count(LogExecucao.id))
-    if empresa_id:
-        count_query = count_query.where(LogExecucao.empresa_id == empresa_id)
-    if status:
-        count_query = count_query.where(LogExecucao.status == status)
-
-    total = (await db.execute(count_query)).scalar() or 0
-    total_pages = (total + per_page - 1) // per_page
-
-    # Get empresas for filter
-    empresas_result = await db.execute(select(Empresa).order_by(Empresa.nome))
-    empresas = empresas_result.scalars().all()
-
-    return templates.TemplateResponse(
-        "admin/logs.html",
-        {
-            "request": request,
-            "logs": logs,
-            "empresas": empresas,
-            "current_empresa_id": empresa_id,
-            "current_status": status,
-            "page": page,
-            "total_pages": total_pages,
-            "page_title": "Logs - Admin - HorarioBus",
-        }
-    )
-
-
-@router.get("/controles", response_class=HTMLResponse)
-async def admin_controles(
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
-):
-    """Admin controls page."""
-    # Get all empresas with their status
-    empresas_result = await db.execute(
-        select(Empresa).order_by(Empresa.nome)
-    )
-    empresas = empresas_result.scalars().all()
-
-    return templates.TemplateResponse(
-        "admin/controles.html",
-        {
-            "request": request,
-            "empresas": empresas,
-            "page_title": "Controles - Admin - HorarioBus",
-        }
-    )
-
+# ============== ACTIONS (with session auth) ==============
 
 @router.post("/api/scraping/trigger")
 async def trigger_scraping(
     empresa_id: int | None = None,
-    _: bool = Depends(verify_api_key)
+    admin_token: str | None = Cookie(None)
 ):
     """Trigger manual scraping."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
     result = await trigger_manual_scraping(empresa_id)
     return JSONResponse(content=result)
 
@@ -174,19 +262,20 @@ async def trigger_scraping(
 async def toggle_empresa(
     empresa_id: int,
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
+    admin_token: str | None = Cookie(None)
 ):
     """Toggle empresa active status."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
     query = select(Empresa).where(Empresa.id == empresa_id)
-    result = await db.execute(query)
-    empresa = result.scalar_one_or_none()
+    empresa = (await db.execute(query)).scalar_one_or_none()
 
     if not empresa:
         raise HTTPException(status_code=404, detail="Empresa not found")
 
     empresa.ativa = not empresa.ativa
     await db.commit()
-
     return {"id": empresa.id, "ativa": empresa.ativa}
 
 
@@ -194,19 +283,20 @@ async def toggle_empresa(
 async def toggle_rota(
     rota_id: int,
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
+    admin_token: str | None = Cookie(None)
 ):
     """Toggle rota active status."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
     query = select(Rota).where(Rota.id == rota_id)
-    result = await db.execute(query)
-    rota = result.scalar_one_or_none()
+    rota = (await db.execute(query)).scalar_one_or_none()
 
     if not rota:
         raise HTTPException(status_code=404, detail="Rota not found")
 
     rota.ativa = not rota.ativa
     await db.commit()
-
     return {"id": rota.id, "ativa": rota.ativa}
 
 
@@ -215,18 +305,15 @@ async def export_logs(
     format: str = Query("json", pattern="^(json|csv)$"),
     days: int = Query(30, ge=1, le=90),
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(verify_api_key)
+    admin_token: str | None = Cookie(None)
 ):
     """Export logs as JSON or CSV."""
-    since = datetime.utcnow() - timedelta(days=days)
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
 
-    query = (
-        select(LogExecucao)
-        .where(LogExecucao.timestamp >= since)
-        .order_by(LogExecucao.timestamp.desc())
-    )
-    result = await db.execute(query)
-    logs = result.scalars().all()
+    since = datetime.utcnow() - timedelta(days=days)
+    query = select(LogExecucao).where(LogExecucao.timestamp >= since).order_by(LogExecucao.timestamp.desc())
+    logs = (await db.execute(query)).scalars().all()
 
     if format == "json":
         data = [
@@ -238,36 +325,20 @@ async def export_logs(
                 "operacao": log.operacao,
                 "detalhes": log.detalhes,
                 "duracao_segundos": log.duracao_segundos,
-                "rotas_atualizadas": log.rotas_atualizadas,
-                "horarios_atualizados": log.horarios_atualizados,
             }
             for log in logs
         ]
         return JSONResponse(content=data)
 
-    else:  # CSV
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow([
-            "id", "timestamp", "empresa_id", "status", "operacao",
-            "detalhes", "duracao_segundos", "rotas_atualizadas", "horarios_atualizados"
-        ])
+    # CSV
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "timestamp", "empresa_id", "status", "operacao", "detalhes", "duracao_segundos"])
+    for log in logs:
+        writer.writerow([log.id, log.timestamp.isoformat(), log.empresa_id, log.status, log.operacao, log.detalhes, log.duracao_segundos])
 
-        for log in logs:
-            writer.writerow([
-                log.id,
-                log.timestamp.isoformat(),
-                log.empresa_id,
-                log.status,
-                log.operacao,
-                log.detalhes,
-                log.duracao_segundos,
-                log.rotas_atualizadas,
-                log.horarios_atualizados,
-            ])
-
-        return Response(
-            content=output.getvalue(),
-            media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename=logs_{days}d.csv"}
-        )
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=logs_{days}d.csv"}
+    )

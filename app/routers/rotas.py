@@ -13,6 +13,7 @@ from ..models import Rota, Horario, MudancaHorario, Empresa
 from ..schemas.rota import RotaResponse, RotaDetalhada, RotaCreate, RotaUpdate
 from ..schemas.horario import HorarioResponse, HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
+from .admin import require_api_auth
 
 router = APIRouter()
 
@@ -182,9 +183,10 @@ async def get_rota_mudancas(
 @router.post("/rotas", response_model=RotaResponse, status_code=201)
 async def create_rota(
     rota_data: RotaCreate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _auth: bool = Depends(require_api_auth)
 ):
-    """Create a new route."""
+    """Create a new route. Requires authentication."""
     # Verify empresa exists
     empresa_query = select(Empresa).where(Empresa.id == rota_data.empresa_id)
     empresa_result = await db.execute(empresa_query)
@@ -203,9 +205,10 @@ async def create_rota(
 async def update_rota(
     rota_id: int,
     rota_data: RotaUpdate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _auth: bool = Depends(require_api_auth)
 ):
-    """Update a route."""
+    """Update a route. Requires authentication."""
     query = select(Rota).where(Rota.id == rota_id)
     result = await db.execute(query)
     rota = result.scalar_one_or_none()

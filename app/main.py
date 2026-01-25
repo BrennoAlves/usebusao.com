@@ -23,6 +23,14 @@ async def lifespan(app: FastAPI):
     # Startup
     logger = get_logger()
     logger.info("Starting HorarioBus application...")
+
+    # Security warning for default password
+    if settings.admin_api_key == "change-me-in-production":
+        logger.warning(
+            "SECURITY WARNING: Using default admin_api_key. "
+            "Set ADMIN_API_KEY environment variable in production!"
+        )
+
     await init_db()
     logger.info("Database initialized")
 
@@ -43,8 +51,9 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Sistema de horários de ônibus com scraping automático",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if settings.debug else None,
+    redoc_url="/redoc" if settings.debug else None,
+    openapi_url="/openapi.json" if settings.debug else None,
     lifespan=lifespan,
 )
 
@@ -67,13 +76,39 @@ class RateLimitMiddleware:
         self.requests_limit = requests_limit
         self.window_seconds = window_seconds
         self.requests: dict[str, list[float]] = {}
+        self._last_cleanup = time.time()
+        self._cleanup_interval = 300  # Cleanup every 5 minutes
+
+    def _cleanup_old_entries(self, current_time: float):
+        """Remove stale entries from all IPs to prevent memory growth."""
+        if current_time - self._last_cleanup < self._cleanup_interval:
+            return
+
+        # Remove entries older than window_seconds for all IPs
+        stale_ips = []
+        for ip, timestamps in self.requests.items():
+            self.requests[ip] = [
+                t for t in timestamps
+                if current_time - t < self.window_seconds
+            ]
+            if not self.requests[ip]:
+                stale_ips.append(ip)
+
+        # Remove empty IP entries
+        for ip in stale_ips:
+            del self.requests[ip]
+
+        self._last_cleanup = current_time
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             client_ip = scope.get("client", ("unknown", 0))[0]
             current_time = time.time()
 
-            # Clean old entries
+            # Periodic cleanup of all stale entries
+            self._cleanup_old_entries(current_time)
+
+            # Clean old entries for this IP
             if client_ip in self.requests:
                 self.requests[client_ip] = [
                     t for t in self.requests[client_ip]
@@ -115,7 +150,8 @@ _app.mount("/static", StaticFiles(directory=app_path / "static"), name="static")
 _app.include_router(health_router, tags=["Health"])
 _app.include_router(empresas_router, prefix="/api", tags=["Empresas"])
 _app.include_router(rotas_router, prefix="/api", tags=["Rotas"])
-_app.include_router(admin_router, prefix="/admin", tags=["Admin"])
+# Admin route uses obscure prefix to prevent discovery
+_app.include_router(admin_router, prefix="/adoado", tags=["Admin"])
 _app.include_router(pages_router, tags=["Pages"])
 
 

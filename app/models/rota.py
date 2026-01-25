@@ -32,6 +32,9 @@ class Rota(Base):
     mudancas: Mapped[list["MudancaHorario"]] = relationship(
         "MudancaHorario", back_populates="rota", cascade="all, delete-orphan"
     )
+    acessos: Mapped[list["Acesso"]] = relationship(
+        "Acesso", back_populates="rota", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         return f"<Rota(id={self.id}, numero='{self.numero}', nome='{self.nome}')>"

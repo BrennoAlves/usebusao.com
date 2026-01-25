@@ -1,17 +1,22 @@
 # Deploy to Oracle Cloud Always Free
-# Trigger: push to main branch
+# Trigger: push to prod branch
 
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [prod]
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout prod branch
+        uses: actions/checkout@v4
+        with:
+          ref: prod
+
       - name: Deploy to Oracle Cloud
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -20,7 +25,9 @@ jobs:
           key: ${{ secrets.ORACLE_SSH_KEY }}
           script: |
             cd ~/horariobus
-            git pull origin main
+            git fetch origin prod
+            git checkout prod
+            git pull origin prod
             source .venv/bin/activate
             pip install -r requirements.txt --quiet
             sudo systemctl restart horariobus

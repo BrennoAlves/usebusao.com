@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # API
     api_prefix: str = "/api"
-    cors_origins: list[str] = ["*"]
+    cors_origins: list[str] = ["http://localhost:3000"]  # Restrictive default
 
     # Rate limiting
     rate_limit_requests: int = 100
@@ -39,6 +39,9 @@ class Settings(BaseSettings):
 
     # Admin
     admin_api_key: str = "change-me-in-production"
+
+    # Privacy
+    ip_hash_salt: str = ""
 
     # Keep-alive
     keep_alive_interval: int = 600  # 10 minutes in seconds
