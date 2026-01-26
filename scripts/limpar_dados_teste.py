@@ -9,18 +9,27 @@ async def limpar_dados():
     async with AsyncSessionLocal() as db:
         # 1. Limpar Reportes de Erros
         print("🗑️  Apagando Problemas de Rotas (Reports)...", end=" ")
-        await db.execute(text("DELETE FROM problema_rota"))
-        print("OK")
+        try:
+            await db.execute(text("DELETE FROM problemas_rota"))
+            print("OK")
+        except Exception as e:
+            print(f"Skipped (Tabela não existe ou erro: {e})")
 
         # 2. Limpar Logs de Execução (Scraping)
         print("🗑️  Apagando Logs de Execução...", end=" ")
-        await db.execute(text("DELETE FROM logs_execucao"))
-        print("OK")
+        try:
+            await db.execute(text("DELETE FROM logs_execucao"))
+            print("OK")
+        except Exception as e:
+            print(f"Skipped ({e})")
 
         # 3. Limpar Acessos (Analytics)
         print("🗑️  Apagando Estatísticas de Acesso...", end=" ")
-        await db.execute(text("DELETE FROM acessos"))
-        print("OK")
+        try:
+            await db.execute(text("DELETE FROM acessos"))
+            print("OK")
+        except Exception as e:
+            print(f"Skipped ({e})")
         
         # 4. Opcional: Mudanças de Horário (Histórico)
         # print("🗑️  Apagando Histórico de Mudanças...", end=" ")
