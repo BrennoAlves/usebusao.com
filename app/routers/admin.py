@@ -9,13 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Query, Form, Coo
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Empresa, Rota, Horario, LogExecucao, MudancaHorario
+from ..models import Empresa, Rota, Horario, LogExecucao, MudancaHorario, ProblemaRota
 from ..services.scheduler import trigger_manual_scraping, get_scheduler
 from ..services.estatisticas import EstatisticasService
+
+
 
 router = APIRouter()
 settings = get_settings()
@@ -214,6 +217,17 @@ async def admin_dashboard(
         )
     )).scalar() or 0
 
+
+
+    # Get last 5 problems reported
+    problemas_query = (
+        select(ProblemaRota)
+        .options(selectinload(ProblemaRota.rota))
+        .order_by(ProblemaRota.data_criacao.desc())
+        .limit(5)
+    )
+    ultimos_problemas = (await db.execute(problemas_query)).scalars().all()
+
     # Get scheduler info
     scheduler = get_scheduler()
     next_scraping = None
@@ -238,12 +252,62 @@ async def admin_dashboard(
             "acessos_por_dia": acessos_por_dia,
             "next_scraping": next_scraping,
             "logs": logs,
+            "ultimos_problemas": ultimos_problemas,
             "page_title": "Dashboard - Admin",
             "admin_prefix": ADMIN_PREFIX,
         }
     )
 
 
+@router.get("/problemas", response_class=HTMLResponse)
+async def admin_problemas(
+    request: Request,
+    page: int = Query(1, ge=1),
+    status: str = Query("pendentes", pattern="^(todos|pendentes|resolvidos)$"),
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None)
+):
+    """Admin problems list."""
+    if not verify_session(admin_token):
+        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
+
+    # Base query
+    query = select(ProblemaRota).options(selectinload(ProblemaRota.rota))
+    
+    # Filter by status
+    if status == "pendentes":
+        query = query.where(ProblemaRota.resolvido == False)
+    elif status == "resolvidos":
+        query = query.where(ProblemaRota.resolvido == True)
+        
+    # Ordering
+    query = query.order_by(ProblemaRota.data_criacao.desc())
+    
+    # Pagination
+    limit = 20
+    offset = (page - 1) * limit
+    
+    # Get total count
+    count_query = select(func.count()).select_from(query.subquery())
+    total_items = (await db.execute(count_query)).scalar() or 0
+    total_pages = (total_items + limit - 1) // limit
+    
+    # Get items
+    query = query.limit(limit).offset(offset)
+    problemas = (await db.execute(query)).scalars().all()
+
+    return templates.TemplateResponse(
+        "admin/problemas.html",
+        {
+            "request": request,
+            "problemas": problemas,
+            "page": page,
+            "total_pages": total_pages,
+            "status": status,
+            "page_title": "Reportes de Erros - Admin",
+            "admin_prefix": ADMIN_PREFIX,
+        }
+    )
 # ============== ACTIONS (with session auth) ==============
 
 @router.post("/api/scraping/trigger")
@@ -299,6 +363,25 @@ async def toggle_rota(
     await db.commit()
     return {"id": rota.id, "ativa": rota.ativa}
 
+@router.post("/api/problemas/{problema_id}/resolver")
+async def resolver_problema(
+    problema_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None)
+):
+    """Mark problem as resolved."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    query = select(ProblemaRota).where(ProblemaRota.id == problema_id)
+    problema = (await db.execute(query)).scalar_one_or_none()
+
+    if not problema:
+        raise HTTPException(status_code=404, detail="Problema not found")
+
+    problema.resolvido = not problema.resolvido  # Toggle
+    await db.commit()
+    return {"id": problema.id, "resolvido": problema.resolvido}
 
 @router.get("/api/logs/export")
 async def export_logs(

@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from ..constants import get_dia_nome
 from ..database import get_db, remove_accents
-from ..models import Rota, Horario, MudancaHorario, Empresa
+from ..models import Rota, Horario, MudancaHorario, Empresa, ProblemaRota
 from ..schemas.rota import RotaResponse, RotaDetalhada, RotaCreate, RotaUpdate
 from ..schemas.horario import HorarioResponse, HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
@@ -355,3 +355,52 @@ async def get_proximos_horarios(
 
 
 
+
+# Problem Reporting
+
+class ProblemaCreate(BaseModel):
+    texto: str
+
+
+@router.post("/rotas/{rota_id}/problemas", status_code=201)
+async def reportar_problema(
+    rota_id: int,
+    problema: ProblemaCreate,
+    request: Any = None,  # Optional request object for IP logging
+    db: AsyncSession = Depends(get_db)
+):
+    """Report a problem with a route."""
+    # Verify route exists
+    query = select(Rota).where(Rota.id == rota_id)
+    result = await db.execute(query)
+    rota = result.scalar_one_or_none()
+
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota nao encontrada")
+
+    # Validate length
+    texto = problema.texto.strip()
+    if len(texto) < 3:
+        raise HTTPException(status_code=400, detail="Relato muito curto")
+    if len(texto) > 500:
+        raise HTTPException(status_code=400, detail="Relato muito longo (max 500 caracteres)")
+
+    # Basic sanitation (strip HTML)
+    import re
+    texto_limpo = re.sub(r'<[^>]*>', '', texto)
+
+    # Get IP if request is available (it might be passed via dependency injection or direct arg)
+    ip_origem = None
+    if request and hasattr(request, "client") and request.client:
+        ip_origem = request.client.host
+
+    novo_problema = ProblemaRota(
+        rota_id=rota_id,
+        texto=texto_limpo,
+        ip_origem=ip_origem
+    )
+
+    db.add(novo_problema)
+    await db.commit()
+    
+    return {"message": "Problema reportado com sucesso. Obrigado!"}

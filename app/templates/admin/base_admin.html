@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin - UseBusao{% endblock %}</title>
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/static/css/style.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #f5f5f5; }
+        .admin-header {
+            background-color: var(--brutal-purple);
+            border-bottom: 4px solid #000;
+            padding: 1rem 0;
+            color: #fff;
+        }
+        .admin-header h1 {
+            font-weight: 900;
+            text-transform: uppercase;
+            margin: 0;
+            text-shadow: 2px 2px 0px #000;
+        }
+        .stat-card {
+            background: #fff;
+            border: 3px solid #000;
+            box-shadow: 4px 4px 0px 0px #000;
+            padding: 1.25rem;
+            text-align: center;
+            transition: all 0.1s;
+        }
+        .stat-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px #000;
+        }
+        .stat-card.highlight {
+            background-color: var(--brutal-yellow);
+        }
+        .stat-card.success { background-color: #00b894; }
+        .stat-card.danger { background-color: #ff7675; }
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 900;
+            line-height: 1;
+        }
+        .stat-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-top: 0.5rem;
+        }
+        .section-card {
+            background: #fff;
+            border: 3px solid #000;
+            box-shadow: 4px 4px 0px 0px #000;
+            margin-bottom: 1.5rem;
+        }
+        .section-header {
+            background-color: #000;
+            color: #fff;
+            padding: 0.75rem 1rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .section-body { padding: 1rem; }
+        .btn-brutal {
+            background-color: var(--brutal-yellow);
+            border: 3px solid #000;
+            border-radius: 0 !important;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 0.75rem 1.5rem;
+            transition: all 0.1s;
+        }
+        .btn-brutal:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 4px 4px 0px 0px #000;
+            background-color: var(--brutal-yellow);
+        }
+        .btn-brutal-outline {
+            background-color: #fff;
+            border: 3px solid #000;
+            border-radius: 0 !important;
+            font-weight: 700;
+        }
+        .btn-brutal-outline:hover {
+            background-color: #f0f0f0;
+        }
+        .table-brutal {
+            border: 3px solid #000;
+        }
+        .table-brutal th {
+            background-color: #000;
+            color: #fff;
+            font-weight: 700;
+            text-transform: uppercase;
+            border: none !important;
+        }
+        .table-brutal td {
+            border: 2px solid #000;
+            vertical-align: middle;
+        }
+        .badge-brutal {
+            border: 2px solid #000;
+            border-radius: 0 !important;
+            font-weight: 700;
+            padding: 0.4rem 0.6rem;
+        }
+        .next-scraping {
+            background-color: var(--brutal-cyan);
+            border: 3px solid #000;
+            padding: 0.75rem 1rem;
+            font-weight: 700;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Header -->
+    <div class="admin-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="bi bi-speedometer2 me-2"></i>{% block header %}Dashboard{% endblock %}</h1>
+                <div>
+                     {% if request.url.path != admin_prefix + '/' %}
+                    <a href="{{ admin_prefix }}/" class="btn btn-sm btn-brutal-outline text-dark me-2">
+                        <i class="bi bi-arrow-left me-1"></i>Voltar
+                    </a>
+                    {% endif %}
+                    <a href="{{ admin_prefix }}/logout" class="btn btn-sm btn-brutal-outline text-dark">
+                        <i class="bi bi-box-arrow-right me-1"></i>Sair
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container py-4">
+        {% block content %}{% endblock %}
+
+        <!-- Footer -->
+        <div class="text-center text-muted py-3">
+            <a href="/" class="text-dark fw-bold">Voltar ao site</a>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
