@@ -41,11 +41,13 @@ class EstatisticasService:
         """Get most popular routes based on access count."""
         since = datetime.utcnow() - timedelta(days=days)
 
+        total_acessos_col = func.count(Acesso.id).label("total_acessos")
+
         query = (
             select(
                 Rota,
                 Empresa,
-                func.count(Acesso.id).label("total_acessos")
+                total_acessos_col
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .outerjoin(Acesso, Acesso.rota_id == Rota.id)
@@ -54,7 +56,7 @@ class EstatisticasService:
                 (Acesso.timestamp >= since) | (Acesso.id == None)
             )
             .group_by(Rota.id, Empresa.id)
-            .order_by(desc("total_acessos"))
+            .order_by(desc(total_acessos_col))
             .limit(limit)
         )
 
@@ -146,17 +148,19 @@ class EstatisticasService:
         """Get top routes with access count for admin."""
         since = datetime.utcnow() - timedelta(days=days)
 
+        total_acessos_col = func.count(Acesso.id).label("total_acessos")
+
         query = (
             select(
                 Rota,
                 Empresa,
-                func.count(Acesso.id).label("total_acessos")
+                total_acessos_col
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .join(Acesso, Acesso.rota_id == Rota.id)
             .where(Acesso.timestamp >= since)
             .group_by(Rota.id, Empresa.id)
-            .order_by(desc("total_acessos"))
+            .order_by(desc(total_acessos_col))
             .limit(limit)
         )
 
