@@ -143,16 +143,7 @@ async def popular_banco() -> tuple[int, int]:
         print(f"Horarios Validados: {total_horarios}")
         print(f"Empresa atualizada: {empresa.nome}")
 
-        print()
-        print("=" * 60)
-        print("RESULTADO FINAL")
-        print("=" * 60)
-        print(f"Rotas inseridas: {len(rotas_validas)}")
-        print(f"Horarios inseridos: {total_horarios}")
-        print(f"Empresa atualizada: {empresa.nome}")
-        print()
-
-        return len(rotas_validas), total_horarios
+        return success_count, total_horarios
 
 
 if __name__ == "__main__":
