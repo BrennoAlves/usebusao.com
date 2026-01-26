@@ -146,6 +146,107 @@ _app = app.app if hasattr(app, 'app') else app
 app_path = Path(__file__).parent
 _app.mount("/static", StaticFiles(directory=app_path / "static"), name="static")
 
+# Middleware for Cache-Control
+@_app.middleware("http")
+async def add_cache_control_header(request: Request, call_next):
+    """Add Cache-Control headers to responses."""
+    response = await call_next(request)
+    
+    # Static files: Cache for 7 days (as they have version hashes or change rarely)
+    if request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    # Dynamic content: No cache to prevent outdated schedules
+    elif request.method == "GET" and (
+        request.url.path == "/" or 
+        request.url.path.startswith("/rota") or 
+        request.url.path.startswith("/empresa") or
+        request.url.path.startswith("/api")
+    ):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        
+    return response
+
+# GZip Compression
+from fastapi.middleware.gzip import GZipMiddleware
+_app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# SEO Endpoints
+from .database import get_db
+from sqlalchemy import select
+from .models import Rota, Empresa
+
+@_app.get("/robots.txt", response_class=Response)
+async def robots_txt():
+    """Return robots.txt file."""
+    content = """User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Sitemap: https://usebusao.com.br/sitemap.xml
+"""
+    return Response(content=content, media_type="text/plain")
+
+@_app.get("/sitemap.xml", response_class=Response)
+async def sitemap_xml():
+    """Generate dynamic sitemap."""
+    base_url = "https://usebusao.com.br"
+    
+    # XML Header
+    xml = ['<?xml version="1.0" encoding="UTF-8"?>']
+    xml.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+    
+    # Static Routes
+    static_routes = [
+        ("/", "daily", "1.0"),
+        ("/busca", "monthly", "0.8"),
+    ]
+    
+    for path, freq, prio in static_routes:
+        xml.append(f"""
+    <url>
+        <loc>{base_url}{path}</loc>
+        <changefreq>{freq}</changefreq>
+        <priority>{prio}</priority>
+    </url>""")
+
+    # Dynamic Routes (Rotas)
+    async for db in get_db():
+        # Get active routes
+        result = await db.execute(select(Rota).where(Rota.ativa == True))
+        rotas = result.scalars().all()
+        
+        for rota in rotas:
+            updated = rota.updated_at.strftime("%Y-%m-%d") if rota.updated_at else datetime.now().strftime("%Y-%m-%d")
+            xml.append(f"""
+    <url>
+        <loc>{base_url}/rota/{rota.id}</loc>
+        <lastmod>{updated}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.9</priority>
+    </url>""")
+            
+        # Get active companies
+        result = await db.execute(select(Empresa))
+        empresas = result.scalars().all()
+        
+        for empresa in empresas:
+             updated = empresa.ultima_atualizacao.strftime("%Y-%m-%d") if empresa.ultima_atualizacao else datetime.now().strftime("%Y-%m-%d")
+             xml.append(f"""
+    <url>
+        <loc>{base_url}/empresa/{empresa.slug}</loc>
+        <lastmod>{updated}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.8</priority>
+    </url>""")
+        break # Only one session needed
+
+    xml.append('</urlset>')
+    
+    return Response(content="".join(xml), media_type="application/xml")
+
+
 # Include API routers
 _app.include_router(health_router, tags=["Health"])
 _app.include_router(empresas_router, prefix="/api", tags=["Empresas"])
