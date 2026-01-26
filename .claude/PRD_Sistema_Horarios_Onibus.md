@@ -66,6 +66,7 @@ class Horario:
 **Navegação (Hierárquica)**
 - RF01: Tela inicial com lista de empresas/viações
 - RF02: Ao clicar na empresa, listar todas as rotas dessa empresa
+- RF02.1: Opção "Ver todas as rotas" para listagem global
 - RF03: Ao clicar na rota, exibir horários detalhados
 - RF04: Breadcrumb claro: Home > Empresa > Rota
 
@@ -182,6 +183,7 @@ GET /api/rotas/{id}/mudancas
    ├─ Breadcrumb: Home > [Empresa] > [Rota]
    ├─ Horários por dia da semana
    ├─ Botão "Favoritar ⭐"
+   ├─ Seção "Rotas Relacionadas" (Sugestões com mesma origem/destino)
    └─ Info: "Última atualização: DD/MM/YYYY"
 ```
 

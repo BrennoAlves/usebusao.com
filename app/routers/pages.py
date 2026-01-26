@@ -279,6 +279,30 @@ async def rota_page(
     mudancas_result = await db.execute(mudancas_query)
     mudancas = mudancas_result.scalars().all()
 
+    # Fetch related routes (same origin or destination)
+    # Matches if origin matches origin/dest OR dest matches origin/dest
+    rotas_relacionadas = []
+    if rota.origem or rota.destino:
+        conditions = []
+        if rota.origem:
+            conditions.append(Rota.origem == rota.origem)
+            conditions.append(Rota.destino == rota.origem)
+        if rota.destino:
+            conditions.append(Rota.origem == rota.destino)
+            conditions.append(Rota.destino == rota.destino)
+        
+        if conditions:
+            rel_query = (
+                select(Rota)
+                .where(Rota.id != rota_id)
+                .where(Rota.ativa == True)
+                .where(or_(*conditions))
+                .order_by(func.random())  # Randomize suggestions
+                .limit(6)
+            )
+            rel_result = await db.execute(rel_query)
+            rotas_relacionadas = rel_result.scalars().all()
+
     return templates.TemplateResponse(
         "rota.html",
         {
@@ -288,6 +312,7 @@ async def rota_page(
             "horarios_tabela": horarios_tabela,
             "max_linhas": max_linhas,
             "mudancas": mudancas,
+            "rotas_relacionadas": rotas_relacionadas,
             "page_title": f"Rota {rota.numero} - {rota.nome} - UseBusao",
         }
     )

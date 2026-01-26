@@ -5,11 +5,14 @@ Sistema de horarios de onibus mobile-first com scraping automatico.
 ## Funcionalidades
 
 - Consulta de horarios de onibus por empresa e rota
+- **Empresas suportadas**: Viação Del Rei e DKN Transporte
 - Sistema de favoritos usando localStorage
 - Deteccao automatica de mudancas nos horarios
 - Scraping automatico diario (2h da madrugada)
 - Dashboard administrativo com login seguro
 - API REST completa com autenticacao
+- **Interface Neobrutalista** moderna e mobile-first
+- Sistema de recomendação de rotas relacionadas
 
 ## Requisitos
 
@@ -89,6 +92,7 @@ usebusao/
 | `GET /` | Pagina inicial |
 | `GET /empresa/{slug}` | Rotas de uma empresa |
 | `GET /rota/{id}` | Detalhes de uma rota |
+| `GET /rotas` | Lista de todas as rotas |
 | `GET /busca?q=termo` | Buscar rotas |
 
 ### API (Leitura - Publica)

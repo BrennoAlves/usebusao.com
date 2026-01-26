@@ -405,15 +405,64 @@ from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate,
 
 ---
 
+### Sessao 7 - 2026-01-26 (DKN Transporte e Refinamento UX)
+
+**Objetivo**: Integração da Viação DKN Transporte e melhorias significativas de experiência do usuário.
+
+- **DKN Transporte**:
+  - Criado scraper `DKNScraper` (`dkn.py`) herdando de `PlaywrightBaseScraper`.
+  - Diferente da Del Rei, a DKN é municipal e tem PDFs hospedados em Supabase/Google Cloud.
+  - Parsing de PDF reutilizado da Del Rei (mesmo padrão de colunas), mas com ajustes para layouts específicos.
+  - Script `popular_banco_dkn.py` (ou integrado na rotina) para popular dados.
+  - Limpeza de tags "INTERMUNICIPAL" incorretas.
+
+- **Refinamento UX/UI**:
+  - **"Ver todas as rotas"**: Adicionado botão na Home e nova página `/rotas` listando todas as linhas ordenadas.
+  - **Observações Inteligentes**:
+    - Implementado `collapse` ("Ler mais") para observações longas que quebravam o layout.
+    - **Blacklist**: Filtro para remover textos boilerplate inúteis ("Para saber mais...", "Acesse o link...") do scraper.
+    - Correção de espaçamento e quebra de palavras.
+  - **Favoritos**: Ajuste no layout para o nome da direção ocupar todo espaço disponível (`flex-grow`), evitando truncamento prematuro.
+  - **Rodapé**: Correção de espaçamento (margem extra removida).
+
+- **Arquivos**:
+  - `app/scrapers/dkn.py`
+  - `app/templates/todas_rotas.html`
+  - `scripts/verify_observacoes.py`
+  - `scripts/verify_observacoes.py`
+  - Updates em `base.html`, `index.html`, `rota.html`.
+
+---
+
+### Sessao 8 - 2026-01-26 (Sistema de Rotas Relacionadas)
+
+**Objetivo**: Implementar sistema de recomendação de "Rotas Sugeridas" no final da página de detalhes da rota, para aumentar o engajamento e facilitar a navegação.
+
+- **Backend**:
+  - Lógica implementada em `app/routers/pages.py`.
+  - Busca rotas que compartilham **Origem** OU **Destino** com a rota atual.
+  - Query randomizada (`order_by(func.random())`) limitando a 6 sugestões.
+  - Exclui a própria rota da lista.
+
+- **Frontend**:
+  - Criado componente de **Carousel Horizontal** em `rota.html`.
+  - CSS adicionado em `style.css` para permitir scroll horizontal suave (`overflow-x: auto`) em mobile e desktop.
+  - Cards das rotas sugeridas seguem o padrão visual "Neobrutalista" do site.
+  - Exibição condicional: seção só aparece se houver rotas relacionadas.
+
+- **Arquivos Impactados**:
+  - `app/routers/pages.py`
+  - `app/templates/rota.html`
+  - `app/static/css/style.css`
+
+---
+
 ## 9. Proximos Passos (Pendente)
 
-### 9.1 Scraper Del Rei
-- [x] URL da empresa piloto recebida: https://viacaodelrei.com.br/linhas/
-- [x] Scraper implementado com Playwright + pdfplumber
-- [x] Parsing ajustado para estrutura real (flip boxes + PDFs)
-- [x] Horarios extraidos por posicao X no PDF (6 colunas)
-- [ ] Rodar scraping inicial para popular banco de dados
-- [ ] Tratar linhas operadas pela DKN Transporte
+### 9.1 Scraper Del Rei & DKN
+- [x] Rodar scraping inicial para popular banco de dados
+- [x] Tratar linhas operadas pela DKN Transporte
+- [ ] Monitorar estabilidade dos scrapers (pdfs quebrados)
 
 ### 9.2 Seguranca
 - [x] Proteger APIs de escrita com autenticacao
@@ -444,7 +493,28 @@ from .empresa import EmpresaBase, EmpresaCreate, EmpresaResponse, EmpresaUpdate,
 
 ---
 
-## 10. Comandos Uteis
+## 12. Empresas Cadastradas
+
+### 12.1 Viação Del Rei
+- **Slug**: `viacao-del-rei`
+- **Site**: https://viacaodelrei.com.br/linhas/
+- **Scraper**: `DelReiScraper`
+- **Tipo**: Predominantemente Intermunicipal
+- **Status**: Ativo
+
+### 12.2 DKN Transporte
+- **Slug**: `dkn-transporte` (ou similar)
+- **Site**: https://dkntransporte.com.br/horarios
+- **Scraper**: `DKNScraper`
+- **Tipo**: Municipal (São João del-Rei)
+- **Status**: Ativo
+- **Obs**: Scraper compartilha lógica de PDF com Del Rei.
+
+---
+
+## 13. Histórico de Sessões
+(Mantido histórico anterior...)
+
 
 ```bash
 # Ativar ambiente virtual
