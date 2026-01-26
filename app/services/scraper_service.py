@@ -107,8 +107,23 @@ class ScraperService:
                 horarios = scrape_result["horarios"].get(rota_data["numero"], [])
                 if horarios:
                     valid_horarios = [h for h in horarios if scraper.validate_horario(h)]
-                    stats = await diff_service.compare_and_update_horarios(rota.id, valid_horarios)
-                    result["horarios_updated"] += stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
+                    # Update route active status based on schedules
+                    if valid_horarios:
+                        if not rota.ativa:
+                            rota.ativa = True
+                            result["rotas_updated"] += 1
+                        
+                        stats = await diff_service.compare_and_update_horarios(rota.id, valid_horarios)
+                        result["horarios_updated"] += stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
+                    else:
+                        if rota.ativa:
+                            rota.ativa = False
+                            result["rotas_updated"] += 1
+                else:
+                    # No schedules found, mark as inactive if it was active
+                    if rota.ativa:
+                        rota.ativa = False
+                        result["rotas_updated"] += 1
 
             # Update empresa timestamp
             empresa.ultima_atualizacao = datetime.utcnow()
