@@ -1,6 +1,6 @@
+import unicodedata
 from typing import AsyncGenerator
-
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -8,6 +8,14 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from .config import get_settings
 
 settings = get_settings()
+
+
+def remove_accents(input_str: str | None) -> str | None:
+    """Normalize string by removing accents."""
+    if input_str is None:
+        return None
+    nfkd_form = unicodedata.normalize('NFKD', str(input_str))
+    return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
 
 class Base(DeclarativeBase):
@@ -21,6 +29,18 @@ async_engine = create_async_engine(
     echo=settings.debug,
     future=True,
 )
+
+# Register SQLite functions
+@event.listens_for(async_engine.sync_engine, "connect")
+def _on_connect(dbapi_connection, connection_record):
+    """Register custom SQLite functions."""
+    try:
+        # Check if it's a SQLite connection by looking for create_function
+        if hasattr(dbapi_connection, "create_function"):
+            dbapi_connection.create_function("unaccent", 1, remove_accents)
+    except Exception as e:
+        # Log error or pass if not sqlite
+        print(f"Error registering sqlite functions: {e}")
 
 # Async session factory
 AsyncSessionLocal = async_sessionmaker(

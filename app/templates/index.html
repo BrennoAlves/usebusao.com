@@ -9,23 +9,86 @@
 <section class="hero-search brutal-box mb-5 text-center">
     <div class="py-4">
         <h1 class="mb-4 d-flex align-items-center justify-content-center">
-            <img src="/static/img/bus_custom.png" alt="Logo" width="60" class="me-3">
+            <img src="/static/img/bus_custom.svg" alt="Logo" width="60" class="me-3">
             USEBUSAO
         </h1>
         <p class="lead fw-bold mb-4 px-3 bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow">
             ENCONTRE SEU DESTINO AGORA
         </p>
         
-        <form action="/busca" method="get" class="mx-auto px-3 mt-4" style="max-width: 600px;">
+        <form action="/busca" method="get" class="mx-auto px-3 mt-4 position-relative" style="max-width: 600px;">
             <div class="input-group input-group-lg d-flex">
-                <input type="search" class="form-control fw-bold fs-4" name="q"
-                       placeholder="DIGITE O NÚMERO OU ROTA..."
+                <input type="search" class="form-control fw-bold fs-5 fs-md-4" name="q"
+                       id="searchInput" autocomplete="off"
+                       placeholder="Buscar rota..."
                        aria-label="Buscar rota">
                 <button class="btn btn-dark fw-bold d-flex align-items-center fs-5 px-4" type="submit">
-                    <i class="bi bi-search me-2"></i>BUSCAR
+                    <i class="bi bi-search me-0 me-sm-2"></i><span class="d-none d-sm-inline">BUSCAR</span>
                 </button>
             </div>
+            <!-- Autocomplete Suggestions -->
+            <div id="searchSuggestions" class="list-group position-absolute w-100 start-0 px-3 brutal-shadow" style="z-index: 1050; top: 100%; display: none;">
+                <!-- Filled by JS -->
+            </div>
         </form>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                const searchInput = document.getElementById('searchInput');
+                const suggestionsContainer = document.getElementById('searchSuggestions');
+                let debounceTimer;
+
+                searchInput.addEventListener('input', function() {
+                    const query = this.value.trim();
+                    
+                    clearTimeout(debounceTimer);
+                    
+                    if (query.length < 1) {
+                        suggestionsContainer.style.display = 'none';
+                        return;
+                    }
+
+                    debounceTimer = setTimeout(() => {
+                        fetch(`/api/rotas/sugestoes?q=${encodeURIComponent(query)}`)
+                            .then(response => response.json())
+                            .then(data => {
+                                suggestionsContainer.innerHTML = '';
+                                
+                                if (data.length > 0) {
+                                    data.forEach(item => {
+                                        const a = document.createElement('a');
+                                        a.href = `/rota/${item.id}`;
+                                        a.className = 'list-group-item list-group-item-action border-2 border-dark';
+                                        a.innerHTML = `
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div>
+                                                    <strong>${item.numero}</strong> - ${item.nome}
+                                                </div>
+                                                <small class="text-muted ms-2">${item.empresa_nome || ''}</small>
+                                            </div>
+                                        `;
+                                        suggestionsContainer.appendChild(a);
+                                    });
+                                    suggestionsContainer.style.display = 'block';
+                                } else {
+                                    suggestionsContainer.style.display = 'none';
+                                }
+                            })
+                            .catch(err => {
+                                console.error('Error fetching suggestions:', err);
+                                suggestionsContainer.style.display = 'none';
+                            });
+                    }, 300);
+                });
+
+                // Hide suggestions when clicking outside
+                document.addEventListener('click', function(e) {
+                    if (!searchInput.contains(e.target) && !suggestionsContainer.contains(e.target)) {
+                        suggestionsContainer.style.display = 'none';
+                    }
+                });
+            });
+        </script>
     </div>
 </section>
 
@@ -156,7 +219,7 @@
                     O <strong>UseBusao</strong> é uma iniciativa sem fins lucrativos desenvolvida para incentivar o uso do transporte público.
                     Este projeto não possui vínculo com empresas de ônibus. 
                     <br><br>
-                    Os anúncios exibidos ajudam exclusivamente a custear as despesas com o servidor e manutenção.
+                    Os anúncios exibidos ajudam exclusivamente a custear as despesas com o servidor.
                 </p>
             </div>
         </div>

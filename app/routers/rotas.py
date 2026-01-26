@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..constants import get_dia_nome
-from ..database import get_db
+from ..database import get_db, remove_accents
 from ..models import Rota, Horario, MudancaHorario, Empresa
 from ..schemas.rota import RotaResponse, RotaDetalhada, RotaCreate, RotaUpdate
 from ..schemas.horario import HorarioResponse, HorarioPorDia
@@ -16,6 +16,69 @@ from ..schemas.mudanca_horario import MudancaResponse
 from .admin import require_api_auth
 
 router = APIRouter()
+
+
+class SugestaoBusca(BaseModel):
+    id: int
+    numero: str
+    nome: str
+    empresa_nome: str | None
+
+
+@router.get("/rotas/sugestoes", response_model=list[SugestaoBusca])
+async def buscar_sugestoes(
+    q: str = "",
+    db: AsyncSession = Depends(get_db)
+):
+    """Autocomplete suggestions for routes."""
+    if not q or len(q.strip()) < 1:
+        return []
+
+    from sqlalchemy import or_, and_
+    
+    # Split terms
+    terms = q.strip().split()
+    
+    # Base query
+    query = (
+        select(Rota)
+        .join(Empresa, Rota.empresa_id == Empresa.id)
+        .options(selectinload(Rota.empresa))
+        .where(Rota.ativa == True)
+    )
+    
+    # Filters
+    filters = []
+    for term in terms:
+        # Normalize term
+        term_clean = remove_accents(term)
+        term_pattern = f"%{term_clean}%"
+        
+        term_filter = or_(
+            func.unaccent(Rota.numero).ilike(term_pattern),
+            func.unaccent(Rota.nome).ilike(term_pattern),
+            func.unaccent(Empresa.nome).ilike(term_pattern)
+        )
+        filters.append(term_filter)
+        
+    if filters:
+        query = query.where(and_(*filters))
+        
+    # Limit to 10 suggestions for relevance/speed
+    query = query.order_by(Rota.numero).limit(10)
+    
+    result = await db.execute(query)
+    rotas = result.scalars().all()
+    
+    return [
+        SugestaoBusca(
+            id=rota.id,
+            numero=rota.numero,
+            nome=rota.nome,
+            empresa_nome=rota.empresa.nome if rota.empresa else None
+        )
+        for rota in rotas
+    ]
 
 
 class ProximoHorario(BaseModel):
@@ -281,6 +344,7 @@ async def get_proximos_horarios(
     if not proximos:
         mensagem = "Nao ha mais horarios para hoje"
 
+
     return ProximosHorariosResponse(
         rota_id=rota.id,
         rota_numero=rota.numero,
@@ -288,3 +352,6 @@ async def get_proximos_horarios(
         proximos=proximos,
         mensagem=mensagem
     )
+
+
+

@@ -3,27 +3,29 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Request, HTTPException
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..database import get_db
+from ..database import get_db, remove_accents
 from ..models import Empresa, Rota, Horario, MudancaHorario
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
 
 
-def _agrupar_horarios_tabela(horarios):
+def _agrupar_horarios_tabela(horarios, rota=None):
     """
     Agrupa horários por direção e período (úteis/sábado/domingo).
 
     Detecta automaticamente os nomes das direções a partir das observações.
+    Se 'rota' for fornecido, tenta usar origem/destino para nomear as direções
+    caso elas sejam genéricas (ex: "Saída da Cidade").
 
     Returns dict with structure:
     {
         "direcoes": ["Saída da Cidade", "Saída do Trevo"],
-        "dir1": {"nome": "...", "uteis": [...], "sabado": [...], "domingo": [...]},
-        "dir2": {"nome": "...", "uteis": [...], "sabado": [...], "domingo": [...]}
+        "dir1": {"nome": "Saída Tejuco", "uteis": [...], "sabado": [...], "domingo": [...]},
+        "dir2": {"nome": "Saída Alto das Águas", "uteis": [...], "sabado": [...], "domingo": [...]}
     }
     """
     # First, collect all unique direction names from observacao
@@ -45,10 +47,30 @@ def _agrupar_horarios_tabela(horarios):
     # Ensure we have at most 2 directions
     direcoes_lista = direcoes_lista[:2]
 
+    # Determine visual names for directions
+    nome_visual_dir1 = direcoes_lista[0] if direcoes_lista else ""
+    nome_visual_dir2 = direcoes_lista[1] if len(direcoes_lista) > 1 else ""
+
+    # Override generic names if we have route info
+    if rota and rota.origem and rota.destino:
+        genericos = ["Saída da Cidade", "Saída do Trevo", "Direção 1", "Direção 2"]
+        
+        # Mapping assumption: 
+        # dir1 (usually Saída da Cidade/Alphabetical first) -> Saída Origem
+        # dir2 (usually Saída do Trevo/Alphabetical second) -> Saída Destino
+        
+        should_override_1 = not nome_visual_dir1 or any(g in nome_visual_dir1 for g in genericos)
+        if should_override_1:
+            nome_visual_dir1 = f"Saída {rota.origem}"
+
+        should_override_2 = not nome_visual_dir2 or any(g in nome_visual_dir2 for g in genericos)
+        if should_override_2:
+            nome_visual_dir2 = f"Saída {rota.destino}"
+
     resultado = {
         "direcoes": direcoes_lista,
-        "dir1": {"nome": direcoes_lista[0] if direcoes_lista else "", "uteis": [], "sabado": [], "domingo": []},
-        "dir2": {"nome": direcoes_lista[1] if len(direcoes_lista) > 1 else "", "uteis": [], "sabado": [], "domingo": []},
+        "dir1": {"nome": nome_visual_dir1, "uteis": [], "sabado": [], "domingo": []},
+        "dir2": {"nome": nome_visual_dir2, "uteis": [], "sabado": [], "domingo": []},
     }
 
     for h in sorted(horarios, key=lambda x: x.hora):
@@ -83,6 +105,7 @@ def _agrupar_horarios_tabela(horarios):
             resultado[direcao][periodo].sort()
 
     return resultado
+
 
 router = APIRouter()
 
@@ -224,7 +247,7 @@ async def rota_page(
     await estatisticas.registrar_acesso(rota_id, client_ip, user_agent)
 
     # Group schedules by direction and period (new structure)
-    horarios_tabela = _agrupar_horarios_tabela(rota.horarios)
+    horarios_tabela = _agrupar_horarios_tabela(rota.horarios, rota)
 
     # Calculate max rows needed for table display
     max_linhas = max(
@@ -272,19 +295,41 @@ async def busca_page(
     """Search page for routes."""
     resultados = []
 
-    if q and len(q) >= 2:
-        # Search routes by number or name
-        search_term = f"%{q}%"
+    if q and len(q.strip()) >= 1:
+        # Split terms for multi-keyword search
+        terms = q.strip().split()
+        
+        # Base query joining Rota and Empresa
         query = (
             select(Rota)
+            .join(Empresa, Rota.empresa_id == Empresa.id)
             .options(selectinload(Rota.empresa))
-            .where(
-                Rota.ativa == True,
-                (Rota.numero.ilike(search_term) | Rota.nome.ilike(search_term))
-            )
-            .order_by(Rota.numero)
-            .limit(50)
+            .where(Rota.ativa == True)
         )
+        
+        # Add filters for each term
+        # Each term must appear in either number, name or company name
+        filters = []
+        for term in terms:
+            # Normalize term
+            term_clean = remove_accents(term)
+            term_pattern = f"%{term_clean}%"
+            
+            # Apply unaccent function to DB columns
+            term_filter = or_(
+                func.unaccent(Rota.numero).ilike(term_pattern),
+                func.unaccent(Rota.nome).ilike(term_pattern),
+                func.unaccent(Empresa.nome).ilike(term_pattern)
+            )
+            filters.append(term_filter)
+            
+        # Combine all term filters with AND
+        if filters:
+            query = query.where(and_(*filters))
+            
+        # Order by number
+        query = query.order_by(Rota.numero).limit(50)
+        
         result = await db.execute(query)
         rotas = result.scalars().all()
 
