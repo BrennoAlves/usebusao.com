@@ -227,6 +227,15 @@ async def admin_dashboard(
         .limit(5)
     )
     ultimos_problemas = (await db.execute(problemas_query)).scalars().all()
+    
+    # Get last Sync Logs (Alerts)
+    from ..models import SyncLog
+    sync_logs_query = (
+        select(SyncLog)
+        .order_by(SyncLog.created_at.desc())
+        .limit(10)
+    )
+    sync_logs = (await db.execute(sync_logs_query)).scalars().all()
 
     # Get scheduler info
     scheduler = get_scheduler()
@@ -253,6 +262,7 @@ async def admin_dashboard(
             "next_scraping": next_scraping,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
+            "sync_logs": sync_logs,
             "page_title": "Dashboard - Admin",
             "admin_prefix": ADMIN_PREFIX,
         }

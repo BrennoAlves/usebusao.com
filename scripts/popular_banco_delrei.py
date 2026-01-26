@@ -79,10 +79,6 @@ async def popular_banco() -> tuple[int, int]:
         # Criar/obter empresa
         empresa = await criar_empresa(db)
 
-        # Limpar dados antigos
-        print("\nLimpando dados antigos...")
-        await limpar_dados_antigos(db, empresa.id)
-
         # Executar scraper
         print("\nExecutando scraper...")
         scraper = DelReiScraper(
@@ -90,6 +86,10 @@ async def popular_banco() -> tuple[int, int]:
             empresa_slug=empresa.slug,
             base_url=empresa.site_url,
         )
+        
+        # Inicializar serviço de atualização segura
+        from app.services.update_manager import RouteUpdateService, LogLevel
+        update_service = RouteUpdateService(db, empresa)
 
         async with scraper:
             resultado = await scraper.scrape_all()
@@ -101,66 +101,47 @@ async def popular_banco() -> tuple[int, int]:
         print(f"  - Rotas: {len(rotas_data)}")
         print(f"  - Horarios por rota: {len(horarios_data)}")
 
-        # Filtrar rotas que nao sao DKN e tem horarios
-        rotas_validas = []
-        for rota in rotas_data:
-            url = rota.get("url", "")
-            numero = rota.get("numero")
-            horarios = horarios_data.get(numero, [])
+        success_count = 0
+        skip_count = 0
+        total_horarios = 0
 
-            if "dkntransporte" in url:
+        # Processar cada rota individualmente com validação
+        for rota_data in rotas_data:
+            numero = rota_data.get("numero")
+            
+            # Verificar se é rota DKN
+            if "dkntransporte" in rota_data.get("url", ""):
                 print(f"  [SKIP] Rota {numero}: Operada por DKN")
                 continue
 
-            if not horarios:
-                print(f"  [SKIP] Rota {numero}: Sem horarios")
-                continue
-
-            rotas_validas.append(rota)
-
-        print(f"\nRotas validas para insercao: {len(rotas_validas)}")
-
-        # Inserir rotas e horarios
-        total_horarios = 0
-        for rota_data in rotas_validas:
-            numero = rota_data.get("numero")
-
-            # Criar rota
-            rota = Rota(
-                empresa_id=empresa.id,
-                numero=numero,
-                nome=rota_data.get("nome", f"Linha {numero}"),
-                origem=rota_data.get("origem"),
-                destino=rota_data.get("destino"),
-                tipo=rota_data.get("tipo", "urbano"),
-                descricao=rota_data.get("descricao"),
-                ativa=True,
-            )
-            db.add(rota)
-            await db.flush()  # Para obter o ID
-
-            # Inserir horarios
             horarios = horarios_data.get(numero, [])
-            for h in horarios:
-                hora_str = h.get("hora", "00:00")
-                hora_parts = hora_str.split(":")
-                hora_obj = time(int(hora_parts[0]), int(hora_parts[1]))
-
-                horario = Horario(
-                    rota_id=rota.id,
-                    dia_semana=h.get("dia_semana", 0),
-                    hora=hora_obj,
-                    observacao=h.get("observacao"),
-                )
-                db.add(horario)
-                total_horarios += 1
-
-            print(f"  [OK] Rota {numero}: {rota.nome} ({len(horarios)} horarios)")
+            
+            print(f"  ...Processando Rota {numero} ({len(horarios)} horarios)...", end="")
+            
+            # Tentar atualizar de forma segura
+            updated = await update_service.update_route(rota_data, horarios)
+            
+            if updated:
+                print(" OK")
+                success_count += 1
+                total_horarios += len(horarios)
+            else:
+                print(" IGNORADO (Erro/Segurança)")
+                skip_count += 1
 
         # Atualizar ultima atualizacao da empresa
         empresa.ultima_atualizacao = datetime.now(timezone.utc)
-
+        
         await db.commit()
+
+        print()
+        print("=" * 60)
+        print("RESULTADO FINAL")
+        print("=" * 60)
+        print(f"Rotas Atualizadas/Criadas: {success_count}")
+        print(f"Rotas Ignoradas (Protegidas): {skip_count}")
+        print(f"Horarios Validados: {total_horarios}")
+        print(f"Empresa atualizada: {empresa.nome}")
 
         print()
         print("=" * 60)
