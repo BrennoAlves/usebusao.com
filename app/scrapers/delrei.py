@@ -101,7 +101,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 "nome": f"Linha {numero}",  # Will be updated from PDF if possible
                 "origem": None,
                 "destino": None,
-                "tipo": "intermunicipal",
+                "tipo": None, # Removed hardcoded 'intermunicipal'
                 "url": pdf_url,
             }
 
@@ -161,7 +161,8 @@ class DelReiScraper(PlaywrightBaseScraper):
                 largura_pagina = pagina.width
                 centro_x = largura_pagina / 2
 
-                palavras = pagina.extract_words()
+                # Use stricter x_tolerance to avoid merging close words
+                palavras = pagina.extract_words(x_tolerance=1)
 
                 # First, detect column boundaries to check if this is a valid schedule PDF
                 colunas = self._detectar_colunas(palavras, centro_x)
@@ -183,6 +184,8 @@ class DelReiScraper(PlaywrightBaseScraper):
                     rota_data["destino"] = pdf_info["destino"]
                 if pdf_info["descricao"]:
                     rota_data["descricao"] = pdf_info["descricao"]
+                if pdf_info["observacoes"]:
+                    rota_data["observacoes"] = pdf_info["observacoes"]
 
                 self.logger.info(f"Route {rota_data['numero']}: {pdf_info}")
 
@@ -450,7 +453,9 @@ class DelReiScraper(PlaywrightBaseScraper):
             "nome": None,
             "origem": None,
             "destino": None,
+            "destino": None,
             "descricao": None,
+            "observacoes": None,
         }
 
         # Sort words by vertical position (top) to get lines in order
@@ -580,6 +585,45 @@ class DelReiScraper(PlaywrightBaseScraper):
         # Build description from collected parts
         if descricao_parts:
             info["descricao"] = " | ".join(descricao_parts[:3])  # Limit to 3 parts
+
+        # Look for observation patterns
+        observacoes = []
+        for linha in linhas:
+             linha_clean = linha.strip()
+             if not linha_clean or len(linha_clean) < 5: # Ignore very short lines
+                 continue
+
+             # Check for OBS/NOTA pattern
+             match_obs = re.search(r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDA|ATEN[ÇC][ÃA]O)[:\.]?\s*(.+)', linha_clean, re.IGNORECASE)
+             if match_obs:
+                 conteudo = match_obs.group(2).strip()
+                 
+                 # Advanced cleanup
+                 # Remove leading "S:", "R:", etc
+                 conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
+                 conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
+                 
+                 # Strip leading punctuation/spaces
+                 conteudo = conteudo.lstrip(' :.;-')
+                 conteudo = conteudo.strip()
+                 
+                 # Blacklist phrases (Boilerplate text)
+                 blacklist = [
+                     "PARA SABER QUAIS OUTRAS LINHAS",
+                     "ACESSE O LINK",
+                     "CONSULTE OS HORÁRIOS",
+                     "LEGENDA:" # If it's just the header without content, it will be short, but if it has content check
+                 ]
+                 
+                 if any(phrase in conteudo.upper() for phrase in blacklist):
+                     continue
+
+                 # Filter out short/garbage content
+                 if len(conteudo) > 4:
+                    observacoes.append(conteudo)
+        
+        if observacoes:
+            info["observacoes"] = " | ".join(observacoes)
 
         return info
 

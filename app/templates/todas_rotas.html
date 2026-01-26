@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block meta_description %}Lista completa de todas as linhas de ônibus disponíveis no UseBusao. Consulte itinerários da Viação Del Rei, DKN e outras.{% endblock %}
+
+{% block breadcrumb %}
+<nav aria-label="breadcrumb" class="bg-light py-2">
+    <div class="container">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Todas as Rotas</li>
+        </ol>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<section class="mb-5">
+    <div class="d-flex align-items-center mb-4">
+        <h1 class="h3 fw-bold text-uppercase bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow mb-0">
+            <i class="bi bi-list-ol me-2"></i>Todas as Rotas
+        </h1>
+        <span class="badge bg-dark ms-3 fs-5">{{ rotas|length }} linhas</span>
+    </div>
+
+    {% if rotas %}
+    <div class="list-group brutal-shadow">
+        {% for rota in rotas %}
+        <a href="/rota/{{ rota.id }}" class="list-group-item list-group-item-action d-flex w-100 justify-content-between align-items-center mb-0 bg-white border-dark border-bottom-0" style="border: 2px solid #000; margin-bottom: -2px;">
+            <div class="d-flex align-items-center">
+                <span class="badge bg-warning text-dark border border-2 border-dark me-3 fs-5" style="width: 60px; display: inline-block; text-align: center;">
+                    {{ rota.numero }}
+                </span>
+                <div>
+                    <strong class="fs-6 d-block text-uppercase mb-1">{{ rota.nome }}</strong>
+                    <div class="d-flex align-items-center">
+                        <span class="badge bg-light text-dark border border-dark me-2 small">
+                            <i class="bi bi-building me-1"></i>{{ rota.empresa.nome }}
+                        </span>
+                        {% if rota.tipo == 'intermunicipal' %}
+                        <span class="badge bg-dark text-white small">INTERMUNICIPAL</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info border-3 border-dark brutal-shadow bg-white">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        Nenhuma rota encontrada no sistema.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

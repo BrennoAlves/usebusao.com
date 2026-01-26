@@ -4,6 +4,7 @@ Scrapers module for bus company websites.
 from .base import BaseScraper, ScraperError, ScraperTimeoutError, ScraperParseError
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError, PlaywrightScraperTimeoutError
 from .delrei import DelReiScraper
+from .dkn import DKNScraper
 
 __all__ = [
     "BaseScraper",
@@ -14,6 +15,7 @@ __all__ = [
     "PlaywrightScraperError",
     "PlaywrightScraperTimeoutError",
     "DelReiScraper",
+    "DKNScraper",
 ]
 
 # Registry of scrapers by empresa slug
@@ -21,6 +23,8 @@ SCRAPER_REGISTRY = {
     "viacao-del-rei": DelReiScraper,
     "del-rei": DelReiScraper,
     "delrei": DelReiScraper,
+    "dkn": DKNScraper,
+    "dkn-transporte": DKNScraper,
 }
 
 

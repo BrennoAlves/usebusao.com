@@ -22,6 +22,22 @@
             <span class="badge bg-primary me-2" style="border: 3px solid #000; border-radius: 0;">{{ rota.numero }}</span>
             <span class="fw-bold">{{ rota.nome }}</span>
         </h1>
+        
+        {% if rota.observacoes %}
+        <div class="alert alert-info border-2 border-dark py-2 mb-3" style="border-radius: 0; background-color: #e7f1ff;">
+            <div id="obs-content" class="collapsed-obs" title="Clique para expandir">
+                <i class="bi bi-info-circle-fill me-2"></i><strong>Observações:</strong> {{ rota.observacoes }}
+            </div>
+            {% if rota.observacoes|length > 100 %}
+            <div class="text-end mt-1">
+                <button class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" id="btn-toggle-obs" style="font-size: 0.85rem;">
+                    Ler mais <i class="bi bi-chevron-down"></i>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
         {% if rota.origem and rota.destino %}
         <div class="d-flex align-items-center mb-2">
             <span class="badge bg-light text-dark border me-2" style="border: 2px solid #000 !important; border-radius: 0;">
@@ -288,7 +304,8 @@
 </div>
 
 <!-- Last Update Info -->
-    Última atualização: {{ rota.updated_at.strftime('%d/%m/%Y às %H:%M') }}
+<p class="text-muted small mt-3 mb-4">
+    <i class="bi bi-clock-history me-1"></i>Última atualização: {{ rota.updated_at.strftime('%d/%m/%Y às %H:%M') }}
 </p>
 
 <!-- Schema.org Data (JSON-LD) -->
@@ -317,6 +334,28 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<style>
+    .collapsed-obs {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        cursor: pointer;
+    }
+    .expanded-obs {
+        display: block;
+        overflow: visible;
+        cursor: pointer;
+    }
+    /* Fix for long continuous strings */
+    #obs-content {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        word-wrap: break-word;
+        hyphens: auto;
+    }
+</style>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Initialize tooltips
@@ -437,6 +476,38 @@
                 }
             }
         });
+        // Observations Toggle Logic
+        const obsContent = document.getElementById('obs-content');
+        const btnToggleObs = document.getElementById('btn-toggle-obs');
+        
+        function toggleObs() {
+            if (!obsContent) return;
+            
+            const isCollapsed = obsContent.classList.contains('collapsed-obs');
+            
+            if (isCollapsed) {
+                obsContent.classList.remove('collapsed-obs');
+                obsContent.classList.add('expanded-obs');
+                if (btnToggleObs) btnToggleObs.innerHTML = 'Ler menos <i class="bi bi-chevron-up"></i>';
+                obsContent.setAttribute('title', 'Clique para recolher');
+            } else {
+                obsContent.classList.add('collapsed-obs');
+                obsContent.classList.remove('expanded-obs');
+                if (btnToggleObs) btnToggleObs.innerHTML = 'Ler mais <i class="bi bi-chevron-down"></i>';
+                obsContent.setAttribute('title', 'Clique para expandir');
+            }
+        }
+
+        if (obsContent) {
+            obsContent.addEventListener('click', toggleObs);
+        }
+        
+        if (btnToggleObs) {
+            btnToggleObs.addEventListener('click', function(e) {
+                e.stopPropagation(); // Prevent double firing if button inside content (it's not, but safety)
+                toggleObs();
+            });
+        }
     });
 </script>
 {% endblock %}

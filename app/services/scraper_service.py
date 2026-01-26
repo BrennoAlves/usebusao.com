@@ -169,6 +169,7 @@ class ScraperService:
             rota.destino = rota_data.get("destino")
             rota.tipo = rota_data.get("tipo")
             rota.descricao = rota_data.get("descricao")
+            rota.observacoes = rota_data.get("observacoes")
         else:
             # Create new route
             rota = Rota(
@@ -179,6 +180,7 @@ class ScraperService:
                 destino=rota_data.get("destino"),
                 tipo=rota_data.get("tipo"),
                 descricao=rota_data.get("descricao"),
+                observacoes=rota_data.get("observacoes"),
             )
             db.add(rota)
             await db.flush()  # Get the ID

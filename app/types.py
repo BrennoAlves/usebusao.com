@@ -11,6 +11,7 @@ class RotaScrapedData(TypedDict):
     tipo: NotRequired[str | None]
     url: NotRequired[str | None]
     descricao: NotRequired[str | None]
+    observacoes: NotRequired[str | None]
 
 
 class HorarioScrapedData(TypedDict):

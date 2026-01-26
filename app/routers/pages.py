@@ -293,6 +293,31 @@ async def rota_page(
     )
 
 
+@router.get("/rotas", response_class=HTMLResponse)
+async def todas_rotas(request: Request, db: AsyncSession = Depends(get_db)):
+    """List all routes page."""
+    query = (
+        select(Rota)
+        .join(Empresa, Rota.empresa_id == Empresa.id)
+        .options(selectinload(Rota.empresa))
+        .where(Rota.ativa == True)
+        # Try to sort numerically if possible, otherwise string sort
+        # For simple consistent usage, alphabetical sort on 'numero' is standard here
+        .order_by(Rota.numero)
+    )
+    result = await db.execute(query)
+    rotas = result.scalars().all()
+
+    return templates.TemplateResponse(
+        "todas_rotas.html",
+        {
+            "request": request,
+            "rotas": rotas,
+            "page_title": "Todas as Rotas - UseBusao",
+        }
+    )
+
+
 @router.get("/busca", response_class=HTMLResponse)
 async def busca_page(
     request: Request,

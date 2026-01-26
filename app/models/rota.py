@@ -18,6 +18,7 @@ class Rota(Base):
     destino: Mapped[str | None] = mapped_column(String(255), nullable=True)
     tipo: Mapped[str | None] = mapped_column(String(50), nullable=True)  # urbano, intermunicipal, etc.
     descricao: Mapped[str | None] = mapped_column(Text, nullable=True)
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
