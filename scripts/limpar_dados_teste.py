@@ -1,12 +1,12 @@
 import asyncio
 from sqlalchemy import text
-from app.database import get_db_context
+from app.database import AsyncSessionLocal
 from app.models import ProblemaRota, LogExecucao, Acesso, MudancaHorario
 
 async def limpar_dados():
     print("🧹 Iniciando limpeza de dados de teste...")
     
-    async with get_db_context() as db:
+    async with AsyncSessionLocal() as db:
         # 1. Limpar Reportes de Erros
         print("🗑️  Apagando Problemas de Rotas (Reports)...", end=" ")
         await db.execute(text("DELETE FROM problema_rota"))
