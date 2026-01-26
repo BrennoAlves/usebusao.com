@@ -45,7 +45,7 @@ class EstatisticasService:
             select(
                 Rota,
                 Empresa,
-                func.count(Acesso.id).label("acessos")
+                func.count(Acesso.id).label("total_acessos")
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .outerjoin(Acesso, Acesso.rota_id == Rota.id)
@@ -54,7 +54,7 @@ class EstatisticasService:
                 (Acesso.timestamp >= since) | (Acesso.id == None)
             )
             .group_by(Rota.id, Empresa.id)
-            .order_by(desc("acessos"))
+            .order_by(desc("total_acessos"))
             .limit(limit)
         )
 
@@ -68,9 +68,9 @@ class EstatisticasService:
                 "nome": rota.nome,
                 "empresa_nome": empresa.nome,
                 "empresa_slug": empresa.slug,
-                "acessos": acessos or 0,
+                "acessos": total_acessos or 0,
             }
-            for rota, empresa, acessos in rows
+            for rota, empresa, total_acessos in rows
         ]
 
     async def get_estatisticas_gerais(self) -> dict:
@@ -150,13 +150,13 @@ class EstatisticasService:
             select(
                 Rota,
                 Empresa,
-                func.count(Acesso.id).label("acessos")
+                func.count(Acesso.id).label("total_acessos")
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .join(Acesso, Acesso.rota_id == Rota.id)
             .where(Acesso.timestamp >= since)
             .group_by(Rota.id, Empresa.id)
-            .order_by(desc("acessos"))
+            .order_by(desc("total_acessos"))
             .limit(limit)
         )
 
@@ -169,7 +169,7 @@ class EstatisticasService:
                 "numero": rota.numero,
                 "nome": rota.nome,
                 "empresa_nome": empresa.nome,
-                "acessos": acessos,
+                "acessos": total_acessos,
             }
-            for rota, empresa, acessos in rows
+            for rota, empresa, total_acessos in rows
         ]
