@@ -185,14 +185,18 @@ async def empresa_page(
         .order_by(Rota.numero)
     )
     rotas_result = await db.execute(rotas_query)
-    rotas = [row[0] for row in rotas_result.all()]
+    # row is (Rota, count)
+    rotas_rows = rotas_result.all()
 
     # Check for recent changes for each route
     from datetime import datetime, timedelta
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
     rotas_data = []
-    for rota in rotas:
+    for row in rotas_rows:
+        rota = row[0]
+        horarios_count = row[1]
+        
         mudanca_query = select(func.count(MudancaHorario.id)).where(
             MudancaHorario.rota_id == rota.id,
             MudancaHorario.data >= seven_days_ago
@@ -208,6 +212,7 @@ async def empresa_page(
             "destino": rota.destino,
             "tipo": rota.tipo,
             "tem_mudancas_recentes": tem_mudancas,
+            "horarios_count": horarios_count,
         })
 
     return templates.TemplateResponse(

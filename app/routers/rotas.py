@@ -319,31 +319,45 @@ async def get_proximos_horarios(
     horarios = result.scalars().all()
 
     proximos = []
-    for horario in horarios:
-        hora = horario.hora
-        if isinstance(hora, str):
-            hora = dt_time.fromisoformat(hora)
-
-        if hora > current_time:
-            # Calculate minutes until this schedule
-            hora_datetime = datetime.combine(now.date(), hora)
-            minutos = int((hora_datetime - now).total_seconds() / 60)
-
-            direcao = horario.observacao or "—"
-
-            proximos.append(ProximoHorario(
-                hora=hora.strftime("%H:%M"),
-                direcao=direcao,
-                minutos_restantes=minutos
-            ))
-
-            if len(proximos) >= limite:
-                break
+    
+    # Agrupar por observacao (sentido)
+    horarios_por_sentido = {}
+    for h in horarios:
+        direcao = (h.observacao or "—").strip()
+        if direcao not in horarios_por_sentido:
+            horarios_por_sentido[direcao] = []
+        horarios_por_sentido[direcao].append(h)
+        
+    # Identificar direcoes principais (Top 2 com mais horarios, ou alfabeticamente)
+    direcoes = sorted(horarios_por_sentido.keys())[:2]
+    
+    for direcao in direcoes:
+        schedules = horarios_por_sentido[direcao]
+        
+        # Encontrar o proximo horario valido para este sentido
+        for horario in schedules:
+            hora = horario.hora
+            if isinstance(hora, str):
+                hora = dt_time.fromisoformat(hora)
+                
+            if hora > current_time:
+                # Calculate minutes until this schedule
+                hora_datetime = datetime.combine(now.date(), hora)
+                minutos = int((hora_datetime - now).total_seconds() / 60)
+                
+                proximos.append(ProximoHorario(
+                    hora=hora.strftime("%H:%M"),
+                    direcao=direcao,
+                    minutos_restantes=minutos
+                ))
+                break # Apenas o proximo deste sentido
+    
+    # Sort by time
+    proximos.sort(key=lambda x: x.minutos_restantes)
 
     mensagem = None
     if not proximos:
         mensagem = "Nao ha mais horarios para hoje"
-
 
     return ProximosHorariosResponse(
         rota_id=rota.id,
@@ -353,10 +367,6 @@ async def get_proximos_horarios(
         mensagem=mensagem
     )
 
-
-
-
-# Problem Reporting
 
 class ProblemaCreate(BaseModel):
     texto: str

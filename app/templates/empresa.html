@@ -48,23 +48,37 @@
        data-numero="{{ rota.numero }}"
        data-nome="{{ rota.nome }}"
        style="border: 2px solid #000; margin-bottom: 5px; box-shadow: 4px 4px 0px 0px #000;">
-        <div class="d-flex w-100 justify-content-between align-items-center">
-            <div>
-                <span class="badge bg-primary me-2" style="border: 2px solid #000; border-radius: 0;">{{ rota.numero }}</span>
-                <span class="rota-nome fw-bold">{{ rota.nome }}</span>
-                {% if rota.tem_mudancas_recentes %}
-                <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes" style="border: 2px solid #000; border-radius: 0;">
-                    <i class="bi bi-exclamation-circle"></i>
-                </span>
-                {% endif %}
+        <div class="d-flex w-100 align-items-center">
+            <!-- Route Number Column -->
+            <div class="me-3 d-flex flex-column align-items-center" style="min-width: 50px;">
+                <span class="badge bg-primary mb-1 w-100" style="border: 2px solid #000; border-radius: 0; font-size: 1.1rem;">{{ rota.numero }}</span>
             </div>
-            <div class="text-end">
+            
+            <!-- Route Info Column -->
+            <div class="flex-grow-1">
+                <div class="d-flex align-items-center mb-1">
+                    <span class="rota-nome fw-bold text-wrap" style="line-height: 1.2;">{{ rota.nome }}</span>
+                    {% if rota.tem_mudancas_recentes %}
+                    <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes" style="border: 2px solid #000; border-radius: 0;">
+                        <i class="bi bi-exclamation-circle"></i>
+                    </span>
+                    {% endif %}
+                </div>
+                <div>
+                     <span class="badge bg-light text-dark border border-dark" style="font-size: 0.75rem;">
+                        <i class="bi bi-clock me-1"></i><span class="d-none d-sm-inline">{{ rota.horarios_count }} horários</span><span class="d-inline d-sm-none">{{ rota.horarios_count }}</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Arrow/Destino Column -->
+            <div class="text-end ms-2">
                 {% if rota.origem and rota.destino %}
-                <small class="text-muted d-none d-md-inline fw-bold">
+                <small class="text-muted d-none d-md-block fw-bold mb-1">
                     {{ rota.origem }} <i class="bi bi-arrow-right"></i> {{ rota.destino }}
                 </small>
                 {% endif %}
-                <i class="bi bi-chevron-right ms-2"></i>
+                <i class="bi bi-chevron-right"></i>
             </div>
         </div>
     </a>

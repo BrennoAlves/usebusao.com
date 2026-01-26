@@ -231,15 +231,19 @@ const Favoritos = {
                     return;
                 }
 
-                let html = '<div class="d-flex flex-wrap gap-1">';
+                let html = '<div class="d-flex flex-column gap-1">';
                 data.proximos.forEach((h, i) => {
                     const isUrgente = h.minutos_restantes <= 15;
                     html += `
-                        <span class="proximo-horario ${isUrgente ? 'urgente' : ''}">
-                            <i class="bi bi-clock"></i>
-                            <strong>${h.hora}</strong>
-                            <span class="minutos">(${this.formatMinutos(h.minutos_restantes)})</span>
-                        </span>
+                        <div class="d-flex justify-content-between align-items-center bg-light border border-dark px-2 py-1" style="font-size: 0.9rem;">
+                            <span class="text-truncate fw-bold" style="max-width: 120px;">
+                                <i class="bi bi-chevron-right me-1" style="font-size: 0.7rem;"></i>${h.direcao}
+                            </span>
+                            <span class="proximo-horario ${isUrgente ? 'urgente' : ''} mb-0 ms-2">
+                                <strong>${h.hora}</strong>
+                                <span class="minutos">(${this.formatMinutos(h.minutos_restantes)})</span>
+                            </span>
+                        </div>
                     `;
                 });
                 html += '</div>';
