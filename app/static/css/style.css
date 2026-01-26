@@ -160,10 +160,10 @@ main {
     width: 100%;
     margin: 1.5rem 0;
     text-align: center;
-    min-height: 250px;
-    background-color: #f8f9fa; /* Temp dev visualization */
-    border: 1px dashed #ccc;   /* Temp dev visualization */
-    display: flex;
+    /* min-height: 250px; Remove height to avoid whitespace */
+    background-color: transparent; 
+    border: none;
+    display: none; /* Hidden until approved */
     align-items: center;
     justify-content: center;
     overflow: hidden;
