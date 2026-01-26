@@ -28,14 +28,46 @@
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
+    
+    <!-- AdSense Lazy Loader -->
+    <script>
+        // Flag to prevent double loading
+        window.adsLoaded = false;
 
-    <!-- Local Assets (Offline Support) -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903"
-     crossorigin="anonymous"></script>
+        function loadAds() {
+            if (window.adsLoaded) return;
+            window.adsLoaded = true;
 
-    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
+            const script = document.createElement('script');
+            script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903";
+            script.crossOrigin = "anonymous";
+            script.async = true;
+            document.head.appendChild(script);
+            
+            // Show ad containers if they were hidden via CSS
+            document.querySelectorAll('.ad-container').forEach(el => {
+                 // We keep them hidden in CSS until approved, 
+                 // but this logic will be useful later.
+                 // For now, let's just log.
+                 // console.log('Ads script loaded');
+            });
+        }
+
+        // Load on interaction or delay
+        ['scroll', 'mousemove', 'touchstart', 'click'].forEach(event => {
+            window.addEventListener(event, loadAds, { once: true, passive: true });
+        });
+        
+        // Fallback delay (5s)
+        setTimeout(loadAds, 5000);
+    </script>
+
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="/static/css/bootstrap.min.css" rel="stylesheet"></noscript>
+    
+    <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="/static/css/bootstrap-icons.min.css" rel="stylesheet"></noscript>
+    
     <!-- Custom CSS -->
     <link rel="stylesheet" href="/static/css/style.css">
     
@@ -56,7 +88,7 @@
                 <span>UseBusao</span>
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Abrir menu de navegação">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
@@ -71,7 +103,7 @@
                         <input type="search" class="form-control" name="q"
                                placeholder="Buscar rota..." aria-label="Buscar"
                                value="{{ query | default('') }}">
-                        <button class="btn btn-light" type="submit">
+                        <button class="btn btn-light" type="submit" aria-label="Buscar rota">
                             <i class="bi bi-search"></i>
                         </button>
                     </div>

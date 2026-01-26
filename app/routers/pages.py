@@ -117,21 +117,22 @@ templates = Jinja2Templates(directory=app_path / "templates")
 @router.get("/", response_class=HTMLResponse)
 async def home(request: Request, db: AsyncSession = Depends(get_db)):
     """Home page with search, favorites, popular routes and companies."""
-    # Get all active companies
-    query = select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)
+    # Get companies with route count efficiently
+    query = (
+        select(Empresa, func.count(Rota.id).label('rotas_count'))
+        .outerjoin(Rota, and_(Rota.empresa_id == Empresa.id, Rota.ativa == True))
+        .where(Empresa.ativa == True)
+        .group_by(Empresa.id)
+        .order_by(Empresa.nome)
+    )
     result = await db.execute(query)
-    empresas = result.scalars().all()
+    rows = result.all()
 
-    # Get route counts
     empresas_data = []
-    for empresa in empresas:
-        count_query = select(func.count(Rota.id)).where(
-            Rota.empresa_id == empresa.id,
-            Rota.ativa == True
-        )
-        count_result = await db.execute(count_query)
-        rotas_count = count_result.scalar() or 0
-
+    for row in rows:
+        empresa = row[0]
+        rotas_count = row[1]
+        
         empresas_data.append({
             "id": empresa.id,
             "nome": empresa.nome,
@@ -175,35 +176,36 @@ async def empresa_page(
     if not empresa:
         raise HTTPException(status_code=404, detail="Empresa não encontrada")
 
-    # Get routes with schedule count, filtering out empty routes
+    # Get routes with schedule count and recent changes check efficiently
+    from datetime import datetime, timedelta
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+
+    # Use distinct counts because of multiple joins
     rotas_query = (
-        select(Rota, func.count(Horario.id).label('horarios_count'))
+        select(
+            Rota, 
+            func.count(func.distinct(Horario.id)).label('horarios_count'),
+            func.count(func.distinct(MudancaHorario.id)).label('mudancas_count')
+        )
         .outerjoin(Horario, Horario.rota_id == Rota.id)
+        .outerjoin(MudancaHorario, and_(
+            MudancaHorario.rota_id == Rota.id, 
+            MudancaHorario.data >= seven_days_ago
+        ))
         .where(Rota.empresa_id == empresa.id, Rota.ativa == True)
         .group_by(Rota.id)
-        .having(func.count(Horario.id) > 0)  # Filter out routes with no schedules
+        .having(func.count(func.distinct(Horario.id)) > 0)
         .order_by(Rota.numero)
     )
     rotas_result = await db.execute(rotas_query)
-    # row is (Rota, count)
     rotas_rows = rotas_result.all()
-
-    # Check for recent changes for each route
-    from datetime import datetime, timedelta
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
     rotas_data = []
     for row in rotas_rows:
         rota = row[0]
         horarios_count = row[1]
+        mudancas_count = row[2]
         
-        mudanca_query = select(func.count(MudancaHorario.id)).where(
-            MudancaHorario.rota_id == rota.id,
-            MudancaHorario.data >= seven_days_ago
-        )
-        mudanca_result = await db.execute(mudanca_query)
-        tem_mudancas = (mudanca_result.scalar() or 0) > 0
-
         rotas_data.append({
             "id": rota.id,
             "numero": rota.numero,
@@ -211,7 +213,7 @@ async def empresa_page(
             "origem": rota.origem,
             "destino": rota.destino,
             "tipo": rota.tipo,
-            "tem_mudancas_recentes": tem_mudancas,
+            "tem_mudancas_recentes": mudancas_count > 0,
             "horarios_count": horarios_count,
         })
 
