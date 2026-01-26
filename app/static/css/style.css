@@ -154,3 +154,24 @@ main {
     font-weight: 900;
     text-shadow: 3px 3px 0px #fff;
 }
+
+/* Ads Containers */
+.ad-container {
+    width: 100%;
+    margin: 1.5rem 0;
+    text-align: center;
+    min-height: 250px;
+    background-color: #f8f9fa; /* Temp dev visualization */
+    border: 1px dashed #ccc;   /* Temp dev visualization */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.ad-text-placeholder {
+    color: #999;
+    font-size: 0.9rem;
+    font-weight: bold;
+    text-transform: uppercase;
+}

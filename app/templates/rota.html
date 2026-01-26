@@ -124,6 +124,10 @@
 {% endif %}
 
 <!-- Schedule Table with Direction Switch -->
+<div class="ad-container">
+    <span class="ad-text-placeholder">Espaço Publicitário - Topo Tabela</span>
+</div>
+
 {% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
 {% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
 {% set nome_dir1 = horarios_tabela.dir1.nome or "Direção 1" %}
@@ -278,6 +282,10 @@
     Nenhum horário cadastrado para esta rota.
 </div>
 {% endif %}
+
+<div class="ad-container">
+    <span class="ad-text-placeholder">Espaço Publicitário - Rodapé Tabela</span>
+</div>
 
 <!-- Last Update Info -->
 <p class="text-muted small mt-4">
