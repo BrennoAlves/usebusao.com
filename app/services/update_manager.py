@@ -87,7 +87,8 @@ class RouteUpdateService:
             existing_route.destino = route_data.get("destino", existing_route.destino)
             existing_route.tipo = route_data.get("tipo", existing_route.tipo)
             existing_route.descricao = route_data.get("descricao", existing_route.descricao)
-            existing_route.ultima_atualizacao = datetime.now(timezone.utc)
+            existing_route.descricao = route_data.get("descricao", existing_route.descricao)
+            # existing_route.ultima_atualizacao = datetime.now(timezone.utc) # Field does not exist on Rota
             
             # Substituir horários (delete all + insert new)
             # Como já passou na validação, podemos assumir que os novos estão OK.
@@ -112,7 +113,7 @@ class RouteUpdateService:
                 tipo=route_data.get("tipo", "urbano"),
                 descricao=route_data.get("descricao"),
                 ativa=True,
-                ultima_atualizacao=datetime.now(timezone.utc)
+                # ultima_atualizacao=datetime.now(timezone.utc) # Field does not exist on Rota
             )
             self.db.add(new_route)
             await self.db.flush() # Para ter ID

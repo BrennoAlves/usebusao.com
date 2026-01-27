@@ -177,7 +177,27 @@ sudo systemctl enable usebusao
 sudo systemctl start usebusao
 ```
 
-### Atualizar em producao
+
+### Deploy Automatizado
+
+Para facilitar o processo de deploy, utilize o script automatizado que executa testes locais, git push, deploy remoto e testes de sanidade no servidor:
+
+```bash
+# Apos commitar suas mudancas:
+python3 scripts/deploy.py
+```
+
+O script irá:
+1. Rodar os testes locais.
+2. Fazer git push.
+3. Conectar via SSH no servidor.
+4. Atualizar o código (git pull).
+5. Instalar novas dependências.
+6. Reiniciar o serviço.
+7. Rodar testes de health check no servidor.
+
+### Atualizar em producao (Manual)
+
 
 ```bash
 ssh usuario@servidor
@@ -229,6 +249,14 @@ curl -X POST http://localhost:8000/adoado/api/scraping/trigger \
 # Ou via script
 python scripts/run_scraping.py
 ```
+
+### Scripts Úteis
+
+- **Deploy**: `python scripts/deploy.py` - Deploy automatizado.
+- **Verificar Rotas**: `python scripts/verify_routes.py` - Compara banco de dados vs site oficial.
+- **Popular Banco**: `python scripts/popular_banco_delrei.py` - Popula/atualiza o DB localmente.
+- **Testes**: `pytest tests/` - Roda suíte de testes.
+
 
 ## Licenca
 

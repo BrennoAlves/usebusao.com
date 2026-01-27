@@ -5,6 +5,7 @@ from .base import BaseScraper, ScraperError, ScraperTimeoutError, ScraperParseEr
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError, PlaywrightScraperTimeoutError
 from .delrei import DelReiScraper
 from .dkn import DKNScraper
+from .edilson import EdilsonScraper
 
 __all__ = [
     "BaseScraper",
@@ -16,6 +17,7 @@ __all__ = [
     "PlaywrightScraperTimeoutError",
     "DelReiScraper",
     "DKNScraper",
+    "EdilsonScraper",
 ]
 
 # Registry of scrapers by empresa slug
@@ -25,6 +27,8 @@ SCRAPER_REGISTRY = {
     "delrei": DelReiScraper,
     "dkn": DKNScraper,
     "dkn-transporte": DKNScraper,
+    "viacao-edilson": EdilsonScraper,
+    "edilson": EdilsonScraper,
 }
 
 
