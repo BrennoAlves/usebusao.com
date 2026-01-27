@@ -9,12 +9,38 @@ from app.models import Empresa, Rota, Horario, SyncLog, LogLevel
 logger = logging.getLogger(__name__)
 
 class RouteUpdateService:
+    """
+    Service para atualizar rotas com validações de segurança.
+    
+    Este service implementa validações para evitar sobrescrever dados bons
+    com dados ruins (ex: parsing com falha).
+    
+    Validações implementadas:
+    - Rejeitar rotas sem horários (possível falha de parsing)
+    - Rejeitar quedas bruscas de horários (>50% de perda)
+    
+    Attributes:
+        db: Sessão assíncrona do banco de dados
+        empresa: Empresa cujas rotas estão sendo atualizadas
+    """
+    
     def __init__(self, db: AsyncSession, empresa: Empresa):
         self.db = db
         self.empresa = empresa
 
     async def log(self, level: LogLevel, message: str, route_number: str | None = None, details: str | None = None):
-        """Salva um log de sincronização no banco."""
+        """
+        Salva um log de sincronização no banco de dados.
+        
+        Args:
+            level: Nível do log (INFO, WARNING, ERROR)
+            message: Mensagem principal do log
+            route_number: Número da rota relacionada (opcional)
+            details: Detalhes adicionais (opcional)
+            
+        Note:
+            Logs são também exibidos no console para debug em tempo real.
+        """
         log_entry = SyncLog(
             level=level,
             route_number=route_number,
@@ -38,7 +64,26 @@ class RouteUpdateService:
 
     async def update_route(self, route_data: dict, schedules_data: list[dict]) -> bool:
         """
-        Tenta atualizar uma rota. Retorna True se atualizou, False se ignorou por segurança.
+        Tenta atualizar uma rota com validações de segurança.
+        
+        Args:
+            route_data: Dicionário com dados da rota (numero, nome, origem, destino, etc.)
+            schedules_data: Lista de horários da rota
+            
+        Returns:
+            True se rota foi atualizada/criada com sucesso
+            False se atualização foi rejeitada por validação de segurança
+            
+        Validações:
+            1. Rejeita rotas sem horários (possível erro de parsing)
+            2. Rejeita quedas >50% de horários (possível erro de extração)
+            
+        Examples:
+            >>> service = RouteUpdateService(db, empresa)
+            >>> success = await service.update_route(
+            ...     {"numero": "101", "nome": "Centro-Praia"},
+            ...     [{"dia_semana": 0, "hora": "08:00"}]
+            ... )
         """
         numero = route_data.get("numero")
         if not numero:
@@ -124,6 +169,17 @@ class RouteUpdateService:
             return True
 
     def _insert_schedules(self, rota_id: int, schedules_data: list[dict]):
+        """
+        Insere horários no banco de dados para uma rota.
+        
+        Args:
+            rota_id: ID da rota no banco
+            schedules_data: Lista de dicionários com horários
+                Formato esperado: {"hora": "HH:MM", "dia_semana": int, "observacao": str}
+                
+        Note:
+            Horários com formato inválido são silenciosamente ignorados.
+        """
         for h in schedules_data:
             hora_str = h.get("hora", "00:00")
             try:
