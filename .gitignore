@@ -32,7 +32,7 @@ env/
 *.swp
 *.swo
 *~
-
+.cursorrules
 # Environment variables
 .env
 .env.local
