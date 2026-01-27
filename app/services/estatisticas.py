@@ -26,8 +26,18 @@ class EstatisticasService:
         rota_id: int,
         ip: str | None = None,
         user_agent: str | None = None
-    ) -> Acesso:
+    ) -> Acesso | None:
         """Register a route access."""
+        # Bot filtering
+        if user_agent:
+            ua_lower = user_agent.lower()
+            bots = [
+                'bot', 'spider', 'crawl', 'slurp', 'mediapartners',
+                'facebookexternalhit', 'whatsapp', 'telegram'
+            ]
+            if any(bot in ua_lower for bot in bots):
+                return None
+
         acesso = Acesso(
             rota_id=rota_id,
             ip_hash=self.hash_ip(ip) if ip else None,

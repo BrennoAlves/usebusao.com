@@ -66,6 +66,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Trust Proxy Headers (for Nginx/Load Balancers)
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+
 
 # Rate limiting middleware (simple implementation)
 class RateLimitMiddleware:
