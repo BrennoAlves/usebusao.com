@@ -648,23 +648,28 @@ class DelReiScraper(PlaywrightBaseScraper):
         try:
             # Fetch main page to get route list
             html = await self.fetch_page(self.base_url, self.get_wait_selector())
-            rotas = await self.parse_rotas(html)
-            result["rotas"] = rotas
-
-            self.logger.info(f"Found {len(rotas)} routes")
+            rotas_raw = await self.parse_rotas(html)
+            
+            self.logger.info(f"Found {len(rotas_raw)} potential routes/flipboxes")
 
             # Fetch schedules from PDFs
-            for rota in rotas:
+            for rota in rotas_raw:
                 pdf_url = rota.get("url")
                 if pdf_url and pdf_url.endswith(".pdf"):
                     try:
                         # Pass empty string for html since we're parsing PDF
                         horarios = await self.parse_horarios("", rota)
-                        result["horarios"][rota["numero"]] = horarios
+                        
+                        # Only include route if we found schedules
+                        if horarios:
+                            result["rotas"].append(rota)
+                            result["horarios"][rota["numero"]] = horarios
 
-                        # Update route name if extracted from PDF
-                        if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
-                            self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
+                            # Update route name if extracted from PDF
+                            if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
+                                self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
+                        else:
+                            self.logger.warning(f"Skipping route {rota['numero']} (0 schedules found - likely announcement or error)")
 
                     except Exception as e:
                         error_msg = f"Error scraping PDF for route {rota['numero']}: {e}"
