@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 from ..config import get_settings, get_context_logger
 from ..constants import DIAS_SEMANA_MAP
 from ..models import Rota, Horario
-from ..types import HorarioScrapedData, RotaScrapedData, ScrapeResult
+from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
 
 settings = get_settings()
 

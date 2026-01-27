@@ -9,6 +9,7 @@ Structure:
 import re
 import tempfile
 from typing import Any
+from ..custom_types import ScrapeResult, RotaScrapedData, HorarioScrapedData
 from urllib.parse import urljoin
 
 import httpx
@@ -39,7 +40,7 @@ class DKNScraper(PlaywrightBaseScraper):
         We rely on Playwright mostly, but if we need to parse the DOM dump:
         """
         soup = self.parse_html(html)
-        rotas = []
+        rotas: list[RotaScrapedData] = []
 
         # The HTML passed here is what Playwright saw after waiting.
         # Structure is likely div cards.
@@ -117,13 +118,13 @@ class DKNScraper(PlaywrightBaseScraper):
             self.logger.error(f"Error parsing PDF {pdf_url}: {e}")
             return []
 
-    async def scrape_all(self) -> dict[str, Any]:
+    async def scrape_all(self) -> ScrapeResult:
         """
         Override scrape_all to handle PDF-based schedules.
         """
         from datetime import datetime
 
-        result = {
+        result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
             "errors": [],
@@ -270,7 +271,7 @@ class DKNScraper(PlaywrightBaseScraper):
         """
         Detect column boundaries dynamically from PDF headers.
         """
-        cabecalhos = {
+        cabecalhos: dict[str, list[float]] = {
             'seg_sex': [], 
             'sabado': [],   
             'domingo': [],  

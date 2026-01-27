@@ -16,6 +16,7 @@ PDF Structure:
 import re
 import tempfile
 from typing import Any
+from ..custom_types import ScrapeResult, RotaScrapedData, HorarioScrapedData
 from urllib.parse import urljoin
 
 import httpx
@@ -61,7 +62,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         - Back: <a class="wpr-flip-box-link" href=".../linha/XXX.pdf">
         """
         soup = self.parse_html(html)
-        rotas = []
+        rotas: list[RotaScrapedData] = []
 
         # Find all flip box widgets
         flip_boxes = soup.select(".elementor-widget-wpr-flip-box")
@@ -251,7 +252,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         - obs: observation text (Saída da Cidade, etc.)
         """
         # Find header keywords and their positions
-        cabecalhos = {
+        cabecalhos: dict[str, list[float]] = {
             'seg_sex': [],  # SEGUNDA, SEG, dias úteis, etc.
             'sabado': [],   # SÁBADO, SAB, etc.
             'domingo': [],  # DOMINGO, DOM, FERIADO, etc.
@@ -632,13 +633,13 @@ class DelReiScraper(PlaywrightBaseScraper):
         info = self._extract_info_from_pdf(palavras, numero)
         return info.get("nome")
 
-    async def scrape_all(self) -> dict[str, Any]:
+    async def scrape_all(self) -> ScrapeResult:
         """
         Override scrape_all to handle PDF-based schedules.
         """
         from datetime import datetime
 
-        result = {
+        result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
             "errors": [],

@@ -6,6 +6,7 @@ import random
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
+from ..custom_types import ScrapeResult, RotaScrapedData, HorarioScrapedData
 
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright, Browser, Page, TimeoutError as PlaywrightTimeout
@@ -42,7 +43,8 @@ class PlaywrightBaseScraper(ABC):
             empresa_id=empresa_id,
             operation="scraping"
         )
-        self._playwright = None
+        from playwright.async_api import Playwright
+        self._playwright: Playwright | None = None
         self._browser: Browser | None = None
 
     async def __aenter__(self):
@@ -64,7 +66,7 @@ class PlaywrightBaseScraper(ABC):
         if self._playwright:
             await self._playwright.stop()
 
-    async def fetch_page(self, url: str, wait_selector: str = None) -> str:
+    async def fetch_page(self, url: str, wait_selector: str | None = None) -> str:
         """
         Fetch a page with Playwright, waiting for JavaScript to render.
 
@@ -85,7 +87,7 @@ class PlaywrightBaseScraper(ABC):
         backoff_times = [1, 5, 15]  # seconds
 
         for attempt in range(self.max_retries):
-            page: Page = None
+            page: Page | None = None
             try:
                 self.logger.info(f"Fetching URL with Playwright (attempt {attempt + 1}): {url}")
 
@@ -176,7 +178,7 @@ class PlaywrightBaseScraper(ABC):
         """
         pass
 
-    async def scrape_all(self) -> dict[str, Any]:
+    async def scrape_all(self) -> ScrapeResult:
         """
         Scrape all routes and schedules.
 
@@ -186,7 +188,7 @@ class PlaywrightBaseScraper(ABC):
             - horarios: dict mapping route identifiers to schedule lists
             - errors: list of error messages
         """
-        result = {
+        result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
             "errors": [],

@@ -1,3 +1,6 @@
+"""Models package for UseBusao."""
+from __future__ import annotations
+
 from .empresa import Empresa
 from .rota import Rota
 from .horario import Horario

@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 from datetime import datetime, time
+from typing import TYPE_CHECKING
 from sqlalchemy import String, DateTime, ForeignKey, Time, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .rota import Rota
 from ..constants import get_dia_nome
 
 
@@ -22,7 +28,7 @@ class Horario(Base):
     )
 
     # Relationships
-    rota: Mapped["Rota"] = relationship("Rota", back_populates="horarios")
+    rota: Mapped[Rota] = relationship("Rota", back_populates="horarios")
 
     @property
     def dia_nome(self) -> str:

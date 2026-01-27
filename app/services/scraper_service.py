@@ -9,7 +9,7 @@ from ..models import Empresa, Rota, Horario, LogExecucao
 from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
-from ..types import RotaScrapedData, ScrapingDetail, ScrapingResults
+from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
 from .diff import DiffService
 
 logger = get_logger()
@@ -209,8 +209,8 @@ class ScraperService:
         status: str,
         detalhes: str,
         start_time: datetime,
-        rotas: int = None,
-        horarios: int = None
+        rotas: int | None = None,
+        horarios: int | None = None
     ):
         """Log the execution result."""
         duration = (datetime.utcnow() - start_time).total_seconds()

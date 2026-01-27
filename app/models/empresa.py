@@ -1,8 +1,15 @@
+from __future__ import annotations
+
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import String, Boolean, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .rota import Rota
+    from .log_execucao import LogExecucao
 
 
 class Empresa(Base):
@@ -22,10 +29,10 @@ class Empresa(Base):
     )
 
     # Relationships
-    rotas: Mapped[list["Rota"]] = relationship(
+    rotas: Mapped[list[Rota]] = relationship(
         "Rota", back_populates="empresa", cascade="all, delete-orphan"
     )
-    logs: Mapped[list["LogExecucao"]] = relationship(
+    logs: Mapped[list[LogExecucao]] = relationship(
         "LogExecucao", back_populates="empresa", cascade="all, delete-orphan"
     )
 

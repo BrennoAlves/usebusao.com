@@ -1,8 +1,18 @@
+from __future__ import annotations
+
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .empresa import Empresa
+    from .horario import Horario
+    from .mudanca_horario import MudancaHorario
+    from .acesso import Acesso
+    from .problema_rota import ProblemaRota
 
 
 class Rota(Base):
@@ -26,17 +36,17 @@ class Rota(Base):
     )
 
     # Relationships
-    empresa: Mapped["Empresa"] = relationship("Empresa", back_populates="rotas")
-    horarios: Mapped[list["Horario"]] = relationship(
+    empresa: Mapped[Empresa] = relationship("Empresa", back_populates="rotas")
+    horarios: Mapped[list[Horario]] = relationship(
         "Horario", back_populates="rota", cascade="all, delete-orphan"
     )
-    mudancas: Mapped[list["MudancaHorario"]] = relationship(
+    mudancas: Mapped[list[MudancaHorario]] = relationship(
         "MudancaHorario", back_populates="rota", cascade="all, delete-orphan"
     )
-    acessos: Mapped[list["Acesso"]] = relationship(
+    acessos: Mapped[list[Acesso]] = relationship(
         "Acesso", back_populates="rota", cascade="all, delete-orphan"
     )
-    problemas: Mapped[list["ProblemaRota"]] = relationship(
+    problemas: Mapped[list[ProblemaRota]] = relationship(
         "ProblemaRota", back_populates="rota", cascade="all, delete-orphan"
     )
 

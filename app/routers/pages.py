@@ -281,7 +281,7 @@ async def rota_page(
 
     # Fetch related routes (same origin or destination)
     # Matches if origin matches origin/dest OR dest matches origin/dest
-    rotas_relacionadas = []
+    rotas_relacionadas: list[Rota] = []
     if rota.origem or rota.destino:
         conditions = []
         if rota.origem:

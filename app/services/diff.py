@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from ..constants import get_dia_nome
 from ..models import Horario, MudancaHorario, Rota
 from ..config import get_context_logger
-from ..types import DiffStats, HorarioScrapedData
+from ..custom_types import DiffStats, HorarioScrapedData
 
 
 class DiffService:

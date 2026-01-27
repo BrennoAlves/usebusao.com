@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 from datetime import datetime
+from typing import TYPE_CHECKING
 from sqlalchemy import String, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+if TYPE_CHECKING:
+    from .rota import Rota
 from ..constants import MudancaTipo
 
 
@@ -21,7 +27,7 @@ class MudancaHorario(Base):
     hora_nova: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
     # Relationships
-    rota: Mapped["Rota"] = relationship("Rota", back_populates="mudancas")
+    rota: Mapped[Rota] = relationship("Rota", back_populates="mudancas")
 
     # Change type constants (kept for backwards compatibility, prefer MudancaTipo enum)
     TIPO_ADICAO = MudancaTipo.ADICAO

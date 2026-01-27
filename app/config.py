@@ -133,9 +133,11 @@ def get_context_logger(
     empresa_id: int | None = None,
     rota_id: int | None = None,
     operation: str | None = None
-) -> LoggerAdapter:
+) -> LoggerAdapter: 
     """Get a logger with context information."""
-    extra = {}
+    from typing import Any
+    
+    extra: dict[str, Any] = {}
     if empresa_id is not None:
         extra["empresa_id"] = empresa_id
     if rota_id is not None:

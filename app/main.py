@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 import time
+from datetime import datetime
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -137,11 +138,14 @@ class RateLimitMiddleware:
         await self.app(scope, receive, send)
 
 
-app = RateLimitMiddleware(
+# Wrap app with rate limiting middleware
+app_with_rate_limit = RateLimitMiddleware(
     app,
     requests_limit=settings.rate_limit_requests,
     window_seconds=settings.rate_limit_window
 )
+# Reassign to app variable for rest of middleware chain
+app = app_with_rate_limit  # type: ignore[assignment]
 
 # Recreate FastAPI app reference for route registration
 _app = app.app if hasattr(app, 'app') else app
@@ -222,7 +226,7 @@ async def sitemap_xml():
         rotas = result.scalars().all()
         
         for rota in rotas:
-            updated = rota.updated_at.strftime("%Y-%m-%d") if rota.updated_at else datetime.now().strftime("%Y-%m-%d")
+            updated = rota.data_atualizacao.strftime("%Y-%m-%d") if rota.data_atualizacao else datetime.now().strftime("%Y-%m-%d")
             xml.append(f"""
     <url>
         <loc>{base_url}/rota/{rota.id}</loc>
