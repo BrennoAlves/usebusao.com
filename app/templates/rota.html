@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
-{% block meta_description %}Horários da rota {{ rota.numero }} - {{ rota.nome }} da {{ empresa.nome }}.{% endblock %}
+{% block title %}Horário de Ônibus {{ rota.numero }} {{ rota.nome }} - {{ empresa.nome }} | UseBusao{% endblock %}
+
+{% block meta_description %}Confira o horário de ônibus da linha {{ rota.numero }} - {{ rota.nome }} ({{ empresa.nome }}). Itinerário completo, paradas, ida e volta em São João del Rei e região. Atualizado!{% endblock %}
 
 {% block breadcrumb %}
 <nav aria-label="breadcrumb" class="bg-light py-2">
