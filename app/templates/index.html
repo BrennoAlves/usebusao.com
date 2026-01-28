@@ -5,37 +5,64 @@
 {% block content %}
 <!-- Hero Section with Search -->
 <!-- Hero Section with Search -->
-<!-- Hero Section with Search -->
-<section class="hero-search brutal-box mb-5 text-center">
-    <div class="py-4">
-        <h1 class="mb-4 d-flex align-items-center justify-content-center">
-            <img src="/static/img/bus_custom.svg" alt="Logo" width="60" height="60" class="me-3">
-            USEBUSAO
+<!-- Hero Section + Search (v2) -->
+<section class="hero-search text-center brutal-border">
+    <div class="container hero-content">
+        <h1 class="mb-4">
+            QUAL SEU <br>
+            <span style="background: white; padding: 0 10px; box-shadow: 4px 4px 0 0 #000; display: inline-block; transform: rotate(-2deg);">DESTINO?</span>
         </h1>
-        <p class="lead fw-bold mb-4 px-3 bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow">
-            ENCONTRE SEU DESTINO AGORA
-        </p>
         
-        <form action="/busca" method="get" class="mx-auto px-3 mt-4 position-relative" style="max-width: 600px;">
-            <div class="input-group input-group-lg d-flex">
-                <input type="search" class="form-control fw-bold fs-5 fs-md-4" name="q"
-                       id="searchInput" autocomplete="off"
-                       placeholder="Buscar rota..."
-                       aria-label="Buscar rota">
-                <button class="btn btn-dark fw-bold d-flex align-items-center fs-5 px-4" type="submit" aria-label="Buscar">
-                    <i class="bi bi-search me-0 me-sm-2"></i><span class="d-none d-sm-inline">BUSCAR</span>
-                </button>
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <!-- Live Search Component -->
+                <form action="/busca" method="get" class="search-form position-relative">
+                    <div class="input-group input-group-lg" style="background: white; box-shadow: 8px 8px 0 0 #000; border: 3px solid #000; border-radius: 8px; overflow: hidden;">
+                        <span class="input-group-text bg-white border-0 ps-3">
+                            <i class="bi bi-search" style="font-size: 1.5rem; color: #000;"></i>
+                        </span>
+                        <input type="search" 
+                               id="hero-search-input"
+                               class="form-control border-0 fw-bold fs-4 py-3 text-uppercase" 
+                               name="q" 
+                               placeholder="DIGITE A LINHA OU VIAÇÃO..." 
+                               aria-label="Buscar rota"
+                               autocomplete="off"
+                               style="box-shadow: none !important;">
+                        <button class="btn btn-primary border-0 rounded-0 px-4" type="submit" 
+                                style="background-color: var(--brutal-purple); color: #fff; font-weight: 900; font-size: 1.2rem; box-shadow: none !important;">
+                            IR
+                        </button>
+                    </div>
+                    <!-- Live Suggestions Container -->
+                    <div id="suggestions-container" class="list-group position-absolute start-0 end-0 mt-2 text-start brutal-shadow brutal-border" 
+                         style="z-index: 1000; display: none; background: white; max-height: 300px; overflow-y: auto;">
+                        <!-- Suggestions populated by JS -->
+                    </div>
+                </form>
+                
+                <div class="mt-3 d-flex gap-2 justify-content-center flex-wrap">
+                    <small class="fw-bold text-uppercase bg-white px-2 py-1 border border-2 border-dark" style="box-shadow: 2px 2px 0 0 #000;">
+                        <i class="bi bi-geo-alt-fill text-danger me-1"></i>São João del Rei
+                    </small>
+                    <small class="fw-bold text-uppercase bg-white px-2 py-1 border border-2 border-dark" style="box-shadow: 2px 2px 0 0 #000;">
+                        <i class="bi bi-bus-front-fill text-primary me-1"></i>Santa Cruz
+                    </small>
+                    <small class="fw-bold text-uppercase bg-white px-2 py-1 border border-2 border-dark" style="box-shadow: 2px 2px 0 0 #000;">
+                        <i class="bi bi-map-fill text-success me-1"></i>Tiradentes
+                    </small>
+                     <small class="fw-bold text-uppercase bg-white px-2 py-1 border border-2 border-dark" style="box-shadow: 2px 2px 0 0 #000;">
+                        <i class="bi bi-signpost-split-fill text-warning me-1"></i>Ritápolis
+                    </small>
+                </div>
             </div>
-            <!-- Autocomplete Suggestions -->
-            <div id="searchSuggestions" class="list-group position-absolute w-100 start-0 px-3 brutal-shadow" style="z-index: 1050; top: 100%; display: none;">
-                <!-- Filled by JS -->
-            </div>
-        </form>
-
+        </div>
+    </div>
+</section>
         <script>
             document.addEventListener('DOMContentLoaded', function() {
-                const searchInput = document.getElementById('searchInput');
-                const suggestionsContainer = document.getElementById('searchSuggestions');
+                const searchInput = document.getElementById('hero-search-input'); // Changed ID
+                const suggestionsContainer = document.getElementById('suggestions-container'); // Changed ID
                 let debounceTimer;
 
                 searchInput.addEventListener('input', function() {
