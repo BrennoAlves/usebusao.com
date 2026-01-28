@@ -27,7 +27,7 @@ class Acesso(Base):
     )
 
     # Relationship
-    rota: Mapped[Rota] = relationship(back_populates="acessos")
+    rota: Mapped["Rota"] = relationship(back_populates="acessos")
 
     __table_args__ = (
         Index("ix_acessos_rota_timestamp", "rota_id", "timestamp"),
