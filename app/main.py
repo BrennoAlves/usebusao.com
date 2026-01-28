@@ -206,6 +206,13 @@ Sitemap: https://www.usebusao.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
 
+
+@_app.get("/ads.txt", response_class=Response)
+async def ads_txt():
+    """Return ads.txt file."""
+    content = "google.com, pub-8618336741097903, DIRECT, f08c47fec0942fa0"
+    return Response(content=content, media_type="text/plain")
+
 @_app.get("/sw.js", include_in_schema=False)
 async def service_worker():
     """Serve service worker from root."""

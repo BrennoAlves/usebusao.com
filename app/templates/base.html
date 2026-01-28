@@ -203,10 +203,11 @@
             text-align: center;
             background-color: transparent;
             border: none;
-            display: none;
+            display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            min-height: 100px; /* Reserve space to reduce CLS */
         }
         
         .ad-text-placeholder { color: #999; font-size: 0.9rem; font-weight: 700; text-transform: uppercase; }
@@ -313,9 +314,7 @@
             
             // Show ad containers if they were hidden via CSS
             document.querySelectorAll('.ad-container').forEach(el => {
-                 // We keep them hidden in CSS until approved, 
-                 // but this logic will be useful later.
-                 // For now, let's just log.
+                 el.style.display = 'flex';
                  // console.log('Ads script loaded');
             });
         }
@@ -387,6 +386,13 @@
     <main class="container py-4">
         {% block content %}{% endblock %}
     </main>
+
+    <!-- Footer Ad Slot -->
+    <div class="container mb-4">
+        <div class="ad-container">
+             <span class="ad-text-placeholder">Espaço Publicitário - Rodapé Global</span>
+        </div>
+    </div>
 
     <!-- Footer -->
     <footer class="footer mt-auto py-3 mb-0" style="margin-bottom: 0 !important;">
