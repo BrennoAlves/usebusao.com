@@ -178,11 +178,11 @@ async def add_cache_control_header(request: Request, call_next):
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
         else:
-            # TEMP: Cache disabled for UI debugging/refinements
-            # response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
-            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-            response.headers["Pragma"] = "no-cache"
-            del response.headers["Expires"]
+            # Enable caching for public routes (5 minutes)
+            response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
+            # response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            # response.headers["Pragma"] = "no-cache"
+            # del response.headers["Expires"]
         
     return response
 

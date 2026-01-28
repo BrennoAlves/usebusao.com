@@ -218,9 +218,19 @@ class DelReiScraper(PlaywrightBaseScraper):
 
                         # Map column to days and observation
                         if coluna['lado'] == 'esquerdo':
-                            obs = coluna.get('obs', 'Saída da Cidade')
+                            default_obs = 'Saída da Cidade'
+                            # Try to be more specific if possible
+                            if rota_data.get('origem'):
+                                default_obs = f"Saída de {rota_data['origem']}"
+                            
+                            obs = coluna.get('obs', default_obs)
                         else:
-                            obs = coluna.get('obs', 'Saída do Trevo')
+                            default_obs = 'Saída do Trevo'
+                            # Try to be more specific if possible
+                            if rota_data.get('destino'):
+                                default_obs = f"Saída de {rota_data['destino']}"
+                                
+                            obs = coluna.get('obs', default_obs)
 
                         if coluna['tipo'] == 'seg_sex':
                             dias = dias_uteis
