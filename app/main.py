@@ -4,6 +4,7 @@ import time
 from datetime import datetime
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -163,16 +164,23 @@ async def add_cache_control_header(request: Request, call_next):
     # Static files: Cache for 7 days (as they have version hashes or change rarely)
     if request.url.path.startswith("/static"):
         response.headers["Cache-Control"] = "public, max-age=604800, immutable"
-    # Dynamic content: No cache to prevent outdated schedules
+    # Dynamic content (Public Pages): Cache for 5 minutes (300s)
+    # Good balance: reduces DB load vs data freshness
     elif request.method == "GET" and (
         request.url.path == "/" or 
         request.url.path.startswith("/rota") or 
         request.url.path.startswith("/empresa") or
         request.url.path.startswith("/api")
     ):
-        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-        response.headers["Pragma"] = "no-cache"
-        response.headers["Expires"] = "0"
+        # Exception: Admin API should never cache
+        if request.url.path.startswith("/api/admin") or request.url.path.startswith("/adoado"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
+            del response.headers["Pragma"]
+            del response.headers["Expires"]
         
     return response
 
@@ -195,6 +203,12 @@ Disallow: /api/
 Sitemap: https://www.usebusao.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
+
+@_app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    """Serve service worker from root."""
+    return FileResponse(app_path / "static/sw.js", media_type="application/javascript")
+
 
 @_app.get("/sitemap.xml", response_class=Response)
 async def sitemap_xml():

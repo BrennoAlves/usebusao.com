@@ -1,0 +1,27 @@
+{
+  "name": "UseBusao - Horários de Ônibus",
+  "short_name": "UseBusao",
+  "description": "Consulte horários de ônibus atualizados e rotas em tempo real.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#9B5DE5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/static/img/icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/bus_custom.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -88,6 +88,11 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 
+    <!-- PWA Manifest & Meta Tags -->
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#9B5DE5">
+    <link rel="apple-touch-icon" href="/static/img/icon.png">
+    
     {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -143,6 +148,21 @@
 
     <!-- Bootstrap Bundle with Popper -->
     <script src="/static/js/bootstrap.bundle.min.js" defer></script>
+    
+    <!-- PWA Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registered:', registration);
+                    })
+                    .catch(error => {
+                        console.log('ServiceWorker registration failed:', error);
+                    });
+            });
+        }
+    </script>
     
     <!-- Inline Favoritos JS -->
     <script>
