@@ -52,5 +52,29 @@
         Nenhuma rota encontrada no sistema.
     </div>
     {% endif %}
+
+    {% if total_pages > 1 %}
+    <nav aria-label="Navegação de rotas" class="mt-4">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link border-dark text-dark" href="?page={{ page - 1 }}" tabindex="-1">Anterior</a>
+            </li>
+            
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == page or p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+                    <li class="page-item {% if p == page %}active{% endif %}">
+                        <a class="page-link border-dark {% if p == page %}bg-dark text-white{% else %}text-dark{% endif %}" href="?page={{ p }}">{{ p }}</a>
+                    </li>
+                {% elif p == page - 3 or p == page + 3 %}
+                    <li class="page-item disabled"><span class="page-link border-dark text-dark">...</span></li>
+                {% endif %}
+            {% endfor %}
+
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link border-dark text-dark" href="?page={{ page + 1 }}">Próxima</a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
 </section>
 {% endblock %}

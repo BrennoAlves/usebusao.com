@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Dict, List, Any
 
 # Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload

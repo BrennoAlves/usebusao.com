@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, time
+from typing import Any
 from typing import ClassVar
 
 import httpx
@@ -49,7 +50,7 @@ class SchedulerManager:
             return
 
         # Add daily scraping job (runs every day at configured time)
-        cron_kwargs = {
+        cron_kwargs: dict[str, Any] = {
             "hour": settings.scraping_cron_hour,
             "minute": settings.scraping_cron_minute,
         }

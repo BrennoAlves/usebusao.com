@@ -321,7 +321,7 @@ async def get_proximos_horarios(
     proximos = []
     
     # Agrupar por observacao (sentido)
-    horarios_por_sentido: dict[str, list[dict[str, Any]]] = {}
+    horarios_por_sentido: dict[str, list[Horario]] = {}
     for h in horarios:
         direcao = (h.observacao or "—").strip()
         if direcao not in horarios_por_sentido:

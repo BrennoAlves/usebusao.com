@@ -2,14 +2,14 @@
 """
 Seed script to add Viacao Del Rei to the database.
 
-Run with: python -m scripts.seed_delrei
+Run with: python -m scripts.seeding.seed_delrei
 """
 import asyncio
 import sys
 from pathlib import Path
 
 # Add parent directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from sqlalchemy import select
 

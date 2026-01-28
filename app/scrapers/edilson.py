@@ -1,4 +1,5 @@
 from typing import Any
+from ..custom_types import RotaScrapedData, HorarioScrapedData
 from bs4 import BeautifulSoup
 from .playwright_base import PlaywrightBaseScraper
 import re
@@ -12,7 +13,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
     def get_wait_selector(self) -> str:
         return "table"
 
-    async def parse_rotas(self, html: str) -> list[dict[str, Any]]:
+    async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
         """
         Extract routes from the tabs.
         The site uses tabs to switch between routes (directions).
@@ -43,14 +44,14 @@ class EdilsonScraper(PlaywrightBaseScraper):
             # Determine route type based on tab ID or name
             is_santa_cruz = target_id == 'scz'
 
-            rota = {
-                "numero": route_number,
+            rota: RotaScrapedData = {
+                "numero": str(route_number) if route_number else "",
                 "nome": name,
                 "origem": "Tiradentes" if "Tiradentes" in name and name.startswith("Tiradentes") else "São João Del Rei" if "São João" in name and name.startswith("São João") else "Desconhecido",
                 "destino": "São João Del Rei" if "São João" in name and name.endswith("Del Rei") else "Tiradentes" if "Tiradentes" in name and name.endswith("Tiradentes") else "Desconhecido",
                 "tipo": "intermunicipal",
                 "url": self.base_url,
-                "meta": {
+                "meta": {  # type: ignore[typeddict-unknown-key]
                     "tab_id": target_id, 
                     "type": "santa_cruz" if is_santa_cruz else "standard"
                 }
@@ -59,7 +60,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
             
         return rotas
 
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """
         Parse schedules for a specific route.
         Since it's a SPA-like tab system, the HTML likely contains all tables hidden or visible.
@@ -68,7 +69,12 @@ class EdilsonScraper(PlaywrightBaseScraper):
         soup = self.parse_html(html)
         horarios = []
         
-        tab_id = rota_data.get("meta", {}).get("tab_id")
+        # Access meta using cast or ignore since it's not in TypedDict definition
+        meta = rota_data.get("meta", {}) # type: ignore[misc]
+        if not isinstance(meta, dict):
+            meta = {}
+            
+        tab_id = meta.get("tab_id")
         if not tab_id:
             return []
 
@@ -86,7 +92,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
         if not table:
              return []
              
-        if rota_data['meta'].get("type") == "santa_cruz":
+        if meta.get("type") == "santa_cruz":
             return self._parse_santa_cruz(table)
 
         # Standard Weekly Format (Seg-Sex, Sab, Dom)
@@ -100,7 +106,8 @@ class EdilsonScraper(PlaywrightBaseScraper):
             elif 'domingo' in header:
                 col_map[idx] = [6] # Dom/Feriado usually
 
-        rows = table.find('tbody').find_all('tr')
+        tbody = table.find('tbody')
+        rows = tbody.find_all('tr') if tbody else []
         
         for row in rows:
             cells = row.find_all('td')
@@ -158,7 +165,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
 
         return horarios
 
-    def _parse_santa_cruz(self, table) -> list[dict[str, Any]]:
+    def _parse_santa_cruz(self, table) -> list[HorarioScrapedData]:
         """Helper to parse Santa Cruz specific table format"""
         headers = [th.get_text(strip=True).lower() for th in table.find_all('th')]
         
@@ -210,7 +217,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
             final_obs = " | ".join(obs) if obs else None
             
             for dia in dias:
-                horario = {
+                horario: HorarioScrapedData = {
                     "dia_semana": dia,
                     "hora": hora,
                     "observacao": final_obs

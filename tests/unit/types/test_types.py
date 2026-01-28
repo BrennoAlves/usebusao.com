@@ -1,5 +1,5 @@
 """Tests for the types module."""
-from app.types import (
+from app.custom_types import (
     RotaScrapedData,
     HorarioScrapedData,
     ScrapeResult,

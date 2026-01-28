@@ -16,9 +16,11 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
 # Virtual Environment
 .venv/
@@ -33,9 +35,11 @@ env/
 *.swo
 *~
 .cursorrules
+
 # Environment variables
 .env
 .env.local
+.env.production
 .env.*.local
 
 # Database
@@ -50,11 +54,15 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 
 # Testing
 .pytest_cache/
 .coverage
 htmlcov/
+coverage.xml
+*.cover
 .tox/
 .nox/
 
@@ -64,6 +72,11 @@ test-results/
 
 # Scraper results (temporary)
 *_results.json
+
+# Mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
 
 # Claude Code (apenas settings locais, manter documentação)
 .claude/settings.local.json

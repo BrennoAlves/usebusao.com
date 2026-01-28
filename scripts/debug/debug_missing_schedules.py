@@ -3,12 +3,13 @@ import asyncio
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker, joinedload
 from app.config import get_settings
+from app.database import get_sync_database_url
 from app.models import Rota, Horario, Empresa
 
 def check_empty_routes():
     settings = get_settings()
     # Convert async URL to sync URL for this debug script
-    db_url = settings.database_url.replace("sqlite+aiosqlite", "sqlite")
+    db_url = get_sync_database_url()
     
     engine = create_engine(db_url)
     Session = sessionmaker(bind=engine)

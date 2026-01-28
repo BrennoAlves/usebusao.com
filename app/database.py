@@ -18,6 +18,14 @@ def remove_accents(input_str: str | None) -> str | None:
     return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
 
+def get_sync_database_url() -> str:
+    """
+    Returns the database URL for synchronous use (e.g. scripts).
+    Replaces sqlite+aiosqlite scheme with sqlite.
+    """
+    return settings.database_url.replace("sqlite+aiosqlite", "sqlite")
+
+
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy models."""
     pass

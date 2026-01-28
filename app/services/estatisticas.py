@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Acesso, Rota, Empresa
+from ..utils.cache import cache_1h
 
 
 class EstatisticasService:
@@ -20,6 +21,8 @@ class EstatisticasService:
         settings = get_settings()
         salted_ip = f"{settings.ip_hash_salt}{ip}"
         return hashlib.sha256(salted_ip.encode()).hexdigest()[:16]
+
+
 
     async def registrar_acesso(
         self,
@@ -47,6 +50,7 @@ class EstatisticasService:
         await self.db.flush()
         return acesso
 
+    @cache_1h
     async def get_rotas_populares(self, limit: int = 6, days: int = 30) -> list[dict]:
         """Get most popular routes based on access count."""
         print(f"DEBUG: get_rotas_populares called limit={limit} days={days}")

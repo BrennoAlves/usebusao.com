@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request, HTTPException
+from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select, func, or_, and_
@@ -319,16 +319,34 @@ async def rota_page(
 
 
 @router.get("/rotas", response_class=HTMLResponse)
-async def todas_rotas(request: Request, db: AsyncSession = Depends(get_db)):
-    """List all routes page."""
-    query = (
+async def todas_rotas(
+    request: Request, 
+    page: int = Query(1, ge=1),
+    limit: int = 50,
+    db: AsyncSession = Depends(get_db)
+):
+    """List all routes page with pagination."""
+    offset = (page - 1) * limit
+    
+    # Base query for active routes
+    base_query = (
         select(Rota)
         .join(Empresa, Rota.empresa_id == Empresa.id)
-        .options(selectinload(Rota.empresa))
         .where(Rota.ativa == True)
-        # Try to sort numerically if possible, otherwise string sort
-        # For simple consistent usage, alphabetical sort on 'numero' is standard here
+    )
+    
+    # Count total
+    count_query = select(func.count()).select_from(base_query.subquery())
+    total_items = (await db.execute(count_query)).scalar() or 0
+    total_pages = (total_items + limit - 1) // limit
+    
+    # Get items
+    query = (
+        base_query
+        .options(selectinload(Rota.empresa))
         .order_by(Rota.numero)
+        .limit(limit)
+        .offset(offset)
     )
     result = await db.execute(query)
     rotas = result.scalars().all()
@@ -338,6 +356,9 @@ async def todas_rotas(request: Request, db: AsyncSession = Depends(get_db)):
         {
             "request": request,
             "rotas": rotas,
+            "page": page,
+            "total_pages": total_pages,
+            "limit": limit,
             "page_title": "Todas as Rotas - UseBusao",
         }
     )

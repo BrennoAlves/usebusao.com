@@ -143,7 +143,7 @@ class PlaywrightBaseScraper(ABC):
         return BeautifulSoup(html, "lxml")
 
     @abstractmethod
-    async def parse_rotas(self, html: str) -> list[dict[str, Any]]:
+    async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
         """
         Parse routes from HTML content.
 
@@ -162,7 +162,7 @@ class PlaywrightBaseScraper(ABC):
         pass
 
     @abstractmethod
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """
         Parse schedules from HTML content.
 
@@ -205,10 +205,11 @@ class PlaywrightBaseScraper(ABC):
 
             # Fetch schedules for each route
             for rota in rotas:
-                if rota.get("url"):
+                url = rota.get("url")
+                if url:
                     try:
                         horarios_html = await self.fetch_page(
-                            rota["url"],
+                            url,
                             self.get_horarios_wait_selector()
                         )
                         horarios = await self.parse_horarios(horarios_html, rota)

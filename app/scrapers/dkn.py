@@ -32,7 +32,7 @@ class DKNScraper(PlaywrightBaseScraper):
         # "Ver Horários" is a button text usually.
         return "text=Ver Horários"
 
-    async def parse_rotas(self, html: str) -> list[dict[str, Any]]:
+    async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
         """
         Parse routes from DKN's lines page.
         
@@ -56,14 +56,14 @@ class DKNScraper(PlaywrightBaseScraper):
             text = link.get_text(strip=True)
             
             # Check if it's a PDF link or a "Ver Horários" link
-            if href.endswith('.pdf') or "storage.googleapis.com" in href or "supabase.co" in href:
+            if isinstance(href, str) and (href.endswith('.pdf') or "storage.googleapis.com" in href or "supabase.co" in href):
                 # Need to find the associated line name/number from the card container
                 # This is tricky with just soup if the hierarchy is complex.
                 # Let's try to find the container card.
                 
                 card = link.find_parent('div', class_=lambda x: x and 'card' in x.lower() if x else True) 
                 # If no 'card' class, try going up a few levels
-                if not card:
+                if not card and link.parent:
                     card = link.parent.parent
                 
                 if not card:
@@ -84,7 +84,7 @@ class DKNScraper(PlaywrightBaseScraper):
                 # For now, use the full text and clean it up or let the PDF parser refine it
                 nome_bruto = card_text.replace(text, "").replace(f"LINHA {numero}", "").strip()
                 
-                rota = {
+                rota: RotaScrapedData = {
                     "numero": numero,
                     "nome": f"Linha {numero} - {nome_bruto[:50]}", # Placeholder
                     "origem": None,
@@ -104,7 +104,7 @@ class DKNScraper(PlaywrightBaseScraper):
         
         return rotas
 
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """
         Parse schedules from a PDF file.
         """
@@ -173,7 +173,7 @@ class DKNScraper(PlaywrightBaseScraper):
         result["finished_at"] = datetime.utcnow().isoformat()
         return result
 
-    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """Download and parse a PDF schedule using pdfplumber."""
         # COPY OF LOGIC FROM DELREI SCRAPER
         # I am duplicating it here to ensure DKN works independently.
@@ -187,7 +187,7 @@ class DKNScraper(PlaywrightBaseScraper):
             response.raise_for_status()
             pdf_bytes = response.content
 
-        horarios = []
+        horarios: list[HorarioScrapedData] = []
 
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
             tmp.write(pdf_bytes)
@@ -254,7 +254,7 @@ class DKNScraper(PlaywrightBaseScraper):
                             dias = domingo_feriado
 
                         for dia in dias:
-                            horario = {
+                            horario: HorarioScrapedData = {
                                 "dia_semana": dia,
                                 "hora": hora,
                                 "observacao": obs,
@@ -407,10 +407,9 @@ class DKNScraper(PlaywrightBaseScraper):
         return melhor
 
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:
-        info = {
+        info: dict[str, str | None] = {
             "nome": None,
             "origem": None,
-            "destino": None,
             "destino": None,
             "descricao": None,
             "observacoes": None,
@@ -450,12 +449,13 @@ class DKNScraper(PlaywrightBaseScraper):
             info["nome"] = re.sub(r'^\d+\s*[-–]\s*', '', nome_linha)
             
             # Try to split origin/desc
-            if '/' in info["nome"]:
-                parts = info["nome"].split('/', 1)
+            nome = info["nome"]
+            if nome and '/' in nome:
+                parts = nome.split('/', 1)
                 info["origem"] = parts[0].strip()
                 info["destino"] = parts[1].strip()
-            elif ' - ' in info["nome"]:
-                parts = info["nome"].split(' - ', 1)
+            elif nome and ' - ' in nome:
+                parts = nome.split(' - ', 1)
                 info["origem"] = parts[0].strip()
                 info["destino"] = parts[1].strip()
         

@@ -8,6 +8,7 @@ from ..constants import get_dia_nome
 from ..models import Horario, MudancaHorario, Rota
 from ..config import get_context_logger
 from ..custom_types import DiffStats, HorarioScrapedData
+from ..utils.cache import cache_5m
 
 
 class DiffService:
@@ -39,16 +40,16 @@ class DiffService:
         existing = result.scalars().all()
 
         # Create lookup maps
-        existing_map = {}
+        existing_map: dict[tuple[int, str], Horario] = {}
         for h in existing:
             hora_str = h.hora.strftime("%H:%M") if isinstance(h.hora, time) else str(h.hora)
             key = (h.dia_semana, hora_str)
             existing_map[key] = h
 
-        new_map = {}
-        for h in new_horarios:
-            key = (h["dia_semana"], h["hora"])
-            new_map[key] = h
+        new_map: dict[tuple[int, str], HorarioScrapedData] = {}
+        for new_item in new_horarios:
+            key = (new_item["dia_semana"], new_item["hora"])
+            new_map[key] = new_item
 
         stats: DiffStats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
 
@@ -140,6 +141,8 @@ class DiffService:
             )
             self.db.add(horario)
 
+
+
     async def cleanup_old_changes(self, days: int = 30) -> None:
         """Remove changes older than specified days."""
         cutoff = datetime.utcnow() - timedelta(days=days)
@@ -147,6 +150,7 @@ class DiffService:
             delete(MudancaHorario).where(MudancaHorario.data < cutoff)
         )
 
+    @cache_5m
     async def get_recent_changes(
         self,
         empresa_id: int | None = None,

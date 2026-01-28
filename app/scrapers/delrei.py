@@ -22,6 +22,17 @@ from urllib.parse import urljoin
 import httpx
 
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
+from .constants import (
+    PDF_COLUMN_X_TOLERANCE,
+    PDF_LINE_Y_TOLERANCE,
+    PDF_WORD_X_TOLERANCE,
+    HEADER_SEG_SEX,
+    HEADER_SABADO,
+    HEADER_DOMINGO,
+    LABEL_SAIDA,
+    SKIP_LINE_TERMS,
+    OBSERVATION_BLACKLIST
+)
 
 
 class DelReiScraper(PlaywrightBaseScraper):
@@ -33,27 +44,22 @@ class DelReiScraper(PlaywrightBaseScraper):
     - Schedules are in PDF files with positional columns
     """
 
-    # Terms that indicate announcements (not actual routes)
-    ANNOUNCEMENT_TERMS = [
-        'comunicado', 'aviso', 'alteração', 'alteracao',
-        'informativo', 'atenção', 'atencao', 'importante',
-        'nota', 'observação', 'observacao'
-    ]
+    # Terms that indicate announcements (not actual routes) - Moved to constants.py
 
     def _is_announcement(self, text: str) -> bool:
         """Check if text looks like an announcement rather than a route."""
         text_lower = text.lower()
-        return any(term in text_lower for term in self.ANNOUNCEMENT_TERMS)
+        return any(term in text_lower for term in SKIP_LINE_TERMS)
 
     def get_wait_selector(self) -> str:
         """Wait for flip boxes to load."""
         return ".wpr-flip-box-title, .elementor-widget-wpr-flip-box"
 
-    def get_horarios_wait_selector(self) -> str:
+    def get_horarios_wait_selector(self) -> str | None:
         """Not used - schedules are in PDFs."""
         return None
 
-    async def parse_rotas(self, html: str) -> list[dict[str, Any]]:
+    async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
         """
         Parse routes from Del Rei's lines page.
 
@@ -91,13 +97,13 @@ class DelReiScraper(PlaywrightBaseScraper):
             link_elem = box.select_one(".wpr-flip-box-back a.wpr-flip-box-link")
             pdf_url = None
             if link_elem and link_elem.get("href"):
-                pdf_url = urljoin(self.base_url, link_elem["href"])
+                pdf_url = urljoin(self.base_url, str(link_elem["href"]))
 
             # If no link in back, construct the PDF URL
             if not pdf_url:
                 pdf_url = f"https://viacaodelrei.com.br/linha/{numero}.pdf"
 
-            rota = {
+            rota: RotaScrapedData = {
                 "numero": numero,
                 "nome": f"Linha {numero}",  # Will be updated from PDF if possible
                 "origem": None,
@@ -108,7 +114,7 @@ class DelReiScraper(PlaywrightBaseScraper):
 
             # Avoid duplicates
             if not any(r["numero"] == numero for r in rotas):
-                if self.validate_rota(rota):
+                if self.validate_rota(dict(rota)):
                     rotas.append(rota)
                     self.logger.info(f"Found route: {numero} -> {pdf_url}")
 
@@ -118,7 +124,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         self.logger.info(f"Total routes found: {len(rotas)}")
         return rotas
 
-    async def parse_horarios(self, html: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """
         Parse schedules from a PDF file.
 
@@ -136,7 +142,7 @@ class DelReiScraper(PlaywrightBaseScraper):
             self.logger.error(f"Error parsing PDF {pdf_url}: {e}")
             return []
 
-    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: dict) -> list[dict[str, Any]]:
+    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
         """Download and parse a PDF schedule using pdfplumber with dynamic column detection."""
         import pdfplumber
 
@@ -163,7 +169,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 centro_x = largura_pagina / 2
 
                 # Use stricter x_tolerance to avoid merging close words
-                palavras = pagina.extract_words(x_tolerance=1)
+                palavras = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
 
                 # First, detect column boundaries to check if this is a valid schedule PDF
                 colunas = self._detectar_colunas(palavras, centro_x)
@@ -225,12 +231,12 @@ class DelReiScraper(PlaywrightBaseScraper):
 
                         # Add schedule for each day in the range
                         for dia in dias:
-                            horario = {
+                            horario: HorarioScrapedData = {
                                 "dia_semana": dia,
                                 "hora": hora,
                                 "observacao": obs,
                             }
-                            if self.validate_horario(horario):
+                            if self.validate_horario(dict(horario)):
                                 if horario not in horarios:
                                     horarios.append(horario)
 
@@ -251,61 +257,50 @@ class DelReiScraper(PlaywrightBaseScraper):
         - x_max: right boundary
         - obs: observation text (Saída da Cidade, etc.)
         """
-        # Find header keywords and their positions
-        cabecalhos: dict[str, list[float]] = {
-            'seg_sex': [],  # SEGUNDA, SEG, dias úteis, etc.
-            'sabado': [],   # SÁBADO, SAB, etc.
-            'domingo': [],  # DOMINGO, DOM, FERIADO, etc.
-        }
-
-        # Also detect side labels (SAÍDA DA CIDADE, SAÍDA DO TREVO, etc.)
-        obs_esquerdo = None
-        obs_direito = None
-
-        for p in palavras:
-            texto = p['text'].upper()
-            x = p['x0']
-
-            # Detect day type headers - expanded patterns
-            # Note: SEGUNDA can appear in "SEGUNDA À SEXTA", "SEGUNDA, QUARTA E SEXTA", etc.
-            if texto in ['SEGUNDA', 'SEG', 'SEGUNDA,']:
-                cabecalhos['seg_sex'].append(x)
-            elif texto in ['SÁBADO', 'SABADO', 'SAB', 'SÁBADOS']:
-                cabecalhos['sabado'].append(x)
-            elif texto in ['DOMINGO', 'DOM', 'DOMINGOS']:
-                cabecalhos['domingo'].append(x)
-            # Note: FERIADO is usually paired with DOMINGO ("DOMINGO E FERIADO")
-            # so we don't add it separately to avoid duplicate columns
-            # Also check for compound words like "SEXTA-FEIRA" which indicates weekdays column
-            elif texto in ['SEXTA-FEIRA', 'SEXTA-FEIRAS'] and x not in cabecalhos['seg_sex']:
-                # If we see SEXTA-FEIRA without SEGUNDA before it, it's the weekdays column
-                # Look backwards to see if SEGUNDA is nearby
-                palavras_proximas = [
-                    pw for pw in palavras
-                    if abs(pw['x0'] - x) < 100 and abs(pw['top'] - p['top']) < 15
-                ]
-                tem_segunda = any(
-                    pw['text'].upper() in ['SEGUNDA', 'SEGUNDA,', 'SEG']
-                    for pw in palavras_proximas
-                )
-                if not tem_segunda:
-                    # This might be a standalone weekday indicator
-                    cabecalhos['seg_sex'].append(x)
-
-            # Detect side labels
-            if texto == 'SAÍDA' or texto == 'SAIDA':
-                # Look at surrounding words to determine which side
-                pass  # Will handle below
+        cabecalhos = self._extrair_posicoes_headers(palavras)
 
         # If we couldn't find headers, return empty
         if not cabecalhos['seg_sex'] and not cabecalhos['sabado'] and not cabecalhos['domingo']:
             return []
 
-        # Sort and separate by side
-        # Strategy: if we have pairs of headers (2x SEGUNDA, 2x SÁBADO, etc.),
-        # the first of each pair is left side, second is right side
-        # This handles cases where headers are near the center
+        return self._construir_definicoes_colunas(cabecalhos, centro_x)
 
+    def _extrair_posicoes_headers(self, palavras: list) -> dict[str, list[float]]:
+        """Find header keywords and their positions."""
+        cabecalhos: dict[str, list[float]] = {
+            'seg_sex': [],
+            'sabado': [],
+            'domingo': [],
+        }
+
+        for p in palavras:
+            texto = p['text'].upper()
+            x = p['x0']
+
+            # Detect day type headers
+            if texto in HEADER_SEG_SEX:
+                cabecalhos['seg_sex'].append(x)
+            elif texto in HEADER_SABADO:
+                cabecalhos['sabado'].append(x)
+            elif texto in HEADER_DOMINGO:
+                cabecalhos['domingo'].append(x)
+            # Check for "SEXTA-FEIRA" without "SEGUNDA" nearby
+            elif texto in ['SEXTA-FEIRA', 'SEXTA-FEIRAS'] and x not in cabecalhos['seg_sex']:
+                palavras_proximas = [
+                    pw for pw in palavras
+                    if abs(pw['x0'] - x) < PDF_COLUMN_X_TOLERANCE and abs(pw['top'] - p['top']) < PDF_LINE_Y_TOLERANCE
+                ]
+                tem_segunda = any(
+                    pw['text'].upper() in HEADER_SEG_SEX
+                    for pw in palavras_proximas
+                )
+                if not tem_segunda:
+                    cabecalhos['seg_sex'].append(x)
+
+        return cabecalhos
+
+    def _construir_definicoes_colunas(self, cabecalhos: dict, centro_x: float) -> list[dict]:
+        """Build column definitions from header positions."""
         colunas = []
 
         # Check if we have paired headers (indicating two sides)
@@ -342,17 +337,14 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         # Build column definitions for left side
         if seg_esq or sab_esq or dom_esq:
-            # Get sorted positions
             posicoes_esq = sorted([
                 ('seg_sex', min(seg_esq) if seg_esq else None),
                 ('sabado', min(sab_esq) if sab_esq else None),
                 ('domingo', min(dom_esq) if dom_esq else None),
             ], key=lambda x: x[1] if x[1] is not None else 9999)
 
-            # Calculate boundaries
             for i, (tipo, x) in enumerate(posicoes_esq):
-                if x is None:
-                    continue
+                if x is None: continue
                 # Next position is the boundary
                 if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
                     x_max = posicoes_esq[i + 1][1]
@@ -376,8 +368,7 @@ class DelReiScraper(PlaywrightBaseScraper):
             ], key=lambda x: x[1] if x[1] is not None else 9999)
 
             for i, (tipo, x) in enumerate(posicoes_dir):
-                if x is None:
-                    continue
+                if x is None: continue
                 if i + 1 < len(posicoes_dir) and posicoes_dir[i + 1][1] is not None:
                     x_max = posicoes_dir[i + 1][1]
                 else:
@@ -423,22 +414,12 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         return melhor
 
-    # Terms that indicate announcement/informational lines (not route names)
-    SKIP_LINE_TERMS = [
-        'prezados', 'prezado', 'usuários', 'usuarios', 'informamos',
-        'a partir do dia', 'passará a vigorar', 'passara a vigorar',
-        'novo quadro', 'confira as alterações', 'confira as alteracoes',
-        'alterações abaixo', 'alteracoes abaixo', 'atenção', 'atencao',
-        'comunicado', 'aviso', 'importante', 'informativo',
-        'última versão', 'ultima versao', 'versão', 'versao',
-        'clique no link', 'clique aqui', 'acesse', 'descontinuada',
-        'será descontinuada', 'sera descontinuada',
-    ]
+    # Terms that indicate announcement/informational lines - Moved to constants.py
 
     def _is_skip_line(self, text: str) -> bool:
         """Check if a line should be skipped (announcements, greetings, etc.)."""
         text_lower = text.lower()
-        return any(term in text_lower for term in self.SKIP_LINE_TERMS)
+        return any(term in text_lower for term in SKIP_LINE_TERMS)
 
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:
         """
@@ -450,19 +431,30 @@ class DelReiScraper(PlaywrightBaseScraper):
         - destino: Ending point
         - descricao: Route description/itinerary
         """
-        info = {
+        info: dict[str, str | None] = {
             "nome": None,
             "origem": None,
-            "destino": None,
             "destino": None,
             "descricao": None,
             "observacoes": None,
         }
 
-        # Sort words by vertical position (top) to get lines in order
-        palavras_sorted = sorted(palavras, key=lambda w: (w['top'], w['x0']))
+        linhas = self._agrupar_palavras_em_linhas(palavras)
 
-        # Group words into lines (words with similar 'top' position)
+        # Extract basic route data (name, origin, destination)
+        rota_dados = self._extrair_dados_rota(linhas, numero)
+        info.update(rota_dados)
+
+        # Extract observations
+        observacoes = self._extrair_observacoes(linhas)
+        if observacoes:
+             info["observacoes"] = observacoes
+
+        return info
+
+    def _agrupar_palavras_em_linhas(self, palavras: list) -> list[str]:
+        """Sort worlds and group them into lines of text."""
+        palavras_sorted = sorted(palavras, key=lambda w: (w['top'], w['x0']))
         linhas = []
         linha_atual = []
         ultimo_top = None
@@ -478,20 +470,27 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         if linha_atual:
             linhas.append(" ".join(linha_atual))
+        return linhas
 
-        # Find the route name line (usually contains "LINHA XXX" or the route endpoints)
+    def _extrair_dados_rota(self, linhas: list[str], numero: str) -> dict[str, str | None]:
+        """Identify route name, origin, destination and description."""
+        dados: dict[str, str | None] = {
+            "nome": None,
+            "origem": None,
+            "destino": None,
+            "descricao": None
+        }
         nome_linha = None
         descricao_parts = []
         encontrou_horarios = False
 
-        # Terms that indicate we've reached the schedule section
         schedule_terms = [
             'SEG A SEX', 'SEGUNDA', 'SÁBADO', 'SABADO', 'DOMINGO',
             'SAÍDA DA', 'SAIDA DA', 'SAÍDA DO', 'SAIDA DO',
             'LEGENDA', 'FERIADO'
         ]
 
-        # First pass: look specifically for "LINHA XXX" pattern (most reliable)
+        # First pass: look specifically for "LINHA XXX" pattern
         for linha in linhas:
             linha_clean = re.sub(r'\s+', ' ', linha).strip()
             match = re.match(r'LINHA\s*(\d+)\s*[-–:]\s*(.+)', linha_clean, re.IGNORECASE)
@@ -499,134 +498,95 @@ class DelReiScraper(PlaywrightBaseScraper):
                 nome_linha = match.group(2).strip()
                 break
 
-        # Second pass: collect additional info and fallbacks
-        for i, linha in enumerate(linhas):
+        # Second pass loop
+        for linha in linhas:
             linha_upper = linha.upper()
             linha_clean = re.sub(r'\s+', ' ', linha).strip()
 
-            # Skip empty lines
-            if not linha_clean:
+            if not linha_clean or self._is_skip_line(linha_clean):
                 continue
 
-            # Skip announcement/informational lines
-            if self._is_skip_line(linha_clean):
-                continue
-
-            # Stop if we hit schedule headers
             if any(term in linha_upper for term in schedule_terms):
                 encontrou_horarios = True
-                break  # Stop processing entirely
+                break
 
-            # Skip time patterns
             if re.match(r'^[\d:\s]+$', linha_clean):
                 encontrou_horarios = True
                 break
 
-            # Skip if this is the LINHA XXX line we already processed
             if re.match(r'LINHA\s*\d+', linha_clean, re.IGNORECASE):
                 continue
 
-            # If we haven't found schedules yet and this looks like a route name or description
+            # Route description/itinerary candidates
             if not encontrou_horarios and len(linha_clean) > 3:
-                # Check for VIA pattern first (itinerary info)
                 if 'VIA ' in linha_upper:
                     descricao_parts.append(linha_clean)
-                # Check if this line contains origin-destination pattern (X - Y or X/Y)
-                # Only use as fallback if we didn't find LINHA XXX pattern
                 elif not nome_linha and ('/' in linha_clean or ' - ' in linha_clean or ' – ' in linha_clean):
-                    # Make sure it's not an announcement
                     if not self._is_skip_line(linha_clean):
                         nome_linha = linha_clean
 
-        # Process the route name to extract origin and destination
+        # Process found name
         if nome_linha:
             # Clean up common patterns and artifacts
             nome_limpo = nome_linha.strip()
-
-            # Remove common artifacts
             nome_limpo = re.sub(r'\s*LEGENDA:?\s*$', '', nome_limpo, flags=re.IGNORECASE)
             nome_limpo = re.sub(r'\s*\(ATENDIMENTO.*\)$', '', nome_limpo, flags=re.IGNORECASE)
             nome_limpo = nome_limpo.strip()
-
-            # Remove line number prefix if present (e.g., "108 - NAME" -> "NAME")
             nome_limpo = re.sub(r'^\d+\s*[-–]\s*', '', nome_limpo)
 
             # Check for "ORIGEM/DESTINO - VIA ..." pattern
             match_via = re.match(r'^(.+?)\s*[-–]\s*(VIA\s+.+)$', nome_limpo, re.IGNORECASE)
             if match_via:
-                # The first part is origin/destination, second is itinerary
                 origem_destino = match_via.group(1).strip()
                 itinerario = match_via.group(2).strip()
-
-                # Add itinerary to description
                 if itinerario:
-                    descricao_parts.insert(0, itinerario)
-
+                     descricao_parts.insert(0, itinerario)
                 nome_limpo = origem_destino
 
-            info["nome"] = nome_limpo
+            dados["nome"] = nome_limpo
 
-            # Now try to split origin/destination by "/" or " - " or " X "
-            # Priority: "/" for ORIGEM/DESTINO pattern
+            # Split logic
             if '/' in nome_limpo:
                 parts = nome_limpo.split('/', 1)
                 if len(parts) == 2:
-                    info["origem"] = parts[0].strip()
-                    info["destino"] = parts[1].strip()
+                    dados["origem"] = parts[0].strip()
+                    dados["destino"] = parts[1].strip()
             else:
-                # Try other separators
                 for sep in [' - ', ' – ', ' X ', ' x ']:
                     if sep in nome_limpo:
                         parts = nome_limpo.split(sep, 1)
                         if len(parts) == 2:
-                            info["origem"] = parts[0].strip()
-                            info["destino"] = parts[1].strip()
+                            dados["origem"] = parts[0].strip()
+                            dados["destino"] = parts[1].strip()
                             break
 
-        # Build description from collected parts
         if descricao_parts:
-            info["descricao"] = " | ".join(descricao_parts[:3])  # Limit to 3 parts
+            dados["descricao"] = " | ".join(descricao_parts[:3])
 
-        # Look for observation patterns
+        return dados
+
+    def _extrair_observacoes(self, linhas: list[str]) -> str | None:
+        """Find observations in text lines."""
         observacoes = []
         for linha in linhas:
              linha_clean = linha.strip()
-             if not linha_clean or len(linha_clean) < 5: # Ignore very short lines
+             if not linha_clean or len(linha_clean) < 5:
                  continue
 
-             # Check for OBS/NOTA pattern
              match_obs = re.search(r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDA|ATEN[ÇC][ÃA]O)[:\.]?\s*(.+)', linha_clean, re.IGNORECASE)
              if match_obs:
                  conteudo = match_obs.group(2).strip()
-                 
-                 # Advanced cleanup
-                 # Remove leading "S:", "R:", etc
                  conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
                  conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
-                 
-                 # Strip leading punctuation/spaces
-                 conteudo = conteudo.lstrip(' :.;-')
-                 conteudo = conteudo.strip()
-                 
-                 # Blacklist phrases (Boilerplate text)
-                 blacklist = [
-                     "PARA SABER QUAIS OUTRAS LINHAS",
-                     "ACESSE O LINK",
-                     "CONSULTE OS HORÁRIOS",
-                     "LEGENDA:" # If it's just the header without content, it will be short, but if it has content check
-                 ]
-                 
-                 if any(phrase in conteudo.upper() for phrase in blacklist):
+                 conteudo = conteudo.lstrip(' :.;-').strip()
+
+                 if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
                      continue
 
-                 # Filter out short/garbage content
                  if len(conteudo) > 4:
                     observacoes.append(conteudo)
-        
-        if observacoes:
-            info["observacoes"] = " | ".join(observacoes)
 
-        return info
+        return " | ".join(observacoes) if observacoes else None
 
     def _extract_nome_from_words(self, palavras: list, numero: str) -> str | None:
         """Try to extract route name from PDF words (legacy method)."""

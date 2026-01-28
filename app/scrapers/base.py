@@ -184,9 +184,10 @@ class BaseScraper(ABC):
 
             # Fetch schedules for each route
             for rota in rotas:
-                if rota.get("url"):
+                url = rota.get("url")
+                if url:
                     try:
-                        horarios_html = await self.fetch_page(rota["url"])
+                        horarios_html = await self.fetch_page(url)
                         horarios = await self.parse_horarios(horarios_html, rota)
                         result["horarios"][rota["numero"]] = horarios
                         self.logger.info(f"Route {rota['numero']}: {len(horarios)} schedules")

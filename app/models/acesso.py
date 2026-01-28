@@ -17,7 +17,7 @@ class Acesso(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id", ondelete="CASCADE"), index=True)
-    ip_hash: Mapped[str | None] = mapped_column(String(64))  # Hashed IP for privacy
+    ip_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # Hashed IP for privacy
     user_agent: Mapped[str | None] = mapped_column(String(255))
     timestamp: Mapped[datetime] = mapped_column(
         DateTime,

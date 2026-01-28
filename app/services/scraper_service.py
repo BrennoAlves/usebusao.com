@@ -61,7 +61,12 @@ class ScraperService:
             empresa = result.scalar_one_or_none()
 
             if not empresa:
-                return {"success": False, "error": "Empresa not found"}
+                return {
+                    "success": False,
+                    "error": "Empresa not found",
+                    "empresa_id": empresa_id,
+                    "empresa_slug": "", # Slug is unknown -> empty string check
+                }
 
             return await self._scrape_empresa(db, empresa)
 

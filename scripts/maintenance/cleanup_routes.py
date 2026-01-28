@@ -2,11 +2,12 @@ import asyncio
 from sqlalchemy import create_engine, select, delete
 from sqlalchemy.orm import sessionmaker
 from app.config import get_settings
+from app.database import get_sync_database_url
 from app.models import Rota, Horario, Empresa
 
 def cleanup_empty_routes():
     settings = get_settings()
-    db_url = settings.database_url.replace("sqlite+aiosqlite", "sqlite")
+    db_url = get_sync_database_url()
     
     engine = create_engine(db_url)
     Session = sessionmaker(bind=engine)

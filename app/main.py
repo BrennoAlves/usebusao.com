@@ -226,7 +226,7 @@ async def sitemap_xml():
         rotas = result.scalars().all()
         
         for rota in rotas:
-            updated = rota.data_atualizacao.strftime("%Y-%m-%d") if rota.data_atualizacao else datetime.now().strftime("%Y-%m-%d")
+            updated = rota.updated_at.strftime("%Y-%m-%d") if rota.updated_at else datetime.now().strftime("%Y-%m-%d")
             xml.append(f"""
     <url>
         <loc>{base_url}/rota/{rota.id}</loc>
@@ -236,8 +236,8 @@ async def sitemap_xml():
     </url>""")
             
         # Get active companies
-        result = await db.execute(select(Empresa))
-        empresas = result.scalars().all()
+        result_empresas = await db.execute(select(Empresa))
+        empresas = result_empresas.scalars().all()
         
         for empresa in empresas:
              updated = empresa.ultima_atualizacao.strftime("%Y-%m-%d") if empresa.ultima_atualizacao else datetime.now().strftime("%Y-%m-%d")
