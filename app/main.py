@@ -192,14 +192,14 @@ async def robots_txt():
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-Sitemap: https://usebusao.com.br/sitemap.xml
+Sitemap: https://www.usebusao.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
 
 @_app.get("/sitemap.xml", response_class=Response)
 async def sitemap_xml():
     """Generate dynamic sitemap."""
-    base_url = "https://usebusao.com.br"
+    base_url = "https://www.usebusao.com"
     
     # XML Header
     xml = ['<?xml version="1.0" encoding="UTF-8"?>']
