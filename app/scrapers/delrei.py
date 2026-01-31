@@ -31,7 +31,9 @@ from .constants import (
     HEADER_DOMINGO,
     LABEL_SAIDA,
     SKIP_LINE_TERMS,
-    OBSERVATION_BLACKLIST
+    OBSERVATION_BLACKLIST,
+    ANNOTATION_X_MAX_GAP,
+    ANNOTATION_Y_TOLERANCE,
 )
 
 
@@ -222,14 +224,14 @@ class DelReiScraper(PlaywrightBaseScraper):
                             # Try to be more specific if possible
                             if rota_data.get('origem'):
                                 default_obs = f"Saída de {rota_data['origem']}"
-                            
+
                             obs = coluna.get('obs', default_obs)
                         else:
                             default_obs = 'Saída do Trevo'
                             # Try to be more specific if possible
                             if rota_data.get('destino'):
                                 default_obs = f"Saída de {rota_data['destino']}"
-                                
+
                             obs = coluna.get('obs', default_obs)
 
                         if coluna['tipo'] == 'seg_sex':
@@ -239,6 +241,9 @@ class DelReiScraper(PlaywrightBaseScraper):
                         else:  # domingo_feriado
                             dias = domingo_feriado
 
+                        # Check for annotation adjacent to this time
+                        nota = self._encontrar_nota_adjacente(p, palavras)
+
                         # Add schedule for each day in the range
                         for dia in dias:
                             horario: HorarioScrapedData = {
@@ -246,6 +251,8 @@ class DelReiScraper(PlaywrightBaseScraper):
                                 "hora": hora,
                                 "observacao": obs,
                             }
+                            if nota:
+                                horario["nota"] = nota
                             if self.validate_horario(dict(horario)):
                                 if horario not in horarios:
                                     horarios.append(horario)
@@ -255,6 +262,41 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         self.logger.info(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
         return horarios
+
+    def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
+        """
+        Find annotation text adjacent to a time word in the PDF.
+
+        Looks for non-time words to the right of the time word on the same Y line.
+        Returns the concatenated annotation text, or None if no annotation found.
+        """
+        hora_x1 = palavra_hora['x1']  # right edge of time word
+        hora_top = palavra_hora['top']
+
+        # Collect candidate words: same line, to the right, not a time
+        candidatos = []
+        for p in todas_palavras:
+            if p is palavra_hora:
+                continue
+            # Must be on the same line (within Y tolerance)
+            if abs(p['top'] - hora_top) > ANNOTATION_Y_TOLERANCE:
+                continue
+            # Must be to the right and close
+            gap = p['x0'] - hora_x1
+            if gap < 0 or gap > ANNOTATION_X_MAX_GAP:
+                continue
+            # Must not be a time itself
+            if re.match(r'^\d{2}:\d{2}$', p['text']):
+                continue
+            candidatos.append(p)
+
+        if not candidatos:
+            return None
+
+        # Sort by x position and join
+        candidatos.sort(key=lambda p: p['x0'])
+        nota = " ".join(c['text'] for c in candidatos).strip()
+        return nota if nota else None
 
     def _detectar_colunas(self, palavras: list, centro_x: float) -> list[dict]:
         """
@@ -313,37 +355,16 @@ class DelReiScraper(PlaywrightBaseScraper):
         """Build column definitions from header positions."""
         colunas = []
 
-        # Check if we have paired headers (indicating two sides)
-        has_pairs = (
-            len(cabecalhos['seg_sex']) >= 2 or
-            len(cabecalhos['sabado']) >= 2 or
-            len(cabecalhos['domingo']) >= 2
-        )
+        # Always split by page center to determine left/right side
+        # (previous approach of taking 1st/2nd sorted position was buggy
+        # when multiple headers like SEGUNDA + SEXTA-FEIRA both land on the left)
+        seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
+        sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
+        dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
 
-        if has_pairs:
-            # Sort all positions for each type
-            seg_sorted = sorted(cabecalhos['seg_sex'])
-            sab_sorted = sorted(cabecalhos['sabado'])
-            dom_sorted = sorted(cabecalhos['domingo'])
-
-            # Take first occurrence as left, second as right
-            seg_esq = [seg_sorted[0]] if seg_sorted else []
-            seg_dir = [seg_sorted[1]] if len(seg_sorted) > 1 else []
-
-            sab_esq = [sab_sorted[0]] if sab_sorted else []
-            sab_dir = [sab_sorted[1]] if len(sab_sorted) > 1 else []
-
-            dom_esq = [dom_sorted[0]] if dom_sorted else []
-            dom_dir = [dom_sorted[1]] if len(dom_sorted) > 1 else []
-        else:
-            # Single set of headers - use center-based splitting
-            seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
-            sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
-            dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
-
-            seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
-            sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
-            dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
+        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
+        sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
+        dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
 
         # Build column definitions for left side
         if seg_esq or sab_esq or dom_esq:
@@ -576,24 +597,56 @@ class DelReiScraper(PlaywrightBaseScraper):
         return dados
 
     def _extrair_observacoes(self, linhas: list[str]) -> str | None:
-        """Find observations in text lines."""
+        """Find observations and legend sections in text lines."""
         observacoes = []
+        dentro_legenda = False
+
+        # Terms that signal end of legend section
+        schedule_terms = [
+            'SEG A SEX', 'SEGUNDA', 'SÁBADO', 'SABADO', 'DOMINGO',
+            'SAÍDA DA', 'SAIDA DA', 'SAÍDA DO', 'SAIDA DO', 'FERIADO'
+        ]
+
         for linha in linhas:
-             linha_clean = linha.strip()
-             if not linha_clean or len(linha_clean) < 5:
-                 continue
+            linha_clean = linha.strip()
+            if not linha_clean or len(linha_clean) < 3:
+                continue
 
-             match_obs = re.search(r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDA|ATEN[ÇC][ÃA]O)[:\.]?\s*(.+)', linha_clean, re.IGNORECASE)
-             if match_obs:
-                 conteudo = match_obs.group(2).strip()
-                 conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
-                 conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
-                 conteudo = conteudo.lstrip(' :.;-').strip()
+            linha_upper = linha_clean.upper()
 
-                 if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
-                     continue
+            # Check if we hit schedule data (stop legend capture)
+            if dentro_legenda:
+                if any(term in linha_upper for term in schedule_terms):
+                    dentro_legenda = False
+                    continue
+                if re.match(r'^[\d:\s]+$', linha_clean):
+                    dentro_legenda = False
+                    continue
 
-                 if len(conteudo) > 4:
+                # Continuation line of legend section
+                conteudo = linha_clean.lstrip(' :.;-').strip()
+                if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+                    continue
+                if len(conteudo) > 3:
+                    observacoes.append(conteudo)
+                continue
+
+            # Detect start of legend/observation section
+            match_obs = re.search(
+                r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDAS?|ATEN[ÇC][ÃA]O)[:\.]?\s*(.*)',
+                linha_clean, re.IGNORECASE
+            )
+            if match_obs:
+                dentro_legenda = True
+                conteudo = match_obs.group(2).strip()
+                conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
+                conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
+                conteudo = conteudo.lstrip(' :.;-').strip()
+
+                if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+                    continue
+
+                if len(conteudo) > 3:
                     observacoes.append(conteudo)
 
         return " | ".join(observacoes) if observacoes else None

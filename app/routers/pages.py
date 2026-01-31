@@ -94,15 +94,18 @@ def _agrupar_horarios_tabela(horarios, rota=None):
             periodo = "domingo"
 
         hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, 'strftime') else str(h.hora)[:5]
+        nota = getattr(h, 'nota', None)
 
-        # Avoid duplicates
-        if hora_str not in resultado[direcao][periodo]:
-            resultado[direcao][periodo].append(hora_str)
+        entry = {"hora": hora_str, "nota": nota}
 
-    # Sort each list
+        # Avoid duplicates (check by hora)
+        if not any(e["hora"] == hora_str for e in resultado[direcao][periodo]):
+            resultado[direcao][periodo].append(entry)
+
+    # Sort each list by hora
     for direcao in ["dir1", "dir2"]:
         for periodo in ["uteis", "sabado", "domingo"]:
-            resultado[direcao][periodo].sort()
+            resultado[direcao][periodo].sort(key=lambda e: e["hora"])
 
     return resultado
 

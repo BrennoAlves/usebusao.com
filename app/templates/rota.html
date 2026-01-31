@@ -215,17 +215,29 @@
                         <tr>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir1.uteis|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir1.uteis[i] }}</span>
+                                {% set entry = horarios_tabela.dir1.uteis[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir1.sabado|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir1.sabado[i] }}</span>
+                                {% set entry = horarios_tabela.dir1.sabado[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir1.domingo|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir1.domingo[i] }}</span>
+                                {% set entry = horarios_tabela.dir1.domingo[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -238,6 +250,17 @@
                 {{ horarios_tabela.dir1.uteis|length }} horário(s) dias úteis |
                 {{ horarios_tabela.dir1.sabado|length }} sábado |
                 {{ horarios_tabela.dir1.domingo|length }} dom/feriado
+                {% set notas_dir1 = [] %}
+                {% for entry in horarios_tabela.dir1.uteis + horarios_tabela.dir1.sabado + horarios_tabela.dir1.domingo %}
+                    {% if entry.nota and entry.nota not in notas_dir1 %}
+                        {% if notas_dir1.append(entry.nota) %}{% endif %}
+                    {% endif %}
+                {% endfor %}
+                {% if notas_dir1 %}
+                <div class="mt-1"><strong>*</strong>
+                    {% for nota in notas_dir1 %}{{ nota }}{% if not loop.last %}, {% endif %}{% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -275,17 +298,29 @@
                         <tr>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir2.uteis|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir2.uteis[i] }}</span>
+                                {% set entry = horarios_tabela.dir2.uteis[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir2.sabado|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir2.sabado[i] }}</span>
+                                {% set entry = horarios_tabela.dir2.sabado[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                             <td class="text-center">
                                 {% if i < horarios_tabela.dir2.domingo|length %}
-                                <span class="badge bg-light text-dark border horario-badge">{{ horarios_tabela.dir2.domingo[i] }}</span>
+                                {% set entry = horarios_tabela.dir2.domingo[i] %}
+                                <span class="badge bg-light text-dark border horario-badge{% if entry.nota %} has-nota{% endif %}"
+                                      {% if entry.nota %}data-bs-toggle="tooltip" data-bs-placement="top" title="{{ entry.nota }}"{% endif %}>
+                                    {{ entry.hora }}{% if entry.nota %}<sup class="nota-indicator">*</sup>{% endif %}
+                                </span>
                                 {% endif %}
                             </td>
                         </tr>
@@ -298,6 +333,17 @@
                 {{ horarios_tabela.dir2.uteis|length }} horário(s) dias úteis |
                 {{ horarios_tabela.dir2.sabado|length }} sábado |
                 {{ horarios_tabela.dir2.domingo|length }} dom/feriado
+                {% set notas_dir2 = [] %}
+                {% for entry in horarios_tabela.dir2.uteis + horarios_tabela.dir2.sabado + horarios_tabela.dir2.domingo %}
+                    {% if entry.nota and entry.nota not in notas_dir2 %}
+                        {% if notas_dir2.append(entry.nota) %}{% endif %}
+                    {% endif %}
+                {% endfor %}
+                {% if notas_dir2 %}
+                <div class="mt-1"><strong>*</strong>
+                    {% for nota in notas_dir2 %}{{ nota }}{% if not loop.last %}, {% endif %}{% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -394,6 +440,17 @@
         display: block;
         overflow: visible;
         cursor: pointer;
+    }
+    .has-nota {
+        border-color: #0d6efd !important;
+        border-width: 2px !important;
+        cursor: help;
+    }
+    .nota-indicator {
+        color: #0d6efd;
+        font-weight: bold;
+        font-size: 0.7em;
+        margin-left: 1px;
     }
     /* Fix for long continuous strings */
     #obs-content {

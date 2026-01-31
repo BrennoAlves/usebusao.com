@@ -193,5 +193,6 @@ class RouteUpdateService:
                 dia_semana=h.get("dia_semana", 0),
                 hora=hora_obj,
                 observacao=h.get("observacao"),
+                nota=h.get("nota"),
             )
             self.db.add(horario)

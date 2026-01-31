@@ -22,6 +22,7 @@ class Horario(Base):
     dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Monday, 6=Sunday
     hora: Mapped[time] = mapped_column(Time, nullable=False)
     observacao: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    nota: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False

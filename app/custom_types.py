@@ -19,6 +19,7 @@ class HorarioScrapedData(TypedDict):
     dia_semana: int
     hora: str
     observacao: NotRequired[str | None]
+    nota: NotRequired[str | None]
 
 
 class ScrapeResult(TypedDict):
