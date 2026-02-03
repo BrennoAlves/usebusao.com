@@ -1,7 +1,8 @@
+from datetime import datetime
 from typing import Any
-from ..custom_types import RotaScrapedData, HorarioScrapedData
+from ..custom_types import RotaScrapedData, HorarioScrapedData, ScrapeResult
 from bs4 import BeautifulSoup
-from .playwright_base import PlaywrightBaseScraper
+from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 import re
 
 class EdilsonScraper(PlaywrightBaseScraper):
@@ -155,15 +156,56 @@ class EdilsonScraper(PlaywrightBaseScraper):
                         final_obs = obs_text # Default to whatever text is there
                 
                 for dia in col_map[idx]:
-                    horario = {
+                    horario: HorarioScrapedData = {
                         "dia_semana": dia,
                         "hora": hora,
-                        "observacao": final_obs
+                        "observacao": final_obs,
+                        "nota": None,
                     }
                     if horario not in horarios:
                         horarios.append(horario)
 
         return horarios
+
+    async def scrape_all(self) -> ScrapeResult:
+        """Override to compute content hash from the HTML page."""
+        result: ScrapeResult = {
+            "rotas": [],
+            "horarios": {},
+            "hashes": {},
+            "errors": [],
+            "started_at": datetime.utcnow().isoformat(),
+        }
+
+        try:
+            html = await self.fetch_page(self.base_url, self.get_wait_selector())
+            content_hash = self.compute_hash(html.encode("utf-8"))
+
+            rotas = await self.parse_rotas(html)
+            result["rotas"] = rotas
+
+            self.logger.info(f"Found {len(rotas)} routes")
+
+            for rota in rotas:
+                url = rota.get("url")
+                if url:
+                    try:
+                        horarios = await self.parse_horarios(html, rota)
+                        result["horarios"][rota["numero"]] = horarios
+                        result["hashes"][rota["numero"]] = content_hash
+                        self.logger.info(f"Route {rota['numero']}: {len(horarios)} schedules")
+                    except PlaywrightScraperError as e:
+                        error_msg = f"Error scraping route {rota['numero']}: {e}"
+                        self.logger.error(error_msg)
+                        result["errors"].append(error_msg)
+
+        except PlaywrightScraperError as e:
+            error_msg = f"Error scraping main page: {e}"
+            self.logger.error(error_msg)
+            result["errors"].append(error_msg)
+
+        result["finished_at"] = datetime.utcnow().isoformat()
+        return result
 
     def _parse_santa_cruz(self, table) -> list[HorarioScrapedData]:
         """Helper to parse Santa Cruz specific table format"""
@@ -220,9 +262,10 @@ class EdilsonScraper(PlaywrightBaseScraper):
                 horario: HorarioScrapedData = {
                     "dia_semana": dia,
                     "hora": hora,
-                    "observacao": final_obs
+                    "observacao": final_obs,
+                    "nota": None,
                 }
                 if horario not in horarios:
                     horarios.append(horario)
-            
+
         return horarios

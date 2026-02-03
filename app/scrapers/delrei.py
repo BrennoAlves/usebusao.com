@@ -31,7 +31,11 @@ from .constants import (
     HEADER_DOMINGO,
     LABEL_SAIDA,
     SKIP_LINE_TERMS,
-    OBSERVATION_BLACKLIST
+    OBSERVATION_BLACKLIST,
+    PDF_NOTE_Y_TOLERANCE,
+    PDF_NOTE_X_MAX_DISTANCE,
+    NOTE_IGNORE_WORDS,
+    FOOTER_MARKERS,
 )
 
 
@@ -142,17 +146,22 @@ class DelReiScraper(PlaywrightBaseScraper):
             self.logger.error(f"Error parsing PDF {pdf_url}: {e}")
             return []
 
-    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
-        """Download and parse a PDF schedule using pdfplumber with dynamic column detection."""
-        import pdfplumber
-
+    async def _download_pdf(self, pdf_url: str) -> bytes:
+        """Download a PDF and return raw bytes."""
         self.logger.info(f"Downloading PDF: {pdf_url}")
-
-        # Download the PDF
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.get(pdf_url)
             response.raise_for_status()
-            pdf_bytes = response.content
+            return response.content
+
+    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
+        """Download and parse a PDF schedule (legacy wrapper)."""
+        pdf_bytes = await self._download_pdf(pdf_url)
+        return await self._parse_pdf_horarios_from_bytes(pdf_bytes, rota_data)
+
+    async def _parse_pdf_horarios_from_bytes(self, pdf_bytes: bytes, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
+        """Parse a PDF schedule from bytes using pdfplumber with dynamic column detection."""
+        import pdfplumber
 
         horarios = []
 
@@ -192,7 +201,10 @@ class DelReiScraper(PlaywrightBaseScraper):
                 if pdf_info["descricao"]:
                     rota_data["descricao"] = pdf_info["descricao"]
                 if pdf_info["observacoes"]:
-                    rota_data["observacoes"] = pdf_info["observacoes"]
+                    # Process observations through Gemini if available
+                    rota_data["observacoes"] = await self._processar_observacoes_gemini(
+                        pdf_info["observacoes"], rota_data["numero"]
+                    )
 
                 self.logger.info(f"Route {rota_data['numero']}: {pdf_info}")
 
@@ -201,6 +213,9 @@ class DelReiScraper(PlaywrightBaseScraper):
                 dias_uteis = [0, 1, 2, 3, 4]
                 sabado = [5]
                 domingo_feriado = [6]
+
+                # Two-pass: build index of non-time words for note detection
+                notas_index = self._build_notas_index(palavras)
 
                 for p in palavras:
                     texto = p['text']
@@ -219,17 +234,13 @@ class DelReiScraper(PlaywrightBaseScraper):
                         # Map column to days and observation
                         if coluna['lado'] == 'esquerdo':
                             default_obs = 'Saída da Cidade'
-                            # Try to be more specific if possible
                             if rota_data.get('origem'):
                                 default_obs = f"Saída de {rota_data['origem']}"
-                            
                             obs = coluna.get('obs', default_obs)
                         else:
                             default_obs = 'Saída do Trevo'
-                            # Try to be more specific if possible
                             if rota_data.get('destino'):
                                 default_obs = f"Saída de {rota_data['destino']}"
-                                
                             obs = coluna.get('obs', default_obs)
 
                         if coluna['tipo'] == 'seg_sex':
@@ -239,12 +250,16 @@ class DelReiScraper(PlaywrightBaseScraper):
                         else:  # domingo_feriado
                             dias = domingo_feriado
 
+                        # Find inline note for this time
+                        nota = self._find_nota_for_time(p, notas_index)
+
                         # Add schedule for each day in the range
                         for dia in dias:
                             horario: HorarioScrapedData = {
                                 "dia_semana": dia,
                                 "hora": hora,
                                 "observacao": obs,
+                                "nota": nota,
                             }
                             if self.validate_horario(dict(horario)):
                                 if horario not in horarios:
@@ -424,6 +439,74 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         return melhor
 
+    def _build_notas_index(self, palavras: list) -> dict[int, list[dict]]:
+        """
+        Build an index of candidate note words grouped by Y-position bucket.
+
+        Returns a dict mapping Y-bucket (int) to list of word dicts.
+        Only includes words that are NOT times, NOT headers, and NOT pure numbers.
+        """
+        ignore_upper = {w.upper() for w in NOTE_IGNORE_WORDS}
+        index: dict[int, list[dict]] = {}
+
+        for p in palavras:
+            texto = p['text']
+            # Skip times (HH:MM), pure numbers, and single chars
+            if re.match(r'^\d{2}:\d{2}$', texto):
+                continue
+            if re.match(r'^\d+$', texto):
+                continue
+            if len(texto) <= 1:
+                continue
+            if texto.upper() in ignore_upper:
+                continue
+
+            # Bucket by Y position (rounded to nearest integer)
+            y_bucket = int(round(p['top']))
+            if y_bucket not in index:
+                index[y_bucket] = []
+            index[y_bucket].append(p)
+
+        return index
+
+    def _find_nota_for_time(self, time_word: dict, notas_index: dict[int, list[dict]]) -> str | None:
+        """
+        Find an inline note annotation next to a time word.
+
+        Looks for non-time text to the right of the time, on the same Y line.
+        """
+        time_y = time_word['top']
+        time_x_end = time_word['x1']  # Right edge of the time text
+
+        candidates = []
+
+        # Check nearby Y buckets within tolerance
+        y_center = int(round(time_y))
+        for y_offset in range(-PDF_NOTE_Y_TOLERANCE, PDF_NOTE_Y_TOLERANCE + 1):
+            bucket = y_center + y_offset
+            if bucket in notas_index:
+                for w in notas_index[bucket]:
+                    # Must be to the right of the time
+                    if w['x0'] <= time_x_end:
+                        continue
+                    # Must be within max horizontal distance
+                    if w['x0'] - time_x_end > PDF_NOTE_X_MAX_DISTANCE:
+                        continue
+                    # Must be on same Y line (double-check with float precision)
+                    if abs(w['top'] - time_y) > PDF_NOTE_Y_TOLERANCE:
+                        continue
+                    candidates.append(w)
+
+        if not candidates:
+            return None
+
+        # Sort by X position (leftmost first) and join
+        candidates.sort(key=lambda w: w['x0'])
+        nota_parts = [c['text'] for c in candidates]
+        nota = " ".join(nota_parts).strip()
+
+        return nota if nota else None
+
     # Terms that indicate announcement/informational lines - Moved to constants.py
 
     def _is_skip_line(self, text: str) -> bool:
@@ -455,7 +538,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         rota_dados = self._extrair_dados_rota(linhas, numero)
         info.update(rota_dados)
 
-        # Extract observations
+        # Extract raw observations (will be processed by Gemini later)
         observacoes = self._extrair_observacoes(linhas)
         if observacoes:
              info["observacoes"] = observacoes
@@ -576,27 +659,55 @@ class DelReiScraper(PlaywrightBaseScraper):
         return dados
 
     def _extrair_observacoes(self, linhas: list[str]) -> str | None:
-        """Find observations in text lines."""
-        observacoes = []
-        for linha in linhas:
-             linha_clean = linha.strip()
-             if not linha_clean or len(linha_clean) < 5:
-                 continue
+        """
+        Extract the legends/observations region from PDF text lines.
 
-             match_obs = re.search(r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDA|ATEN[ÇC][ÃA]O)[:\.]?\s*(.+)', linha_clean, re.IGNORECASE)
-             if match_obs:
-                 conteudo = match_obs.group(2).strip()
-                 conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
-                 conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
-                 conteudo = conteudo.lstrip(' :.;-').strip()
+        Strategy:
+        1. Find where schedule times end (last line containing HH:MM)
+        2. Capture all lines after that, up to footer markers (TEL/SITE/WWW/email)
+        3. Filter out blacklisted and very short lines
+        """
+        # Find the last line that contains a time pattern
+        last_time_idx = -1
+        for i, linha in enumerate(linhas):
+            if re.search(r'\d{2}:\d{2}', linha):
+                last_time_idx = i
 
-                 if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
-                     continue
+        if last_time_idx < 0:
+            return None
 
-                 if len(conteudo) > 4:
-                    observacoes.append(conteudo)
+        # Collect lines from after the last time to the footer
+        legend_lines = []
+        for i in range(last_time_idx + 1, len(linhas)):
+            linha_clean = linhas[i].strip()
+            if not linha_clean or len(linha_clean) < 5:
+                continue
 
-        return " | ".join(observacoes) if observacoes else None
+            # Stop at footer markers
+            linha_upper = linha_clean.upper()
+            if any(marker in linha_upper for marker in FOOTER_MARKERS):
+                break
+
+            # Skip blacklisted content
+            if any(phrase in linha_upper for phrase in OBSERVATION_BLACKLIST):
+                continue
+
+            legend_lines.append(linha_clean)
+
+        return "\n".join(legend_lines) if legend_lines else None
+
+    async def _processar_observacoes_gemini(self, texto_bruto: str, numero_rota: str) -> str | None:
+        """Process raw observations through Gemini, with fallback to raw text."""
+        try:
+            from ..services.gemini_service import GeminiService
+            gemini = GeminiService()
+            result = await gemini.processar_observacoes(texto_bruto)
+            if result:
+                self.logger.info(f"Route {numero_rota}: Observations processed by Gemini")
+                return result
+        except Exception as e:
+            self.logger.warning(f"Route {numero_rota}: Gemini processing failed ({e}), using raw text")
+        return texto_bruto
 
     def _extract_nome_from_words(self, palavras: list, numero: str) -> str | None:
         """Try to extract route name from PDF words (legacy method)."""
@@ -612,6 +723,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
+            "hashes": {},
             "errors": [],
             "started_at": datetime.utcnow().isoformat(),
         }
@@ -628,15 +740,19 @@ class DelReiScraper(PlaywrightBaseScraper):
                 pdf_url = rota.get("url")
                 if pdf_url and pdf_url.endswith(".pdf"):
                     try:
-                        # Pass empty string for html since we're parsing PDF
-                        horarios = await self.parse_horarios("", rota)
-                        
+                        # Download PDF and compute hash
+                        pdf_bytes = await self._download_pdf(pdf_url)
+                        content_hash = self.compute_hash(pdf_bytes)
+
+                        # Parse horarios from downloaded bytes
+                        horarios = await self._parse_pdf_horarios_from_bytes(pdf_bytes, rota)
+
                         # Only include route if we found schedules
                         if horarios:
                             result["rotas"].append(rota)
                             result["horarios"][rota["numero"]] = horarios
+                            result["hashes"][rota["numero"]] = content_hash
 
-                            # Update route name if extracted from PDF
                             if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
                                 self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
                         else:

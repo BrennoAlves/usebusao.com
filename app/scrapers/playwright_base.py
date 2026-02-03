@@ -2,6 +2,7 @@
 Base scraper using Playwright for JavaScript-rendered pages.
 """
 import asyncio
+import hashlib
 import random
 from abc import ABC, abstractmethod
 from datetime import datetime
@@ -138,6 +139,11 @@ class PlaywrightBaseScraper(ABC):
 
         raise PlaywrightScraperError("Unexpected error in fetch_page")
 
+    @staticmethod
+    def compute_hash(content: bytes) -> str:
+        """Compute SHA256 hash of content bytes."""
+        return hashlib.sha256(content).hexdigest()
+
     def parse_html(self, html: str) -> BeautifulSoup:
         """Parse HTML content into BeautifulSoup object."""
         return BeautifulSoup(html, "lxml")
@@ -191,6 +197,7 @@ class PlaywrightBaseScraper(ABC):
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
+            "hashes": {},
             "errors": [],
             "started_at": datetime.utcnow().isoformat(),
         }
