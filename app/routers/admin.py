@@ -1,11 +1,12 @@
 import csv
 import io
+import json
 import secrets
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Query, Form, Cookie
+from fastapi import APIRouter, Depends, HTTPException, Request, Query, Form, Cookie, UploadFile, File, Body
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from sqlalchemy import select, func
@@ -17,6 +18,9 @@ from ..database import get_db
 from ..models import Empresa, Rota, Horario, LogExecucao, MudancaHorario, ProblemaRota
 from ..services.scheduler import trigger_manual_scraping, get_scheduler
 from ..services.estatisticas import EstatisticasService
+from ..services.diff import DiffService
+from ..services.gemini_service import GeminiService
+from ..services.excel_service import ExcelService
 
 
 
@@ -435,3 +439,321 @@ async def export_logs(
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename=logs_{days}d.csv"}
     )
+
+
+# ============== HORARIOS EDITOR ==============
+
+def _group_horarios(horarios: list[Horario]) -> dict:
+    """Group horarios by day type: uteis (0-4), sabado (5), domingo (6)."""
+    groups: dict[str, list[dict]] = {"uteis": [], "sabado": [], "domingo": []}
+
+    # For uteis, deduplicate by taking dia_semana=0 as representative
+    seen_uteis: set[str] = set()
+
+    for h in sorted(horarios, key=lambda x: (x.dia_semana, x.hora)):
+        hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, "strftime") else str(h.hora)
+        entry = {
+            "hora": hora_str,
+            "observacao": h.observacao or "",
+            "nota": h.nota or "",
+        }
+
+        if h.dia_semana <= 4:
+            key = f"{hora_str}|{h.observacao or ''}|{h.nota or ''}"
+            if key not in seen_uteis:
+                seen_uteis.add(key)
+                groups["uteis"].append(entry)
+        elif h.dia_semana == 5:
+            groups["sabado"].append(entry)
+        elif h.dia_semana == 6:
+            groups["domingo"].append(entry)
+
+    return groups
+
+
+def _expand_grouped_to_scraped(grouped: dict) -> list[dict]:
+    """Expand grouped horarios back to individual HorarioScrapedData entries."""
+    result = []
+    for entry in grouped.get("uteis", []):
+        for dia in range(5):
+            result.append({
+                "dia_semana": dia,
+                "hora": entry["hora"],
+                "observacao": entry.get("observacao") or None,
+                "nota": entry.get("nota") or None,
+            })
+    for entry in grouped.get("sabado", []):
+        result.append({
+            "dia_semana": 5,
+            "hora": entry["hora"],
+            "observacao": entry.get("observacao") or None,
+            "nota": entry.get("nota") or None,
+        })
+    for entry in grouped.get("domingo", []):
+        result.append({
+            "dia_semana": 6,
+            "hora": entry["hora"],
+            "observacao": entry.get("observacao") or None,
+            "nota": entry.get("nota") or None,
+        })
+    return result
+
+
+@router.get("/horarios", response_class=HTMLResponse)
+async def admin_horarios_page(
+    request: Request,
+    empresa_id: int | None = None,
+    rota_id: int | None = None,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Schedule editor page."""
+    if not verify_session(admin_token):
+        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
+
+    # Load all active empresas for dropdown
+    empresas = (await db.execute(
+        select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)
+    )).scalars().all()
+
+    empresas_json = json.dumps([
+        {"id": e.id, "nome": e.nome, "slug": e.slug}
+        for e in empresas
+    ], ensure_ascii=False)
+
+    # Pre-load horarios if rota_id provided
+    horarios_json = "null"
+    rota_info_json = "null"
+    if rota_id:
+        rota = (await db.execute(
+            select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
+        )).scalar_one_or_none()
+        if rota:
+            horarios = (await db.execute(
+                select(Horario).where(Horario.rota_id == rota_id)
+            )).scalars().all()
+            grouped = _group_horarios(list(horarios))
+            horarios_json = json.dumps(grouped, ensure_ascii=False)
+            rota_info_json = json.dumps({
+                "id": rota.id,
+                "numero": rota.numero,
+                "nome": rota.nome,
+                "empresa_nome": rota.empresa.nome,
+            }, ensure_ascii=False)
+
+    return templates.TemplateResponse(
+        "admin/horarios.html",
+        {
+            "request": request,
+            "page_title": "Editor de Horarios - Admin",
+            "admin_prefix": ADMIN_PREFIX,
+            "empresas_json": empresas_json,
+            "horarios_json": horarios_json,
+            "rota_info_json": rota_info_json,
+            "initial_empresa_id": empresa_id,
+            "initial_rota_id": rota_id,
+            "gemini_enabled": settings.gemini_enabled and bool(settings.gemini_api_key),
+        }
+    )
+
+
+@router.get("/api/rotas-by-empresa/{empresa_id}")
+async def api_rotas_by_empresa(
+    empresa_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Get routes for a company."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    rotas = (await db.execute(
+        select(Rota)
+        .where(Rota.empresa_id == empresa_id)
+        .order_by(Rota.numero, Rota.nome)
+    )).scalars().all()
+
+    return [
+        {"id": r.id, "numero": r.numero, "nome": r.nome, "ativa": r.ativa}
+        for r in rotas
+    ]
+
+
+@router.get("/api/horarios/{rota_id}")
+async def api_get_horarios(
+    rota_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Get all horarios for a route, grouped by day type."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    rota = (await db.execute(
+        select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
+    )).scalar_one_or_none()
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota not found")
+
+    horarios = (await db.execute(
+        select(Horario).where(Horario.rota_id == rota_id)
+    )).scalars().all()
+
+    grouped = _group_horarios(list(horarios))
+
+    return {
+        "rota": {
+            "id": rota.id,
+            "numero": rota.numero,
+            "nome": rota.nome,
+            "empresa_nome": rota.empresa.nome,
+        },
+        "horarios": grouped,
+    }
+
+
+@router.post("/api/horarios/{rota_id}/save")
+async def api_save_horarios(
+    rota_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Save edited horarios for a route."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota not found")
+
+    body = await request.json()
+    scraped_list = _expand_grouped_to_scraped(body)
+
+    diff_service = DiffService(db)
+    stats = await diff_service.compare_and_update_horarios(rota_id, scraped_list)
+    await db.commit()
+
+    return {"success": True, "stats": stats}
+
+
+@router.get("/api/horarios/{rota_id}/export")
+async def api_export_horarios(
+    rota_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Export horarios as XLSX."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota not found")
+
+    horarios = (await db.execute(
+        select(Horario).where(Horario.rota_id == rota_id)
+    )).scalars().all()
+
+    grouped = _group_horarios(list(horarios))
+
+    excel_service = ExcelService()
+    xlsx_bytes = excel_service.export_to_xlsx(grouped)
+
+    filename = f"horarios_{rota.numero}_{datetime.utcnow().strftime('%Y%m%d')}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@router.post("/api/horarios/{rota_id}/import")
+async def api_import_horarios_preview(
+    rota_id: int,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Import XLSX and return preview/diff (does not apply changes)."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    if not file.filename or not file.filename.endswith(".xlsx"):
+        raise HTTPException(status_code=400, detail="Arquivo deve ser .xlsx")
+
+    content = await file.read()
+    if len(content) > 1_000_000:
+        raise HTTPException(status_code=400, detail="Arquivo muito grande (max 1MB)")
+
+    excel_service = ExcelService()
+    try:
+        proposed = excel_service.import_from_xlsx(content)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Get current horarios for diff
+    horarios = (await db.execute(
+        select(Horario).where(Horario.rota_id == rota_id)
+    )).scalars().all()
+    current = _group_horarios(list(horarios))
+
+    diff = excel_service.compute_diff(current, proposed)
+
+    return {"proposed": proposed, "diff": diff}
+
+
+@router.post("/api/horarios/{rota_id}/import/confirm")
+async def api_import_horarios_confirm(
+    rota_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Confirm and apply imported horarios."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
+    if not rota:
+        raise HTTPException(status_code=404, detail="Rota not found")
+
+    body = await request.json()
+    scraped_list = _expand_grouped_to_scraped(body)
+
+    diff_service = DiffService(db)
+    stats = await diff_service.compare_and_update_horarios(rota_id, scraped_list)
+    await db.commit()
+
+    return {"success": True, "stats": stats}
+
+
+@router.post("/api/gemini/horarios-chat")
+async def api_gemini_horarios_chat(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin_token: str | None = Cookie(None),
+):
+    """Chat with Gemini to edit horarios."""
+    if not verify_session(admin_token):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+
+    body = await request.json()
+    message = body.get("message", "").strip()
+    current_schedule = body.get("current_schedule", {})
+    history = body.get("history", [])
+
+    if not message:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+
+    gemini = GeminiService()
+    result = await gemini.processar_edicao_horarios(
+        schedule_data=current_schedule,
+        user_message=message,
+        history=history,
+    )
+
+    return {
+        "response_text": result.get("explicacao", "Erro ao processar"),
+        "modified_schedule": result.get("horarios"),
+    }

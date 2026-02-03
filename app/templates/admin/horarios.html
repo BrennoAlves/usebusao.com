@@ -1,0 +1,917 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block header %}<i class="bi bi-pencil-square me-2"></i>Editor de Horarios{% endblock %}
+
+{% block extra_css %}
+<style>
+    .chat-panel {
+        display: flex;
+        flex-direction: column;
+        height: 600px;
+    }
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+        background: #fafafa;
+        border-bottom: 2px solid #000;
+    }
+    .chat-msg {
+        margin-bottom: 0.75rem;
+        max-width: 85%;
+        padding: 0.6rem 0.9rem;
+        border: 2px solid #000;
+        font-size: 0.9rem;
+        line-height: 1.4;
+    }
+    .chat-msg.user {
+        margin-left: auto;
+        background: var(--brutal-yellow);
+    }
+    .chat-msg.assistant {
+        background: #fff;
+    }
+    .chat-input-area {
+        padding: 0.75rem;
+        background: #fff;
+        display: flex;
+        gap: 0.5rem;
+    }
+    .chat-input-area input {
+        flex: 1;
+        border: 2px solid #000;
+        padding: 0.5rem;
+        font-weight: 600;
+    }
+    .chat-input-area button {
+        border: 2px solid #000;
+        background: var(--brutal-purple);
+        color: #fff;
+        font-weight: 800;
+        padding: 0.5rem 1rem;
+        text-transform: uppercase;
+    }
+    .table-editor input {
+        border: 2px solid #ccc;
+        padding: 0.3rem 0.5rem;
+        font-size: 0.9rem;
+        width: 100%;
+    }
+    .table-editor input:focus {
+        border-color: var(--brutal-purple);
+        outline: none;
+    }
+    .table-editor input[type="time"] {
+        width: 120px;
+    }
+    .btn-remove-row {
+        background: #ff7675;
+        border: 2px solid #000;
+        color: #fff;
+        font-weight: 800;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        line-height: 1;
+    }
+    .gemini-highlight td { background-color: #fff3cd !important; }
+    .gemini-added td { background-color: #d4edda !important; }
+    .gemini-removed td { background-color: #f8d7da !important; }
+    .gemini-removed td input { text-decoration: line-through; color: #888; }
+    .diff-arrow { font-size: 1.2rem; color: var(--brutal-purple); font-weight: 900; }
+    .diff-old { color: #c0392b; text-decoration: line-through; font-size: 0.85rem; }
+    .diff-new { color: #27ae60; font-weight: 700; font-size: 0.85rem; }
+    .diff-legend {
+        display: flex; gap: 1rem; margin-bottom: 0.75rem; font-size: 0.8rem; font-weight: 700;
+    }
+    .diff-legend span { padding: 0.2rem 0.5rem; border: 2px solid #000; }
+    .diff-legend .leg-added { background: #d4edda; }
+    .diff-legend .leg-removed { background: #f8d7da; }
+    .diff-legend .leg-modified { background: #fff3cd; }
+    .tab-brutal .nav-link {
+        border: 2px solid #000;
+        border-bottom: none;
+        border-radius: 0;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #000;
+        padding: 0.5rem 1rem;
+        margin-right: 2px;
+    }
+    .tab-brutal .nav-link.active {
+        background: var(--brutal-yellow);
+        border-bottom: 2px solid var(--brutal-yellow);
+    }
+    .unsaved-badge {
+        display: none;
+        background: #ff7675;
+        color: #fff;
+        border: 2px solid #000;
+        font-weight: 800;
+        padding: 0.3rem 0.6rem;
+        font-size: 0.8rem;
+    }
+    .unsaved-badge.show { display: inline-block; }
+    .gemini-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+    .gemini-actions button {
+        border: 2px solid #000;
+        font-weight: 700;
+        padding: 0.3rem 0.8rem;
+        font-size: 0.85rem;
+    }
+    .spinner-overlay {
+        display: none;
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(255,255,255,0.8);
+        z-index: 10;
+        align-items: center;
+        justify-content: center;
+    }
+    .spinner-overlay.show { display: flex; }
+    .import-diff-table th { font-size: 0.8rem; }
+    .import-diff-table td { font-size: 0.85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Selector Bar -->
+<div class="section-card mb-4">
+    <div class="section-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-bold text-uppercase" style="font-size:0.85rem">Empresa</label>
+                <select id="sel-empresa" class="form-select" style="border:2px solid #000;border-radius:0;font-weight:600">
+                    <option value="">Selecione...</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold text-uppercase" style="font-size:0.85rem">Rota</label>
+                <select id="sel-rota" class="form-select" style="border:2px solid #000;border-radius:0;font-weight:600" disabled>
+                    <option value="">Selecione a empresa primeiro</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button id="btn-load" class="btn btn-brutal" disabled>
+                    <i class="bi bi-arrow-clockwise me-1"></i>Carregar
+                </button>
+                <span class="unsaved-badge" id="unsaved-badge">Alteracoes nao salvas</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content: Chat + Table -->
+<div class="row g-4" id="main-content" style="display:none">
+    <!-- Gemini Chat Panel -->
+    <div class="col-lg-4" id="chat-col" {% if not gemini_enabled %}style="display:none"{% endif %}>
+        <div class="section-card chat-panel">
+            <div class="section-header">
+                <i class="bi bi-robot me-1"></i>Chat Gemini
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="text-muted text-center py-3" style="font-size:0.85rem">
+                    Descreva as correcoes que deseja fazer.<br>
+                    Ex: "altere 06:30 para 06:45 nos dias uteis"
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" id="chat-input" placeholder="Digite a correcao..." autocomplete="off">
+                <button id="btn-chat-send"><i class="bi bi-send"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Table Panel -->
+    <div class="{% if gemini_enabled %}col-lg-8{% else %}col-12{% endif %}" id="table-col">
+        <div class="section-card position-relative">
+            <div class="section-header d-flex justify-content-between align-items-center">
+                <span id="rota-title">Horarios</span>
+            </div>
+            <div class="section-body table-editor">
+                <!-- Day Type Tabs -->
+                <ul class="nav tab-brutal mb-3" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-day="uteis" type="button">Dias Uteis</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-day="sabado" type="button">Sabado</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-day="domingo" type="button">Dom/Feriado</button>
+                    </li>
+                </ul>
+
+                <!-- Table Container -->
+                <div class="table-responsive">
+                    <table class="table table-brutal table-sm mb-0" id="horarios-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px">#</th>
+                                <th style="width:130px">Hora</th>
+                                <th>Observacao</th>
+                                <th style="width:120px">Nota</th>
+                                <th style="width:40px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="horarios-tbody"></tbody>
+                    </table>
+                </div>
+
+                <button class="btn btn-brutal-outline mt-2" id="btn-add-row" type="button">
+                    <i class="bi bi-plus-lg me-1"></i>Adicionar Horario
+                </button>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="section-body border-top pt-3 d-flex flex-wrap gap-2">
+                <button class="btn btn-brutal" id="btn-save">
+                    <i class="bi bi-check-lg me-1"></i>Salvar
+                </button>
+                <button class="btn btn-brutal-outline" id="btn-export">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Exportar XLSX
+                </button>
+                <button class="btn btn-brutal-outline" id="btn-import" type="button">
+                    <i class="bi bi-upload me-1"></i>Importar XLSX
+                </button>
+                <input type="file" id="import-file" accept=".xlsx" style="display:none">
+            </div>
+
+            <!-- Loading Overlay -->
+            <div class="spinner-overlay" id="table-spinner">
+                <div class="spinner-border text-dark" role="status" style="width:3rem;height:3rem"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Import Preview Modal -->
+<div class="modal fade" id="importModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="border:3px solid #000;border-radius:0">
+            <div class="modal-header" style="background:#000;color:#fff;border-radius:0">
+                <h5 class="modal-title fw-bold text-uppercase">Preview da Importacao</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="import-preview-body">
+                <!-- Filled by JS -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-brutal-outline" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-brutal" id="btn-import-confirm">
+                    <i class="bi bi-check-lg me-1"></i>Confirmar Importacao
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ADMIN_PREFIX = "{{ admin_prefix }}";
+const GEMINI_ENABLED = {{ 'true' if gemini_enabled else 'false' }};
+const EMPRESAS = {{ empresas_json | safe }};
+const INITIAL_EMPRESA_ID = {{ initial_empresa_id or 'null' }};
+const INITIAL_ROTA_ID = {{ initial_rota_id or 'null' }};
+const INITIAL_HORARIOS = {{ horarios_json | safe }};
+const INITIAL_ROTA_INFO = {{ rota_info_json | safe }};
+
+// ============== STATE ==============
+const state = {
+    empresaId: null,
+    rotaId: null,
+    rotaInfo: null,
+    horarios: { uteis: [], sabado: [], domingo: [] },
+    originalHorarios: null,
+    activeTab: 'uteis',
+    chatHistory: [],
+    pendingGeminiChanges: null,
+    importedData: null,
+    hasUnsavedChanges: false,
+};
+
+// ============== DOM REFS ==============
+const selEmpresa = document.getElementById('sel-empresa');
+const selRota = document.getElementById('sel-rota');
+const btnLoad = document.getElementById('btn-load');
+const mainContent = document.getElementById('main-content');
+const tbody = document.getElementById('horarios-tbody');
+const rotaTitle = document.getElementById('rota-title');
+const unsavedBadge = document.getElementById('unsaved-badge');
+const tableSpinner = document.getElementById('table-spinner');
+
+// ============== INIT ==============
+function init() {
+    // Populate empresa dropdown
+    EMPRESAS.forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.id;
+        opt.textContent = e.nome;
+        selEmpresa.appendChild(opt);
+    });
+
+    // Event listeners
+    selEmpresa.addEventListener('change', onEmpresaChange);
+    selRota.addEventListener('change', onRotaChange);
+    btnLoad.addEventListener('click', loadHorarios);
+    document.getElementById('btn-add-row').addEventListener('click', () => addRow());
+    document.getElementById('btn-save').addEventListener('click', saveHorarios);
+    document.getElementById('btn-export').addEventListener('click', exportXlsx);
+    document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-file').click());
+    document.getElementById('import-file').addEventListener('change', importXlsx);
+    document.getElementById('btn-import-confirm').addEventListener('click', confirmImport);
+
+    // Tab listeners
+    document.querySelectorAll('.tab-brutal .nav-link').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.tab-brutal .nav-link').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            state.activeTab = this.dataset.day;
+            renderTable();
+        });
+    });
+
+    // Chat listeners
+    if (GEMINI_ENABLED) {
+        document.getElementById('btn-chat-send').addEventListener('click', sendGeminiMessage);
+        document.getElementById('chat-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') sendGeminiMessage();
+        });
+    }
+
+    // Beforeunload warning
+    window.addEventListener('beforeunload', e => {
+        if (state.hasUnsavedChanges) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // Load initial data if provided
+    if (INITIAL_ROTA_ID && INITIAL_HORARIOS) {
+        state.rotaId = INITIAL_ROTA_ID;
+        state.rotaInfo = INITIAL_ROTA_INFO;
+        state.horarios = INITIAL_HORARIOS;
+        state.originalHorarios = JSON.parse(JSON.stringify(INITIAL_HORARIOS));
+        if (INITIAL_EMPRESA_ID) {
+            selEmpresa.value = INITIAL_EMPRESA_ID;
+            onEmpresaChange().then(() => { selRota.value = INITIAL_ROTA_ID; });
+        }
+        showEditor();
+    }
+}
+
+// ============== EMPRESA/ROTA SELECTION ==============
+async function onEmpresaChange() {
+    const empresaId = selEmpresa.value;
+    selRota.innerHTML = '<option value="">Carregando...</option>';
+    selRota.disabled = true;
+    btnLoad.disabled = true;
+
+    if (!empresaId) {
+        selRota.innerHTML = '<option value="">Selecione a empresa primeiro</option>';
+        return;
+    }
+
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/rotas-by-empresa/${empresaId}`);
+        const rotas = await resp.json();
+        selRota.innerHTML = '<option value="">Selecione a rota...</option>';
+        rotas.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = r.id;
+            opt.textContent = `${r.numero} - ${r.nome}${r.ativa ? '' : ' (inativa)'}`;
+            selRota.appendChild(opt);
+        });
+        selRota.disabled = false;
+    } catch (e) {
+        selRota.innerHTML = '<option value="">Erro ao carregar rotas</option>';
+    }
+}
+
+function onRotaChange() {
+    btnLoad.disabled = !selRota.value;
+}
+
+// ============== LOAD HORARIOS ==============
+async function loadHorarios() {
+    if (state.hasUnsavedChanges && !confirm('Existem alteracoes nao salvas. Deseja descartar?')) return;
+
+    const rotaId = selRota.value;
+    if (!rotaId) return;
+
+    showSpinner(true);
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/horarios/${rotaId}`);
+        if (!resp.ok) throw new Error('Erro ao carregar');
+        const data = await resp.json();
+
+        state.rotaId = parseInt(rotaId);
+        state.empresaId = parseInt(selEmpresa.value);
+        state.rotaInfo = data.rota;
+        state.horarios = data.horarios;
+        state.originalHorarios = JSON.parse(JSON.stringify(data.horarios));
+        state.hasUnsavedChanges = false;
+        state.pendingGeminiChanges = null;
+        state.chatHistory = [];
+        updateUnsavedBadge();
+
+        showEditor();
+    } catch (e) {
+        alert('Erro ao carregar horarios: ' + e.message);
+    } finally {
+        showSpinner(false);
+    }
+}
+
+function showEditor() {
+    mainContent.style.display = '';
+    if (state.rotaInfo) {
+        rotaTitle.textContent = `${state.rotaInfo.numero} - ${state.rotaInfo.nome} (${state.rotaInfo.empresa_nome})`;
+    }
+    renderTable();
+    // Reset chat
+    if (GEMINI_ENABLED) {
+        document.getElementById('chat-messages').innerHTML =
+            '<div class="text-muted text-center py-3" style="font-size:0.85rem">' +
+            'Descreva as correcoes que deseja fazer.<br>' +
+            'Ex: "altere 06:30 para 06:45 nos dias uteis"</div>';
+    }
+}
+
+// ============== TABLE RENDERING ==============
+function renderTable() {
+    if (state.pendingGeminiChanges) {
+        renderDiffTable();
+        return;
+    }
+    renderEditableTable();
+}
+
+function renderEditableTable() {
+    const items = state.horarios[state.activeTab] || [];
+    tbody.innerHTML = '';
+
+    if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Nenhum horario. Clique em "Adicionar" abaixo.</td></tr>';
+        return;
+    }
+
+    items.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center fw-bold">${idx + 1}</td>
+            <td><input type="time" value="${item.hora || ''}" data-field="hora" data-idx="${idx}" step="60"></td>
+            <td><input type="text" value="${item.observacao || ''}" data-field="observacao" data-idx="${idx}" placeholder="Ex: Saida da Cidade"></td>
+            <td><input type="text" value="${item.nota || ''}" data-field="nota" data-idx="${idx}" placeholder="Ex: EL/EST"></td>
+            <td><button class="btn-remove-row" data-idx="${idx}" title="Remover">&times;</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    // Bind events
+    tbody.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', function() {
+            const idx = parseInt(this.dataset.idx);
+            const field = this.dataset.field;
+            state.horarios[state.activeTab][idx][field] = this.value;
+            markUnsaved();
+        });
+    });
+    tbody.querySelectorAll('.btn-remove-row').forEach(btn => {
+        btn.addEventListener('click', function() {
+            removeRow(parseInt(this.dataset.idx));
+        });
+    });
+}
+
+function renderDiffTable() {
+    const current = state.horarios[state.activeTab] || [];
+    const proposed = state.pendingGeminiChanges[state.activeTab] || [];
+    tbody.innerHTML = '';
+
+    // Build maps by hora for comparison
+    const currentMap = new Map();
+    current.forEach(item => currentMap.set(item.hora, item));
+    const proposedMap = new Map();
+    proposed.forEach(item => proposedMap.set(item.hora, item));
+
+    // Collect all horas in order
+    const allHoras = new Set([
+        ...current.map(i => i.hora),
+        ...proposed.map(i => i.hora),
+    ]);
+    const sortedHoras = [...allHoras].sort();
+
+    // Show legend
+    let legendRow = document.createElement('tr');
+    legendRow.innerHTML = `<td colspan="5" style="padding:0.5rem">
+        <div class="diff-legend">
+            <span class="leg-removed">Removido</span>
+            <span class="leg-added">Adicionado</span>
+            <span class="leg-modified">Modificado</span>
+        </div>
+    </td>`;
+    tbody.appendChild(legendRow);
+
+    let rowNum = 0;
+    sortedHoras.forEach(hora => {
+        const cur = currentMap.get(hora);
+        const prop = proposedMap.get(hora);
+        rowNum++;
+
+        if (cur && !prop) {
+            // REMOVED - red
+            const tr = document.createElement('tr');
+            tr.className = 'gemini-removed';
+            tr.innerHTML = `
+                <td class="text-center fw-bold">${rowNum}</td>
+                <td><input type="time" value="${cur.hora}" disabled step="60"></td>
+                <td><input type="text" value="${cur.observacao || ''}" disabled></td>
+                <td><input type="text" value="${cur.nota || ''}" disabled></td>
+                <td><i class="bi bi-dash-circle text-danger"></i></td>
+            `;
+            tbody.appendChild(tr);
+        } else if (!cur && prop) {
+            // ADDED - green
+            const tr = document.createElement('tr');
+            tr.className = 'gemini-added';
+            tr.innerHTML = `
+                <td class="text-center fw-bold">${rowNum}</td>
+                <td><input type="time" value="${prop.hora}" disabled step="60"></td>
+                <td><input type="text" value="${prop.observacao || ''}" disabled></td>
+                <td><input type="text" value="${prop.nota || ''}" disabled></td>
+                <td><i class="bi bi-plus-circle text-success"></i></td>
+            `;
+            tbody.appendChild(tr);
+        } else if (cur && prop) {
+            const obsChanged = (cur.observacao || '') !== (prop.observacao || '');
+            const notaChanged = (cur.nota || '') !== (prop.nota || '');
+            const horaChanged = cur.hora !== prop.hora;
+            const changed = obsChanged || notaChanged || horaChanged;
+
+            if (changed) {
+                // MODIFIED - yellow with before/after detail
+                const tr = document.createElement('tr');
+                tr.className = 'gemini-highlight';
+                tr.innerHTML = `
+                    <td class="text-center fw-bold">${rowNum}</td>
+                    <td>
+                        ${horaChanged ? `<span class="diff-old">${cur.hora}</span> ` : ''}
+                        <input type="time" value="${prop.hora}" disabled step="60">
+                    </td>
+                    <td>
+                        ${obsChanged ? `<span class="diff-old">${cur.observacao || '(vazio)'}</span><br>` : ''}
+                        <input type="text" value="${prop.observacao || ''}" disabled>
+                    </td>
+                    <td>
+                        ${notaChanged ? `<span class="diff-old">${cur.nota || '(vazio)'}</span><br>` : ''}
+                        <input type="text" value="${prop.nota || ''}" disabled>
+                    </td>
+                    <td><i class="bi bi-pencil text-warning"></i></td>
+                `;
+                tbody.appendChild(tr);
+            } else {
+                // UNCHANGED
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center fw-bold">${rowNum}</td>
+                    <td><input type="time" value="${cur.hora}" disabled step="60"></td>
+                    <td><input type="text" value="${cur.observacao || ''}" disabled></td>
+                    <td><input type="text" value="${cur.nota || ''}" disabled></td>
+                    <td></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+    });
+
+    if (sortedHoras.size === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Nenhuma alteracao proposta.</td></tr>';
+    }
+}
+
+function addRow() {
+    state.horarios[state.activeTab].push({ hora: '', observacao: '', nota: '' });
+    markUnsaved();
+    renderTable();
+    // Focus the new hora input
+    const inputs = tbody.querySelectorAll('input[type="time"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+}
+
+function removeRow(idx) {
+    state.horarios[state.activeTab].splice(idx, 1);
+    markUnsaved();
+    renderTable();
+}
+
+function markUnsaved() {
+    state.hasUnsavedChanges = true;
+    updateUnsavedBadge();
+}
+
+function updateUnsavedBadge() {
+    unsavedBadge.classList.toggle('show', state.hasUnsavedChanges);
+}
+
+// ============== SAVE ==============
+async function saveHorarios() {
+    // Validate
+    for (const dayType of ['uteis', 'sabado', 'domingo']) {
+        for (const item of state.horarios[dayType]) {
+            if (!item.hora || !/^\d{2}:\d{2}$/.test(item.hora)) {
+                alert(`Hora invalida na aba ${dayType}: "${item.hora}". Use formato HH:MM.`);
+                return;
+            }
+        }
+    }
+
+    // Sort each group by hora
+    for (const dayType of ['uteis', 'sabado', 'domingo']) {
+        state.horarios[dayType].sort((a, b) => a.hora.localeCompare(b.hora));
+    }
+
+    showSpinner(true);
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/horarios/${state.rotaId}/save`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state.horarios),
+        });
+        if (!resp.ok) throw new Error('Erro ao salvar');
+        const data = await resp.json();
+
+        state.originalHorarios = JSON.parse(JSON.stringify(state.horarios));
+        state.hasUnsavedChanges = false;
+        state.pendingGeminiChanges = null;
+        updateUnsavedBadge();
+        renderTable();
+
+        const s = data.stats;
+        alert(`Salvo com sucesso!\nAdicoes: ${s.adicoes}\nRemocoes: ${s.remocoes}\nAlteracoes: ${s.alteracoes}`);
+    } catch (e) {
+        alert('Erro ao salvar: ' + e.message);
+    } finally {
+        showSpinner(false);
+    }
+}
+
+// ============== EXCEL EXPORT/IMPORT ==============
+function exportXlsx() {
+    if (!state.rotaId) return;
+    window.location.href = `${ADMIN_PREFIX}/api/horarios/${state.rotaId}/export`;
+}
+
+async function importXlsx(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    showSpinner(true);
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/horarios/${state.rotaId}/import`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!resp.ok) {
+            const err = await resp.json();
+            throw new Error(err.detail || 'Erro na importacao');
+        }
+        const data = await resp.json();
+        state.importedData = data.proposed;
+
+        // Show preview modal
+        showImportPreview(data.proposed, data.diff);
+    } catch (e) {
+        alert('Erro ao importar: ' + e.message);
+    } finally {
+        showSpinner(false);
+        document.getElementById('import-file').value = '';
+    }
+}
+
+function showImportPreview(proposed, diff) {
+    const body = document.getElementById('import-preview-body');
+    let html = `<div class="mb-3">
+        <span class="badge-brutal bg-success text-white me-1">+${diff.adicoes} adicoes</span>
+        <span class="badge-brutal bg-danger text-white me-1">-${diff.remocoes} remocoes</span>
+        <span class="badge-brutal bg-warning me-1">${diff.alteracoes} alteracoes</span>
+    </div>`;
+
+    for (const dayType of ['uteis', 'sabado', 'domingo']) {
+        const label = dayType === 'uteis' ? 'Dias Uteis' : dayType === 'sabado' ? 'Sabado' : 'Domingo/Feriado';
+        const items = proposed[dayType] || [];
+        if (items.length === 0) continue;
+
+        html += `<h6 class="fw-bold text-uppercase mt-3">${label}</h6>`;
+        html += '<table class="table table-sm table-bordered import-diff-table"><thead><tr><th>Hora</th><th>Obs</th><th>Nota</th></tr></thead><tbody>';
+        items.forEach(item => {
+            html += `<tr><td>${item.hora}</td><td>${item.observacao || ''}</td><td>${item.nota || ''}</td></tr>`;
+        });
+        html += '</tbody></table>';
+    }
+
+    body.innerHTML = html;
+    new bootstrap.Modal(document.getElementById('importModal')).show();
+}
+
+async function confirmImport() {
+    if (!state.importedData) return;
+
+    showSpinner(true);
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/horarios/${state.rotaId}/import/confirm`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state.importedData),
+        });
+        if (!resp.ok) throw new Error('Erro ao confirmar');
+        const data = await resp.json();
+
+        state.horarios = JSON.parse(JSON.stringify(state.importedData));
+        state.originalHorarios = JSON.parse(JSON.stringify(state.importedData));
+        state.hasUnsavedChanges = false;
+        state.importedData = null;
+        updateUnsavedBadge();
+        renderTable();
+
+        bootstrap.Modal.getInstance(document.getElementById('importModal')).hide();
+        const s = data.stats;
+        alert(`Importado com sucesso!\nAdicoes: ${s.adicoes}\nRemocoes: ${s.remocoes}\nAlteracoes: ${s.alteracoes}`);
+    } catch (e) {
+        alert('Erro ao confirmar importacao: ' + e.message);
+    } finally {
+        showSpinner(false);
+    }
+}
+
+// ============== DIFF UTILS ==============
+function computeDiffSummary(current, proposed) {
+    let added = 0, removed = 0, modified = 0;
+    const details = [];
+
+    for (const dayType of ['uteis', 'sabado', 'domingo']) {
+        const dayLabel = dayType === 'uteis' ? 'Dias Uteis' : dayType === 'sabado' ? 'Sabado' : 'Domingo';
+        const curItems = current[dayType] || [];
+        const propItems = proposed[dayType] || [];
+        const curMap = new Map(curItems.map(i => [i.hora, i]));
+        const propMap = new Map(propItems.map(i => [i.hora, i]));
+
+        propItems.forEach(p => {
+            const c = curMap.get(p.hora);
+            if (!c) {
+                added++;
+                details.push(`<span style="color:#27ae60">+ ${p.hora} (${dayLabel})</span>`);
+            } else if ((c.observacao || '') !== (p.observacao || '') || (c.nota || '') !== (p.nota || '')) {
+                modified++;
+                details.push(`<span style="color:#e67e22">~ ${p.hora} (${dayLabel})</span>`);
+            }
+        });
+        curItems.forEach(c => {
+            if (!propMap.has(c.hora)) {
+                removed++;
+                details.push(`<span style="color:#c0392b">- ${c.hora} (${dayLabel})</span>`);
+            }
+        });
+    }
+
+    if (added === 0 && removed === 0 && modified === 0) return null;
+
+    let html = `<b>Resumo:</b> `;
+    const parts = [];
+    if (added > 0) parts.push(`<span style="color:#27ae60">+${added}</span>`);
+    if (removed > 0) parts.push(`<span style="color:#c0392b">-${removed}</span>`);
+    if (modified > 0) parts.push(`<span style="color:#e67e22">~${modified}</span>`);
+    html += parts.join(' &middot; ');
+    if (details.length <= 8) {
+        html += '<br>' + details.join('<br>');
+    }
+    html += '<br><small>Veja as alteracoes na tabela ao lado.</small>';
+    return html;
+}
+
+// ============== GEMINI CHAT ==============
+async function sendGeminiMessage() {
+    const input = document.getElementById('chat-input');
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    input.value = '';
+    appendChatMessage('user', msg);
+    state.chatHistory.push({ role: 'user', content: msg });
+
+    // Show loading
+    const loadingId = appendChatMessage('assistant', '<i class="bi bi-three-dots"></i> Pensando...');
+
+    try {
+        const resp = await fetch(`${ADMIN_PREFIX}/api/gemini/horarios-chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                rota_id: state.rotaId,
+                message: msg,
+                current_schedule: state.horarios,
+                history: state.chatHistory.slice(-10),
+            }),
+        });
+        if (!resp.ok) throw new Error('Erro na API');
+        const data = await resp.json();
+
+        // Replace loading message
+        removeChatMessage(loadingId);
+        appendChatMessage('assistant', data.response_text);
+        state.chatHistory.push({ role: 'assistant', content: data.response_text });
+
+        if (data.modified_schedule) {
+            state.pendingGeminiChanges = data.modified_schedule;
+            // Show diff summary in chat
+            const diffSummary = computeDiffSummary(state.horarios, data.modified_schedule);
+            if (diffSummary) {
+                appendChatMessage('assistant', diffSummary);
+            }
+            renderTable();
+            appendGeminiActions();
+        }
+    } catch (e) {
+        removeChatMessage(loadingId);
+        appendChatMessage('assistant', 'Erro: ' + e.message);
+    }
+}
+
+function appendChatMessage(role, text) {
+    const container = document.getElementById('chat-messages');
+    // Remove initial placeholder
+    const placeholder = container.querySelector('.text-muted.text-center');
+    if (placeholder) placeholder.remove();
+
+    const id = 'msg-' + Date.now() + Math.random();
+    const div = document.createElement('div');
+    div.className = `chat-msg ${role}`;
+    div.id = id;
+    div.innerHTML = text;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return id;
+}
+
+function removeChatMessage(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+}
+
+function appendGeminiActions() {
+    const container = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = 'gemini-actions';
+    div.innerHTML = `
+        <button class="btn-brutal" style="background:var(--brutal-cyan)" onclick="applyGeminiChanges()">
+            <i class="bi bi-check-lg me-1"></i>Aplicar
+        </button>
+        <button class="btn-brutal-outline" onclick="rejectGeminiChanges()">
+            <i class="bi bi-x-lg me-1"></i>Rejeitar
+        </button>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+function applyGeminiChanges() {
+    if (!state.pendingGeminiChanges) return;
+    state.horarios = JSON.parse(JSON.stringify(state.pendingGeminiChanges));
+    state.pendingGeminiChanges = null;
+    markUnsaved();
+    renderTable();
+    appendChatMessage('assistant', 'Alteracoes aplicadas na tabela. Clique "Salvar" para confirmar.');
+    // Remove action buttons
+    document.querySelectorAll('.gemini-actions').forEach(el => el.remove());
+}
+
+function rejectGeminiChanges() {
+    state.pendingGeminiChanges = null;
+    renderTable();
+    appendChatMessage('assistant', 'Alteracoes rejeitadas.');
+    document.querySelectorAll('.gemini-actions').forEach(el => el.remove());
+}
+
+// Make functions global for inline onclick
+window.applyGeminiChanges = applyGeminiChanges;
+window.rejectGeminiChanges = rejectGeminiChanges;
+
+// ============== UTILS ==============
+function showSpinner(show) {
+    tableSpinner.classList.toggle('show', show);
+}
+
+// ============== START ==============
+init();
+</script>
+{% endblock %}

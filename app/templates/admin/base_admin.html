@@ -124,6 +124,9 @@
             <div class="d-flex justify-content-between align-items-center">
                 <h1><i class="bi bi-speedometer2 me-2"></i>{% block header %}Dashboard{% endblock %}</h1>
                 <div>
+                    <a href="{{ admin_prefix }}/horarios" class="btn btn-sm btn-brutal-outline text-dark me-2">
+                        <i class="bi bi-pencil-square me-1"></i>Horarios
+                    </a>
                      {% if request.url.path != admin_prefix + '/' %}
                     <a href="{{ admin_prefix }}/" class="btn btn-sm btn-brutal-outline text-dark me-2">
                         <i class="bi bi-arrow-left me-1"></i>Voltar
