@@ -79,20 +79,28 @@ class DiffService:
                 )
                 logger.info(f"Removal detected: {key}")
 
-        # Check for modifications (same day, different observation)
+        # Check for modifications (same day, different observation or nota)
         for key in set(existing_map.keys()) & set(new_map.keys()):
             existing_h = existing_map[key]
             new_h = new_map[key]
 
-            if existing_h.observacao != new_h.get("observacao"):
+            obs_changed = existing_h.observacao != new_h.get("observacao")
+            nota_changed = existing_h.nota != new_h.get("nota")
+
+            if obs_changed or nota_changed:
                 stats["alteracoes"] += 1
+                detalhes_parts = []
+                if obs_changed:
+                    detalhes_parts.append(f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'")
+                if nota_changed:
+                    detalhes_parts.append(f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'")
                 await self._record_change(
                     rota_id=rota_id,
                     tipo=MudancaHorario.TIPO_ALTERACAO,
                     dia_semana=key[0],
                     hora_anterior=key[1],
                     hora_nova=key[1],
-                    detalhes=f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'"
+                    detalhes=" | ".join(detalhes_parts)
                 )
                 logger.info(f"Modification detected: {key}")
 
@@ -138,6 +146,7 @@ class DiffService:
                 dia_semana=h["dia_semana"],
                 hora=datetime.strptime(h["hora"], "%H:%M").time(),
                 observacao=h.get("observacao"),
+                nota=h.get("nota"),
             )
             self.db.add(horario)
 

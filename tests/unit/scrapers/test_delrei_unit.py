@@ -71,11 +71,12 @@ class TestDelReiScraperUnit:
             {'text': 'CENTRO', 'x0': 90, 'top': 10},
             {'text': '/', 'x0': 130, 'top': 10},
             {'text': 'BAIRRO', 'x0': 150, 'top': 10},
-            {'text': 'OBS: FERIADOS NORMAL', 'x0': 10, 'top': 100},
+            {'text': '08:00', 'x0': 10, 'top': 80},
+            {'text': 'FERIADOS NORMAL', 'x0': 10, 'top': 100},
         ]
-        
+
         info = scraper._extract_info_from_pdf(palavras, "100")
-        
+
         assert info['nome'] == 'CENTRO / BAIRRO'
         assert info['origem'] == 'CENTRO'
         assert info['destino'] == 'BAIRRO'
@@ -84,13 +85,14 @@ class TestDelReiScraperUnit:
     def test_extrair_observacoes_blacklist(self, scraper):
         """Test that blacklisted terms are ignored in observations."""
         lines = [
-            "OBS: HORARIO SUJEITO A ALTERACAO", # Should keep
-            "PARA SABER QUAIS OUTRAS LINHAS ATENDEM", # Should ignore
-            "LEGENDA: R: RUA", # Should keep "RUA"
+            "08:00 09:00 10:00",  # Time line (marks end of schedule area)
+            "HORARIO SUJEITO A ALTERACAO", # Should keep
+            "PARA SABER QUAIS OUTRAS LINHAS ATENDEM", # Should ignore (blacklist)
+            "LEGENDA IMPORTANTE SOBRE A ROTA", # Should keep
         ]
-        
+
         obs = scraper._extrair_observacoes(lines)
-        
+
         assert "HORARIO SUJEITO A ALTERACAO" in obs
         assert "PARA SABER QUAIS OUTRAS LINHAS" not in obs
 

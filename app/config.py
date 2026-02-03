@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     scraping_cron_hour: int = 2
     scraping_cron_minute: int = 0
 
+    # Gemini AI
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    gemini_enabled: bool = True
+
     # Admin
     admin_api_key: str = "change-me-in-production"
 

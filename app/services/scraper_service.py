@@ -99,6 +99,7 @@ class ScraperService:
 
             # Process results
             diff_service = DiffService(db)
+            hashes = scrape_result.get("hashes", {})
 
             for rota_data in scrape_result["rotas"]:
                 if not scraper.validate_rota(rota_data):
@@ -106,6 +107,13 @@ class ScraperService:
 
                 # Find or create route
                 rota = await self._find_or_create_rota(db, empresa.id, rota_data)
+
+                # Check content hash - skip if unchanged
+                new_hash = hashes.get(rota_data["numero"])
+                if new_hash and rota.content_hash == new_hash:
+                    logger.info(f"Route {rota_data['numero']} unchanged (hash match), skipping")
+                    continue
+
                 result["rotas_updated"] += 1
 
                 # Update schedules if available
@@ -117,7 +125,7 @@ class ScraperService:
                         if not rota.ativa:
                             rota.ativa = True
                             result["rotas_updated"] += 1
-                        
+
                         stats = await diff_service.compare_and_update_horarios(rota.id, valid_horarios)
                         result["horarios_updated"] += stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
                     else:
@@ -129,6 +137,10 @@ class ScraperService:
                     if rota.ativa:
                         rota.ativa = False
                         result["rotas_updated"] += 1
+
+                # Update content hash
+                if new_hash:
+                    rota.content_hash = new_hash
 
             # Update empresa timestamp
             empresa.ultima_atualizacao = datetime.utcnow()

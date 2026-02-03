@@ -40,3 +40,21 @@ OBSERVATION_BLACKLIST = [
     "ACESSE O LINK",
     "CONSULTE OS HORÁRIOS",
 ]
+
+# Note detection tolerances (for inline time annotations like "EL/EST")
+PDF_NOTE_Y_TOLERANCE = 5   # Max vertical distance to consider same line
+PDF_NOTE_X_MAX_DISTANCE = 80  # Max horizontal distance to the right of a time
+
+# Words to ignore when looking for inline notes (headers, labels, etc.)
+NOTE_IGNORE_WORDS = (
+    HEADER_SEG_SEX + HEADER_SABADO + HEADER_DOMINGO +
+    LABEL_SAIDA +
+    ['SAÍDA', 'SAIDA', 'DA', 'DO', 'DE', 'E', 'A', 'À',
+     'CIDADE', 'TREVO', 'BAIRRO', 'FERIADO', 'FERIADOS',
+     'LINHA', 'HORÁRIO', 'HORARIO', 'QUADRO', 'OBS', 'OBS.',
+     'TEL', 'TELS', 'SITE', 'EMAIL', 'WWW', 'LEGENDAS:',
+     'LEGENDA:', 'LEGENDA', 'LEGENDAS']
+)
+
+# Footer markers that indicate end of useful legend content
+FOOTER_MARKERS = ['TEL', 'TELS', 'SITE', 'WWW', '@', '.COM', 'E-MAIL']

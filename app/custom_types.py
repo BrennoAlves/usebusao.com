@@ -26,6 +26,7 @@ class ScrapeResult(TypedDict):
     """Result from a scraping operation."""
     rotas: list[RotaScrapedData]
     horarios: dict[str, list[HorarioScrapedData]]
+    hashes: dict[str, str]
     errors: list[str]
     started_at: NotRequired[str]
     finished_at: NotRequired[str]
