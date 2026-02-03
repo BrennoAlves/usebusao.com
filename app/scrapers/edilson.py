@@ -1,8 +1,7 @@
-from datetime import datetime
 from typing import Any
-from ..custom_types import RotaScrapedData, HorarioScrapedData, ScrapeResult
+from ..custom_types import RotaScrapedData, HorarioScrapedData
 from bs4 import BeautifulSoup
-from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
+from .playwright_base import PlaywrightBaseScraper
 import re
 
 class EdilsonScraper(PlaywrightBaseScraper):
@@ -45,11 +44,25 @@ class EdilsonScraper(PlaywrightBaseScraper):
             # Determine route type based on tab ID or name
             is_santa_cruz = target_id == 'scz'
 
+            # Determine origin/destination from route name
+            if name.startswith("Tiradentes"):
+                origem = "Tiradentes"
+                destino = "São João Del Rei"
+            elif name.startswith("São João"):
+                origem = "São João Del Rei"
+                destino = "Tiradentes"
+            elif is_santa_cruz:
+                origem = "Santa Cruz de Minas"
+                destino = "São João Del Rei"
+            else:
+                origem = None
+                destino = None
+
             rota: RotaScrapedData = {
                 "numero": str(route_number) if route_number else "",
                 "nome": name,
-                "origem": "Tiradentes" if "Tiradentes" in name and name.startswith("Tiradentes") else "São João Del Rei" if "São João" in name and name.startswith("São João") else "Desconhecido",
-                "destino": "São João Del Rei" if "São João" in name and name.endswith("Del Rei") else "Tiradentes" if "Tiradentes" in name and name.endswith("Tiradentes") else "Desconhecido",
+                "origem": origem,
+                "destino": destino,
                 "tipo": "intermunicipal",
                 "url": self.base_url,
                 "meta": {  # type: ignore[typeddict-unknown-key]
@@ -85,127 +98,144 @@ class EdilsonScraper(PlaywrightBaseScraper):
             self.logger.warning(f"Panel for route {rota_data['numero']} ({tab_id}) not found")
             return []
 
-        # Find rows in the table
-        # Structure seems to be: table > tbody > tr
-        # Headers: table > thead > tr > th (Segunda a Sexta, Sábado, Domingo)
-        
-        table = panel.find('table')
-        if not table:
-             return []
-             
+        # Parse ALL tables in the panel (some routes have a second table
+        # with daily departures like "05:20 Diário")
+        tables = panel.find_all('table')
+        if not tables:
+            return []
+
         if meta.get("type") == "santa_cruz":
-            return self._parse_santa_cruz(table)
+            return self._parse_santa_cruz(tables[0])
 
-        # Standard Weekly Format (Seg-Sex, Sab, Dom)
-        headers = [th.get_text(strip=True).lower() for th in table.find_all('th')]
-        col_map = {}
-        for idx, header in enumerate(headers):
-            if 'sexta' in header:
-                col_map[idx] = [0, 1, 2, 3, 4] # Seg-Sex
-            elif 'sábado' in header or 'sabado' in header:
-                col_map[idx] = [5]
-            elif 'domingo' in header:
-                col_map[idx] = [6] # Dom/Feriado usually
+        for table in tables:
+            headers = [th.get_text(strip=True).lower() for th in table.find_all('th')]
 
-        tbody = table.find('tbody')
-        rows = tbody.find_all('tr') if tbody else []
-        
-        for row in rows:
-            cells = row.find_all('td')
-            for idx, cell in enumerate(cells):
-                if idx not in col_map:
-                    continue
-                
-                content = cell.get_text(" ", strip=True) # Get text with spaces for tags
-                if not content or content == "-":
-                    continue
-                
-                # Extract time and observation
-                time_match = re.search(r'(\d{2}:\d{2})', content)
-                if not time_match:
-                    continue
-                
-                hora = time_match.group(1)
-                obs_text = content.replace(hora, "").strip()
-                
-                tag = cell.find('span', class_='tag')
-                if tag:
-                    tag_text = tag.get_text(strip=True)
-                    if tag_text not in obs_text:
-                         obs_text = (obs_text + " " + tag_text).strip()
+            # Detect table type by headers
+            col_map = {}
+            is_daily_table = False
 
-                # Normalize observation to be friendly "Via X"
-                final_obs = None
-                
-                if obs_text:
-                    clean_obs = obs_text.lower()
-                    
-                    # If it's just "direto", maybe keep it as is or uppercase
-                    # If it's "Mococa", make it "Via Mococa"
-                    
-                    if 'mococa' in clean_obs: 
-                        final_obs = "Via Mococa"
-                        if 'direto' in clean_obs: final_obs += " (Direto)"
-                    elif 'iago' in clean_obs: 
-                        final_obs = "Via Iago"
-                    elif 'rodoviária' in clean_obs or 'rodoviaria' in clean_obs: 
-                        final_obs = "Via Rodoviária"
-                    elif 's. cruz' in clean_obs or 'santa cruz' in clean_obs:
-                        final_obs = obs_text # Keep original for Santa Cruz references in standard lines
-                    else:
-                        final_obs = obs_text # Default to whatever text is there
-                
-                for dia in col_map[idx]:
-                    horario: HorarioScrapedData = {
-                        "dia_semana": dia,
-                        "hora": hora,
-                        "observacao": final_obs,
-                        "nota": None,
-                    }
-                    if horario not in horarios:
-                        horarios.append(horario)
+            for idx, header in enumerate(headers):
+                if 'sexta' in header:
+                    col_map[idx] = [0, 1, 2, 3, 4]
+                elif 'sábado' in header or 'sabado' in header:
+                    col_map[idx] = [5]
+                elif 'domingo' in header:
+                    col_map[idx] = [6]
+                elif 'horário' in header or 'horario' in header:
+                    col_map[idx] = []  # placeholder, days resolved per-row
+                    is_daily_table = True
+
+            tbody = table.find('tbody')
+            rows = tbody.find_all('tr') if tbody else []
+
+            for row in rows:
+                cells = row.find_all('td')
+
+                if is_daily_table:
+                    # "Horário / Observação" format — resolve days from obs
+                    self._parse_daily_row(cells, headers, horarios)
+                    continue
+
+                for idx, cell in enumerate(cells):
+                    if idx not in col_map:
+                        continue
+
+                    content = cell.get_text(" ", strip=True)
+                    if not content or content == "-":
+                        continue
+
+                    time_match = re.search(r'(\d{2}:\d{2})', content)
+                    if not time_match:
+                        continue
+
+                    hora = time_match.group(1)
+                    obs_text = content.replace(hora, "").strip()
+
+                    tag = cell.find('span', class_='tag')
+                    if tag:
+                        tag_text = tag.get_text(strip=True)
+                        if tag_text not in obs_text:
+                            obs_text = (obs_text + " " + tag_text).strip()
+
+                    final_obs = self._normalizar_obs(obs_text)
+
+                    for dia in col_map[idx]:
+                        horario: HorarioScrapedData = {
+                            "dia_semana": dia,
+                            "hora": hora,
+                            "observacao": final_obs
+                        }
+                        if horario not in horarios:
+                            horarios.append(horario)
 
         return horarios
 
-    async def scrape_all(self) -> ScrapeResult:
-        """Override to compute content hash from the HTML page."""
-        result: ScrapeResult = {
-            "rotas": [],
-            "horarios": {},
-            "hashes": {},
-            "errors": [],
-            "started_at": datetime.utcnow().isoformat(),
-        }
+    def _parse_daily_row(self, cells: list, headers: list[str], horarios: list):
+        """Parse a row from a Horário/Observação table (daily departures)."""
+        hora_text = None
+        obs_text = ""
 
-        try:
-            html = await self.fetch_page(self.base_url, self.get_wait_selector())
-            content_hash = self.compute_hash(html.encode("utf-8"))
+        for idx, cell in enumerate(cells):
+            header = headers[idx] if idx < len(headers) else ""
+            text = cell.get_text(strip=True)
 
-            rotas = await self.parse_rotas(html)
-            result["rotas"] = rotas
+            if 'horário' in header or 'horario' in header:
+                hora_text = text
+            elif 'observa' in header or 'obs' in header:
+                obs_text = text
 
-            self.logger.info(f"Found {len(rotas)} routes")
+        if not hora_text:
+            return
 
-            for rota in rotas:
-                url = rota.get("url")
-                if url:
-                    try:
-                        horarios = await self.parse_horarios(html, rota)
-                        result["horarios"][rota["numero"]] = horarios
-                        result["hashes"][rota["numero"]] = content_hash
-                        self.logger.info(f"Route {rota['numero']}: {len(horarios)} schedules")
-                    except PlaywrightScraperError as e:
-                        error_msg = f"Error scraping route {rota['numero']}: {e}"
-                        self.logger.error(error_msg)
-                        result["errors"].append(error_msg)
+        time_match = re.search(r'(\d{2}:\d{2})', hora_text)
+        if not time_match:
+            return
 
-        except PlaywrightScraperError as e:
-            error_msg = f"Error scraping main page: {e}"
-            self.logger.error(error_msg)
-            result["errors"].append(error_msg)
+        hora = time_match.group(1)
+        obs_clean = obs_text.lower()
 
-        result["finished_at"] = datetime.utcnow().isoformat()
-        return result
+        # Determine days from observation
+        if 'diário' in obs_clean or 'diario' in obs_clean:
+            dias = [0, 1, 2, 3, 4, 5, 6]
+        elif 'seg' in obs_clean and 'sex' in obs_clean:
+            dias = [0, 1, 2, 3, 4]
+        elif 'sab' in obs_clean or 'sáb' in obs_clean:
+            dias = [5]
+        elif 'dom' in obs_clean:
+            dias = [6]
+        else:
+            dias = [0, 1, 2, 3, 4, 5, 6]
+
+        for dia in dias:
+            horario: HorarioScrapedData = {
+                "dia_semana": dia,
+                "hora": hora,
+            }
+            if horario not in horarios:
+                horarios.append(horario)
+
+    def _normalizar_obs(self, obs_text: str) -> str | None:
+        """Normalize observation text to friendly format."""
+        if not obs_text:
+            return None
+
+        clean_obs = obs_text.lower()
+
+        if 'mococa' in clean_obs:
+            final_obs = "Via Mococa"
+            if 'direto' in clean_obs:
+                final_obs += " (Direto)"
+            return final_obs
+        elif 'iago' in clean_obs:
+            return "Via Iago"
+        elif 'rodoviária' in clean_obs or 'rodoviaria' in clean_obs:
+            return "Via Rodoviária"
+        elif 's. cruz' in clean_obs or 'santa cruz' in clean_obs:
+            return obs_text
+        elif 'direto' in clean_obs:
+            return "Direto"
+        else:
+            return obs_text
 
     def _parse_santa_cruz(self, table) -> list[HorarioScrapedData]:
         """Helper to parse Santa Cruz specific table format"""
@@ -262,10 +292,9 @@ class EdilsonScraper(PlaywrightBaseScraper):
                 horario: HorarioScrapedData = {
                     "dia_semana": dia,
                     "hora": hora,
-                    "observacao": final_obs,
-                    "nota": None,
+                    "observacao": final_obs
                 }
                 if horario not in horarios:
                     horarios.append(horario)
-
+            
         return horarios

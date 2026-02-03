@@ -17,16 +17,10 @@ import asyncio
 
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 from .constants import (
-    PDF_NOTE_Y_TOLERANCE,
-    PDF_NOTE_X_MAX_DISTANCE,
-    NOTE_IGNORE_WORDS,
+    ANNOTATION_X_MAX_GAP,
+    ANNOTATION_Y_TOLERANCE,
     OBSERVATION_BLACKLIST,
-    FOOTER_MARKERS,
 )
-# Reuse utility logic from delrei if possible, otherwise duplicate/refactor.
-# Since we can't easily import private methods, I will copy the PDF logic for now 
-# and potentially refactor into a shared utility later if the user approves.
-# For now, copying is safer to avoid breaking delrei.py.
 
 class DKNScraper(PlaywrightBaseScraper):
     """
@@ -134,7 +128,6 @@ class DKNScraper(PlaywrightBaseScraper):
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
-            "hashes": {},
             "errors": [],
             "started_at": datetime.utcnow().isoformat(),
         }
@@ -152,18 +145,15 @@ class DKNScraper(PlaywrightBaseScraper):
                 pdf_url = rota.get("url")
                 if pdf_url:
                     try:
-                        # Download PDF and compute hash
-                        pdf_bytes = await self._download_pdf(pdf_url)
-                        content_hash = self.compute_hash(pdf_bytes)
-
-                        # Parse horarios from downloaded bytes
-                        horarios = await self._parse_pdf_horarios_from_bytes(pdf_bytes, rota)
+                        # Pass empty string for html since we're parsing PDF via httpx in parse_horarios
+                        # Note: parse_horarios calls _parse_pdf_horarios which does the download
+                        horarios = await self.parse_horarios("", rota)
                         result["horarios"][rota["numero"]] = horarios
-                        result["hashes"][rota["numero"]] = content_hash
 
+                        # Update route name if extracted from PDF
                         if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
                             self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
-
+                        
                         # Small delay
                         await asyncio.sleep(0.5)
 
@@ -184,22 +174,19 @@ class DKNScraper(PlaywrightBaseScraper):
         result["finished_at"] = datetime.utcnow().isoformat()
         return result
 
-    async def _download_pdf(self, pdf_url: str) -> bytes:
-        """Download a PDF and return raw bytes."""
+    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
+        """Download and parse a PDF schedule using pdfplumber."""
+        # COPY OF LOGIC FROM DELREI SCRAPER
+        # I am duplicating it here to ensure DKN works independently.
+        # If the user wants a shared utility, we can refactor later.
+        import pdfplumber
+
         self.logger.info(f"Downloading PDF: {pdf_url}")
+
         async with httpx.AsyncClient(timeout=30) as client:
             response = await client.get(pdf_url)
             response.raise_for_status()
-            return response.content
-
-    async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
-        """Download and parse a PDF schedule (legacy wrapper)."""
-        pdf_bytes = await self._download_pdf(pdf_url)
-        return await self._parse_pdf_horarios_from_bytes(pdf_bytes, rota_data)
-
-    async def _parse_pdf_horarios_from_bytes(self, pdf_bytes: bytes, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
-        """Parse a PDF schedule from bytes using pdfplumber."""
-        import pdfplumber
+            pdf_bytes = response.content
 
         horarios: list[HorarioScrapedData] = []
 
@@ -237,17 +224,12 @@ class DKNScraper(PlaywrightBaseScraper):
                 if pdf_info["descricao"]:
                     rota_data["descricao"] = pdf_info["descricao"]
                 if pdf_info["observacoes"]:
-                    rota_data["observacoes"] = await self._processar_observacoes_gemini(
-                        pdf_info["observacoes"], rota_data["numero"]
-                    )
+                    rota_data["observacoes"] = pdf_info["observacoes"]
 
                 # Extract times
                 dias_uteis = [0, 1, 2, 3, 4]
                 sabado = [5]
                 domingo_feriado = [6]
-
-                # Two-pass: build index for note detection
-                notas_index = self._build_notas_index(palavras)
 
                 for p in palavras:
                     texto = p['text']
@@ -272,15 +254,17 @@ class DKNScraper(PlaywrightBaseScraper):
                         else:
                             dias = domingo_feriado
 
-                        nota = self._find_nota_for_time(p, notas_index)
+                        # Check for annotation adjacent to this time
+                        nota = self._encontrar_nota_adjacente(p, palavras)
 
                         for dia in dias:
                             horario: HorarioScrapedData = {
                                 "dia_semana": dia,
                                 "hora": hora,
                                 "observacao": obs,
-                                "nota": nota,
                             }
+                            if nota:
+                                horario["nota"] = nota
                             if horario not in horarios:
                                 horarios.append(horario)
 
@@ -288,7 +272,36 @@ class DKNScraper(PlaywrightBaseScraper):
         return horarios
 
     # --- Helper methods copied from DelReiScraper ---
-    
+
+    def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
+        """
+        Find annotation text adjacent to a time word in the PDF.
+
+        Looks for non-time words to the right of the time word on the same Y line.
+        """
+        hora_x1 = palavra_hora['x1']
+        hora_top = palavra_hora['top']
+
+        candidatos = []
+        for p in todas_palavras:
+            if p is palavra_hora:
+                continue
+            if abs(p['top'] - hora_top) > ANNOTATION_Y_TOLERANCE:
+                continue
+            gap = p['x0'] - hora_x1
+            if gap < 0 or gap > ANNOTATION_X_MAX_GAP:
+                continue
+            if re.match(r'^\d{2}:\d{2}$', p['text']):
+                continue
+            candidatos.append(p)
+
+        if not candidatos:
+            return None
+
+        candidatos.sort(key=lambda p: p['x0'])
+        nota = " ".join(c['text'] for c in candidatos).strip()
+        return nota if nota else None
+
     def _detectar_colunas(self, palavras: list, centro_x: float) -> list[dict]:
         """
         Detect column boundaries dynamically from PDF headers.
@@ -330,35 +343,15 @@ class DKNScraper(PlaywrightBaseScraper):
             return []
 
         colunas = []
-        
-        # Check if we have paired headers (indicating two sides)
-        has_pairs = (
-            len(cabecalhos['seg_sex']) >= 2 or
-            len(cabecalhos['sabado']) >= 2 or
-            len(cabecalhos['domingo']) >= 2
-        )
 
-        if has_pairs:
-            seg_sorted = sorted(cabecalhos['seg_sex'])
-            sab_sorted = sorted(cabecalhos['sabado'])
-            dom_sorted = sorted(cabecalhos['domingo'])
+        # Always split by page center to determine left/right side
+        seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
+        sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
+        dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
 
-            seg_esq = [seg_sorted[0]] if seg_sorted else []
-            seg_dir = [seg_sorted[1]] if len(seg_sorted) > 1 else []
-
-            sab_esq = [sab_sorted[0]] if sab_sorted else []
-            sab_dir = [sab_sorted[1]] if len(sab_sorted) > 1 else []
-
-            dom_esq = [dom_sorted[0]] if dom_sorted else []
-            dom_dir = [dom_sorted[1]] if len(dom_sorted) > 1 else []
-        else:
-            seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
-            sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
-            dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
-
-            seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
-            sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
-            dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
+        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
+        sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
+        dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
 
         # Build column definitions for left side
         if seg_esq or sab_esq or dom_esq:
@@ -428,68 +421,6 @@ class DKNScraper(PlaywrightBaseScraper):
 
         return melhor
 
-    def _build_notas_index(self, palavras: list) -> dict[int, list[dict]]:
-        """Build an index of candidate note words grouped by Y-position bucket."""
-        ignore_upper = {w.upper() for w in NOTE_IGNORE_WORDS}
-        index: dict[int, list[dict]] = {}
-
-        for p in palavras:
-            texto = p['text']
-            if re.match(r'^\d{2}:\d{2}$', texto):
-                continue
-            if re.match(r'^\d+$', texto):
-                continue
-            if len(texto) <= 1:
-                continue
-            if texto.upper() in ignore_upper:
-                continue
-
-            y_bucket = int(round(p['top']))
-            if y_bucket not in index:
-                index[y_bucket] = []
-            index[y_bucket].append(p)
-
-        return index
-
-    def _find_nota_for_time(self, time_word: dict, notas_index: dict[int, list[dict]]) -> str | None:
-        """Find an inline note annotation next to a time word."""
-        time_y = time_word['top']
-        time_x_end = time_word['x1']
-
-        candidates = []
-        y_center = int(round(time_y))
-        for y_offset in range(-PDF_NOTE_Y_TOLERANCE, PDF_NOTE_Y_TOLERANCE + 1):
-            bucket = y_center + y_offset
-            if bucket in notas_index:
-                for w in notas_index[bucket]:
-                    if w['x0'] <= time_x_end:
-                        continue
-                    if w['x0'] - time_x_end > PDF_NOTE_X_MAX_DISTANCE:
-                        continue
-                    if abs(w['top'] - time_y) > PDF_NOTE_Y_TOLERANCE:
-                        continue
-                    candidates.append(w)
-
-        if not candidates:
-            return None
-
-        candidates.sort(key=lambda w: w['x0'])
-        nota = " ".join(c['text'] for c in candidates).strip()
-        return nota if nota else None
-
-    async def _processar_observacoes_gemini(self, texto_bruto: str, numero_rota: str) -> str | None:
-        """Process raw observations through Gemini, with fallback to raw text."""
-        try:
-            from ..services.gemini_service import GeminiService
-            gemini = GeminiService()
-            result = await gemini.processar_observacoes(texto_bruto)
-            if result:
-                self.logger.info(f"Route {numero_rota}: Observations processed by Gemini")
-                return result
-        except Exception as e:
-            self.logger.warning(f"Route {numero_rota}: Gemini processing failed ({e}), using raw text")
-        return texto_bruto
-
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:
         info: dict[str, str | None] = {
             "nome": None,
@@ -543,27 +474,55 @@ class DKNScraper(PlaywrightBaseScraper):
                 info["origem"] = parts[0].strip()
                 info["destino"] = parts[1].strip()
         
-        # Extract observations: capture full legends region
-        last_time_idx = -1
-        for i, linha in enumerate(linhas):
-            if re.search(r'\d{2}:\d{2}', linha):
-                last_time_idx = i
+        # Look for observation patterns and legend sections
+        observacoes = []
+        dentro_legenda = False
 
-        if last_time_idx >= 0:
-            legend_lines = []
-            for i in range(last_time_idx + 1, len(linhas)):
-                linha_clean = linhas[i].strip()
-                if not linha_clean or len(linha_clean) < 5:
-                    continue
-                linha_upper = linha_clean.upper()
-                if any(marker in linha_upper for marker in FOOTER_MARKERS):
-                    break
-                if any(phrase in linha_upper for phrase in OBSERVATION_BLACKLIST):
-                    continue
-                legend_lines.append(linha_clean)
+        schedule_terms = [
+            'SEG A SEX', 'SEGUNDA', 'SÁBADO', 'SABADO', 'DOMINGO',
+            'SAÍDA DA', 'SAIDA DA', 'SAÍDA DO', 'SAIDA DO', 'FERIADO'
+        ]
 
-            if legend_lines:
-                info["observacoes"] = "\n".join(legend_lines)
+        for linha in linhas:
+            linha_clean = linha.strip()
+            if not linha_clean or len(linha_clean) < 3:
+                continue
+
+            linha_upper = linha_clean.upper()
+
+            if dentro_legenda:
+                if any(term in linha_upper for term in schedule_terms):
+                    dentro_legenda = False
+                    continue
+                if re.match(r'^[\d:\s]+$', linha_clean):
+                    dentro_legenda = False
+                    continue
+
+                conteudo = linha_clean.lstrip(' :.;-').strip()
+                if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+                    continue
+                if len(conteudo) > 3:
+                    observacoes.append(conteudo)
+                continue
+
+            match_obs = re.search(
+                r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDAS?|ATEN[ÇC][ÃA]O)[:\.]?\s*(.*)',
+                linha_clean, re.IGNORECASE
+            )
+            if match_obs:
+                dentro_legenda = True
+                conteudo = match_obs.group(2).strip()
+                conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
+                conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
+                conteudo = conteudo.lstrip(' :.;-').strip()
+
+                if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+                    continue
+                if len(conteudo) > 3:
+                    observacoes.append(conteudo)
+
+        if observacoes:
+            info["observacoes"] = " | ".join(observacoes)
 
         return info
 

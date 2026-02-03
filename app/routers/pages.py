@@ -99,8 +99,7 @@ def _agrupar_horarios_tabela(horarios, rota=None):
         entry = {"hora": hora_str, "nota": nota}
 
         # Avoid duplicates (check by hora)
-        existing_horas = [e["hora"] for e in resultado[direcao][periodo]]
-        if hora_str not in existing_horas:
+        if not any(e["hora"] == hora_str for e in resultado[direcao][periodo]):
             resultado[direcao][periodo].append(entry)
 
     # Sort each list by hora

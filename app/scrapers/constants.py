@@ -30,6 +30,11 @@ SKIP_LINE_TERMS = [
 ]
 
 # Terms to blacklist from observations
+# Annotation detection (notes adjacent to times in PDFs)
+ANNOTATION_X_MAX_GAP = 5   # Max horizontal distance (PDF points) between time and annotation
+ANNOTATION_Y_TOLERANCE = 3  # Vertical tolerance for same-line detection
+
+# Terms to blacklist from observations
 OBSERVATION_BLACKLIST = [
     "PARA SABER QUAIS OUTRAS LINHAS",
     "ACESSE O LINK",
