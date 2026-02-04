@@ -32,8 +32,10 @@ from .constants import (
     LABEL_SAIDA,
     SKIP_LINE_TERMS,
     OBSERVATION_BLACKLIST,
-    ANNOTATION_X_MAX_GAP,
-    ANNOTATION_Y_TOLERANCE,
+    FOOTER_MARKERS,
+    PDF_NOTE_X_MAX_DISTANCE,
+    PDF_NOTE_Y_TOLERANCE,
+    NOTE_IGNORE_WORDS,
 )
 
 
@@ -170,11 +172,17 @@ class DelReiScraper(PlaywrightBaseScraper):
                 largura_pagina = pdf.pages[0].width
                 centro_x = largura_pagina / 2
 
-                # Collect words from ALL pages
+                # Collect words from ALL pages with Y offset to keep
+                # coordinates monotonically increasing across pages
                 todas_palavras = []
+                page_y_offset = 0
                 for pagina in pdf.pages:
                     palavras_pagina = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
+                    for p in palavras_pagina:
+                        p['top'] += page_y_offset
+                        p['bottom'] += page_y_offset
                     todas_palavras.extend(palavras_pagina)
+                    page_y_offset += pagina.height
 
                 self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
@@ -272,33 +280,31 @@ class DelReiScraper(PlaywrightBaseScraper):
         """
         Find annotation text adjacent to a time word in the PDF.
 
-        Looks for non-time words to the right of the time word on the same Y line.
-        Returns the concatenated annotation text, or None if no annotation found.
+        Looks for non-time, non-header words to the right of the time word
+        on the same Y line. Returns the concatenated annotation text, or None.
         """
         hora_x1 = palavra_hora['x1']  # right edge of time word
         hora_top = palavra_hora['top']
 
-        # Collect candidate words: same line, to the right, not a time
         candidatos = []
         for p in todas_palavras:
             if p is palavra_hora:
                 continue
-            # Must be on the same line (within Y tolerance)
-            if abs(p['top'] - hora_top) > ANNOTATION_Y_TOLERANCE:
+            if abs(p['top'] - hora_top) > PDF_NOTE_Y_TOLERANCE:
                 continue
-            # Must be to the right and close
             gap = p['x0'] - hora_x1
-            if gap < 0 or gap > ANNOTATION_X_MAX_GAP:
+            if gap < 0 or gap > PDF_NOTE_X_MAX_DISTANCE:
                 continue
-            # Must not be a time itself
             if re.match(r'^\d{2}:\d{2}$', p['text']):
+                continue
+            # Skip known header/label words
+            if p['text'].upper() in NOTE_IGNORE_WORDS:
                 continue
             candidatos.append(p)
 
         if not candidatos:
             return None
 
-        # Sort by x position and join
         candidatos.sort(key=lambda p: p['x0'])
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
@@ -602,24 +608,36 @@ class DelReiScraper(PlaywrightBaseScraper):
         return dados
 
     def _extrair_observacoes(self, linhas: list[str]) -> str | None:
-        """Find observations and legend sections in text lines."""
-        observacoes = []
-        dentro_legenda = False
+        """Extract observations from the legend region of the PDF.
 
-        # Terms that signal end of legend section
+        Uses a two-phase approach:
+        1. Keyword-triggered legends BEFORE schedule times (OBS, LEGENDA, etc.)
+        2. Region-based: ALL lines AFTER the last schedule time until footer markers
+        """
         schedule_terms = [
             'SEG A SEX', 'SEGUNDA', 'SÁBADO', 'SABADO', 'DOMINGO',
             'SAÍDA DA', 'SAIDA DA', 'SAÍDA DO', 'SAIDA DO', 'FERIADO'
         ]
 
-        for linha in linhas:
+        # Phase 1: Find the last line containing a time (HH:MM)
+        last_time_idx = -1
+        for i, linha in enumerate(linhas):
+            if re.search(r'\d{2}:\d{2}', linha):
+                last_time_idx = i
+
+        # Phase 2: Keyword-triggered observations BEFORE schedule times
+        keyword_obs = []
+        dentro_legenda = False
+
+        for i, linha in enumerate(linhas):
+            if i > last_time_idx and last_time_idx >= 0:
+                break
+
             linha_clean = linha.strip()
             if not linha_clean or len(linha_clean) < 3:
                 continue
-
             linha_upper = linha_clean.upper()
 
-            # Check if we hit schedule data (stop legend capture)
             if dentro_legenda:
                 if any(term in linha_upper for term in schedule_terms):
                     dentro_legenda = False
@@ -627,16 +645,13 @@ class DelReiScraper(PlaywrightBaseScraper):
                 if re.match(r'^[\d:\s]+$', linha_clean):
                     dentro_legenda = False
                     continue
-
-                # Continuation line of legend section
                 conteudo = linha_clean.lstrip(' :.;-').strip()
                 if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
                     continue
                 if len(conteudo) > 3:
-                    observacoes.append(conteudo)
+                    keyword_obs.append(conteudo)
                 continue
 
-            # Detect start of legend/observation section
             match_obs = re.search(
                 r'^\s*(OBS|OBSERVA[ÇC][ÃA]O|NOTA|LEGENDAS?|ATEN[ÇC][ÃA]O)[:\.]?\s*(.*)',
                 linha_clean, re.IGNORECASE
@@ -647,10 +662,37 @@ class DelReiScraper(PlaywrightBaseScraper):
                 conteudo = re.sub(r'^[SR][:\.]\s*', '', conteudo, flags=re.IGNORECASE)
                 conteudo = re.sub(r'^(ERVA\w*|VA\w*)[:\.]?\s*', '', conteudo, flags=re.IGNORECASE)
                 conteudo = conteudo.lstrip(' :.;-').strip()
+                if conteudo and len(conteudo) > 3:
+                    if not any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+                        keyword_obs.append(conteudo)
 
-                if any(phrase in conteudo.upper() for phrase in OBSERVATION_BLACKLIST):
+        # Phase 3: Region-based — all lines AFTER last time until footer markers
+        observacoes = list(keyword_obs)
+
+        if last_time_idx >= 0:
+            for i in range(last_time_idx + 1, len(linhas)):
+                linha_clean = linhas[i].strip()
+                if not linha_clean or len(linha_clean) < 3:
                     continue
 
+                linha_upper = linha_clean.upper()
+
+                # Stop at footer markers (phone, email, website)
+                if any(marker in linha_upper for marker in FOOTER_MARKERS):
+                    break
+
+                if any(phrase in linha_upper for phrase in OBSERVATION_BLACKLIST):
+                    continue
+
+                # Skip pure time lines
+                if re.match(r'^[\d:\s]+$', linha_clean):
+                    continue
+
+                # Skip schedule header terms (shouldn't appear after times, but safety)
+                if any(term in linha_upper for term in schedule_terms):
+                    continue
+
+                conteudo = linha_clean.lstrip(' :.;-').strip()
                 if len(conteudo) > 3:
                     observacoes.append(conteudo)
 

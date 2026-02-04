@@ -13,6 +13,7 @@ from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
 from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
 from .diff import DiffService
+from .gemini_service import GeminiService
 
 logger = get_logger()
 
@@ -101,6 +102,7 @@ class ScraperService:
 
             # Process results
             diff_service = DiffService(db)
+            gemini_service = GeminiService()
             hashes = scrape_result.get("hashes", {})
 
             for rota_data in scrape_result["rotas"]:
@@ -115,6 +117,19 @@ class ScraperService:
                 if new_hash and rota.content_hash == new_hash:
                     logger.info(f"Route {rota_data['numero']} unchanged (hash match), skipping")
                     continue
+
+                # Process raw observations through Gemini for cleaning
+                raw_obs = rota_data.get("observacoes")
+                if raw_obs:
+                    try:
+                        processed_obs = await gemini_service.processar_observacoes(raw_obs)
+                        if processed_obs:
+                            rota.observacoes = processed_obs
+                    except Exception as e:
+                        logger.warning(
+                            f"Gemini processing failed for route {rota_data['numero']}, "
+                            f"keeping raw text: {e}"
+                        )
 
                 result["rotas_updated"] += 1
 
