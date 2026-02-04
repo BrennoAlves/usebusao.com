@@ -28,7 +28,7 @@
         {% if rota.observacoes %}
         <div class="alert alert-info border-2 border-dark py-2 mb-3" style="border-radius: 0; background-color: #e7f1ff;">
             <div id="obs-content" class="collapsed-obs" title="Clique para expandir">
-                <i class="bi bi-info-circle-fill me-2"></i><strong>Observações:</strong> {{ rota.observacoes }}
+                <i class="bi bi-info-circle-fill me-2"></i><strong>Observações:</strong> {{ rota.observacoes|e|replace('\n', '<br>')|safe }}
             </div>
             {% if rota.observacoes|length > 100 %}
             <div class="text-end mt-1">
