@@ -193,6 +193,20 @@ class ScraperService:
                 if new_hash:
                     rota.content_hash = new_hash
 
+            # Clean up any remaining raw observations for routes not in this scrape
+            all_rotas_result = await db.execute(
+                select(Rota).where(Rota.empresa_id == empresa.id)
+            )
+            for rota in all_rotas_result.scalars():
+                if rota.observacoes and _looks_raw(rota.observacoes):
+                    try:
+                        processed = await gemini_service.processar_observacoes(rota.observacoes)
+                        if processed and processed != rota.observacoes:
+                            rota.observacoes = processed
+                            logger.info(f"Route {rota.numero} stale obs cleaned via Gemini")
+                    except Exception:
+                        pass
+
             # Update empresa timestamp
             empresa.ultima_atualizacao = datetime.utcnow()
             await db.commit()
