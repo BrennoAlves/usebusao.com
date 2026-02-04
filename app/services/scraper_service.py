@@ -3,6 +3,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sqlalchemy import func
+
 from ..config import get_logger
 from ..database import AsyncSessionLocal
 from ..models import Empresa, Rota, Horario, LogExecucao
@@ -126,6 +128,20 @@ class ScraperService:
                             rota.ativa = True
                             result["rotas_updated"] += 1
 
+                        # Protection: check if new data is suspiciously small
+                        existing_count_result = await db.execute(
+                            select(func.count()).where(Horario.rota_id == rota.id)
+                        )
+                        existing_count = existing_count_result.scalar() or 0
+                        new_count = len(valid_horarios)
+
+                        if existing_count > 0 and new_count < existing_count * 0.5:
+                            logger.warning(
+                                f"Route {rota_data['numero']}: scraper returned {new_count} schedules "
+                                f"but DB has {existing_count} — skipping update (possible partial scrape)"
+                            )
+                            continue
+
                         stats = await diff_service.compare_and_update_horarios(rota.id, valid_horarios)
                         result["horarios_updated"] += stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
                     else:
@@ -133,8 +149,11 @@ class ScraperService:
                             rota.ativa = False
                             result["rotas_updated"] += 1
                 else:
-                    # No schedules found, mark as inactive if it was active
+                    # No schedules found — only deactivate, don't delete existing data
                     if rota.ativa:
+                        logger.warning(
+                            f"Route {rota_data['numero']}: no schedules returned, deactivating but preserving existing data"
+                        )
                         rota.ativa = False
                         result["rotas_updated"] += 1
 

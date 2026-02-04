@@ -166,15 +166,20 @@ class DelReiScraper(PlaywrightBaseScraper):
                 if not pdf.pages:
                     return []
 
-                pagina = pdf.pages[0]
-                largura_pagina = pagina.width
+                # Use first page for layout reference
+                largura_pagina = pdf.pages[0].width
                 centro_x = largura_pagina / 2
 
-                # Use stricter x_tolerance to avoid merging close words
-                palavras = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
+                # Collect words from ALL pages
+                todas_palavras = []
+                for pagina in pdf.pages:
+                    palavras_pagina = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
+                    todas_palavras.extend(palavras_pagina)
+
+                self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
                 # First, detect column boundaries to check if this is a valid schedule PDF
-                colunas = self._detectar_colunas(palavras, centro_x)
+                colunas = self._detectar_colunas(todas_palavras, centro_x)
 
                 if not colunas:
                     self.logger.warning(f"Route {rota_data['numero']}: Could not detect column headers (may be announcement PDF)")
@@ -182,7 +187,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                     return []
 
                 # Extract route info from PDF (only if we have valid columns)
-                pdf_info = self._extract_info_from_pdf(palavras, rota_data["numero"])
+                pdf_info = self._extract_info_from_pdf(todas_palavras, rota_data["numero"])
 
                 # Only update route data if we got valid info
                 if pdf_info["nome"] and not self._is_skip_line(pdf_info["nome"]):
@@ -204,7 +209,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 sabado = [5]
                 domingo_feriado = [6]
 
-                for p in palavras:
+                for p in todas_palavras:
                     texto = p['text']
                     x_pos = p['x0']
 
@@ -242,7 +247,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                             dias = domingo_feriado
 
                         # Check for annotation adjacent to this time
-                        nota = self._encontrar_nota_adjacente(p, palavras)
+                        nota = self._encontrar_nota_adjacente(p, todas_palavras)
 
                         # Add schedule for each day in the range
                         for dia in dias:

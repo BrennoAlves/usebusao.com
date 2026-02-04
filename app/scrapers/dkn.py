@@ -198,23 +198,28 @@ class DKNScraper(PlaywrightBaseScraper):
                 if not pdf.pages:
                     return []
 
-                pagina = pdf.pages[0]
-                largura_pagina = pagina.width
+                # Use first page for layout reference
+                largura_pagina = pdf.pages[0].width
                 centro_x = largura_pagina / 2
 
-                # Use stricter x_tolerance to avoid merging close words (e.g. SAINDODOUNIPTAN)
-                palavras = pagina.extract_words(x_tolerance=1)
+                # Collect words from ALL pages
+                todas_palavras = []
+                for pagina in pdf.pages:
+                    palavras_pagina = pagina.extract_words(x_tolerance=1)
+                    todas_palavras.extend(palavras_pagina)
+
+                self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
                 # Detect columns (Reuse logic)
-                colunas = self._detectar_colunas(palavras, centro_x)
+                colunas = self._detectar_colunas(todas_palavras, centro_x)
 
                 if not colunas:
                     self.logger.warning(f"Route {rota_data['numero']}: Could not detect column headers")
                     return []
 
                 # Extract info
-                pdf_info = self._extract_info_from_pdf(palavras, rota_data["numero"])
-                
+                pdf_info = self._extract_info_from_pdf(todas_palavras, rota_data["numero"])
+
                 if pdf_info["nome"]:
                     rota_data["nome"] = pdf_info["nome"]
                 if pdf_info["origem"]:
@@ -231,7 +236,7 @@ class DKNScraper(PlaywrightBaseScraper):
                 sabado = [5]
                 domingo_feriado = [6]
 
-                for p in palavras:
+                for p in todas_palavras:
                     texto = p['text']
                     x_pos = p['x0']
 
@@ -255,7 +260,7 @@ class DKNScraper(PlaywrightBaseScraper):
                             dias = domingo_feriado
 
                         # Check for annotation adjacent to this time
-                        nota = self._encontrar_nota_adjacente(p, palavras)
+                        nota = self._encontrar_nota_adjacente(p, todas_palavras)
 
                         for dia in dias:
                             horario: HorarioScrapedData = {
