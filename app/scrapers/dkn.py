@@ -219,7 +219,7 @@ class DKNScraper(PlaywrightBaseScraper):
                 self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
                 # Detect columns (Reuse logic)
-                colunas = self._detectar_colunas(todas_palavras, centro_x)
+                colunas, divisao_x = self._detectar_colunas(todas_palavras, centro_x)
 
                 if not colunas:
                     self.logger.warning(f"Route {rota_data['numero']}: Could not detect column headers")
@@ -250,7 +250,7 @@ class DKNScraper(PlaywrightBaseScraper):
 
                     if re.match(r'^\d{2}:\d{2}$', texto):
                         hora = texto
-                        coluna = self._classificar_coluna(x_pos, colunas, centro_x)
+                        coluna = self._classificar_coluna(x_pos, colunas, divisao_x)
 
                         if coluna is None:
                             continue
@@ -318,19 +318,35 @@ class DKNScraper(PlaywrightBaseScraper):
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
 
-    def _detectar_colunas(self, palavras: list, centro_x: float) -> list[dict]:
-        """
-        Detect column boundaries dynamically from PDF headers.
-        """
-        cabecalhos: dict[str, list[float]] = {
-            'seg_sex': [], 
-            'sabado': [],   
-            'domingo': [],  
-        }
+    def _calcular_divisao_x(self, cabecalhos: dict, centro_x: float) -> float:
+        """Calculate the x-coordinate that divides left/right sides using header gaps."""
+        todas_posicoes = []
+        for positions in cabecalhos.values():
+            todas_posicoes.extend(positions)
 
-        # Also detect side labels
-        obs_esquerdo = None
-        obs_direito = None
+        if len(todas_posicoes) < 2:
+            return centro_x
+
+        todas_posicoes.sort()
+
+        max_gap = 0
+        split_point = centro_x
+        for i in range(len(todas_posicoes) - 1):
+            gap = todas_posicoes[i + 1] - todas_posicoes[i]
+            if gap > max_gap:
+                max_gap = gap
+                split_point = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
+
+        return split_point
+
+    def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
+        """Detect column boundaries dynamically from PDF headers.
+        Returns (columns, divisao_x)."""
+        cabecalhos: dict[str, list[float]] = {
+            'seg_sex': [],
+            'sabado': [],
+            'domingo': [],
+        }
 
         for p in palavras:
             texto = p['text'].upper()
@@ -343,7 +359,6 @@ class DKNScraper(PlaywrightBaseScraper):
             elif texto in ['DOMINGO', 'DOM', 'DOMINGOS']:
                 cabecalhos['domingo'].append(x)
             elif texto in ['SEXTA-FEIRA', 'SEXTA-FEIRAS'] and x not in cabecalhos['seg_sex']:
-                # Heuristic: check if SEGUNDA is nearby
                 palavras_proximas = [
                     pw for pw in palavras
                     if abs(pw['x0'] - x) < 100 and abs(pw['top'] - p['top']) < 15
@@ -356,20 +371,19 @@ class DKNScraper(PlaywrightBaseScraper):
                     cabecalhos['seg_sex'].append(x)
 
         if not cabecalhos['seg_sex'] and not cabecalhos['sabado'] and not cabecalhos['domingo']:
-            return []
+            return [], centro_x
 
+        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
         colunas = []
 
-        # Always split by page center to determine left/right side
-        seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
-        sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
-        dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
+        seg_esq = [x for x in cabecalhos['seg_sex'] if x < divisao_x]
+        sab_esq = [x for x in cabecalhos['sabado'] if x < divisao_x]
+        dom_esq = [x for x in cabecalhos['domingo'] if x < divisao_x]
 
-        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
-        sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
-        dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
+        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= divisao_x]
+        sab_dir = [x for x in cabecalhos['sabado'] if x >= divisao_x]
+        dom_dir = [x for x in cabecalhos['domingo'] if x >= divisao_x]
 
-        # Build column definitions for left side
         if seg_esq or sab_esq or dom_esq:
             posicoes_esq = sorted([
                 ('seg_sex', min(seg_esq) if seg_esq else None),
@@ -379,12 +393,10 @@ class DKNScraper(PlaywrightBaseScraper):
 
             for i, (tipo, x) in enumerate(posicoes_esq):
                 if x is None: continue
-                
-                # Assume next header is the max, or center_x if last
                 if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
                     x_max = posicoes_esq[i + 1][1]
                 else:
-                    x_max = centro_x
+                    x_max = divisao_x
 
                 colunas.append({
                     'lado': 'esquerdo',
@@ -394,7 +406,6 @@ class DKNScraper(PlaywrightBaseScraper):
                     'x_centro': x,
                 })
 
-        # Build column definitions for right side
         if seg_dir or sab_dir or dom_dir:
             posicoes_dir = sorted([
                 ('seg_sex', min(seg_dir) if seg_dir else None),
@@ -404,21 +415,20 @@ class DKNScraper(PlaywrightBaseScraper):
 
             for i, (tipo, x) in enumerate(posicoes_dir):
                 if x is None: continue
-
                 if i + 1 < len(posicoes_dir) and posicoes_dir[i + 1][1] is not None:
                     x_max = posicoes_dir[i + 1][1]
                 else:
-                    x_max = 9999 # Far right
+                    x_max = 9999
 
                 colunas.append({
                     'lado': 'direito',
                     'tipo': tipo,
-                    'x_min': centro_x if i == 0 else posicoes_dir[i - 1][1] or centro_x,
+                    'x_min': divisao_x if i == 0 else posicoes_dir[i - 1][1] or divisao_x,
                     'x_max': x_max,
                     'x_centro': x,
                 })
-        
-        return colunas
+
+        return colunas, divisao_x
 
     def _classificar_coluna(self, x_pos: float, colunas: list[dict], centro_x: float) -> dict | None:
         if not colunas: return None

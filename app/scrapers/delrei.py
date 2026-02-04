@@ -187,7 +187,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
                 # First, detect column boundaries to check if this is a valid schedule PDF
-                colunas = self._detectar_colunas(todas_palavras, centro_x)
+                colunas, divisao_x = self._detectar_colunas(todas_palavras, centro_x)
 
                 if not colunas:
                     self.logger.warning(f"Route {rota_data['numero']}: Could not detect column headers (may be announcement PDF)")
@@ -226,7 +226,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                         hora = texto
 
                         # Determine which column this time belongs to
-                        coluna = self._classificar_coluna(x_pos, colunas, centro_x)
+                        coluna = self._classificar_coluna(x_pos, colunas, divisao_x)
 
                         if coluna is None:
                             continue
@@ -309,24 +309,23 @@ class DelReiScraper(PlaywrightBaseScraper):
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
 
-    def _detectar_colunas(self, palavras: list, centro_x: float) -> list[dict]:
+    def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
         """
         Detect column boundaries dynamically from PDF headers.
 
-        Returns a list of column definitions with:
-        - lado: 'esquerdo' or 'direito'
-        - tipo: 'seg_sex', 'sabado', or 'domingo_feriado'
-        - x_min: left boundary
-        - x_max: right boundary
-        - obs: observation text (Saída da Cidade, etc.)
+        Returns a tuple of (columns, divisao_x) where:
+        - columns: list of column definitions with lado, tipo, x_min, x_max, x_centro
+        - divisao_x: the x coordinate used to split left/right sides
         """
         cabecalhos = self._extrair_posicoes_headers(palavras)
 
         # If we couldn't find headers, return empty
         if not cabecalhos['seg_sex'] and not cabecalhos['sabado'] and not cabecalhos['domingo']:
-            return []
+            return [], centro_x
 
-        return self._construir_definicoes_colunas(cabecalhos, centro_x)
+        colunas = self._construir_definicoes_colunas(cabecalhos, centro_x)
+        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
+        return colunas, divisao_x
 
     def _extrair_posicoes_headers(self, palavras: list) -> dict[str, list[float]]:
         """Find header keywords and their positions."""
@@ -362,20 +361,48 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         return cabecalhos
 
+    def _calcular_divisao_x(self, cabecalhos: dict, centro_x: float) -> float:
+        """Calculate the x-coordinate that divides left/right sides.
+
+        Uses the largest gap between sorted header positions to find the natural
+        split point. Falls back to page center if not enough headers.
+        """
+        todas_posicoes = []
+        for positions in cabecalhos.values():
+            todas_posicoes.extend(positions)
+
+        if len(todas_posicoes) < 2:
+            return centro_x
+
+        todas_posicoes.sort()
+
+        # Find the largest gap between consecutive header positions
+        max_gap = 0
+        split_point = centro_x
+        for i in range(len(todas_posicoes) - 1):
+            gap = todas_posicoes[i + 1] - todas_posicoes[i]
+            if gap > max_gap:
+                max_gap = gap
+                split_point = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
+
+        return split_point
+
     def _construir_definicoes_colunas(self, cabecalhos: dict, centro_x: float) -> list[dict]:
         """Build column definitions from header positions."""
         colunas = []
 
-        # Always split by page center to determine left/right side
-        # (previous approach of taking 1st/2nd sorted position was buggy
-        # when multiple headers like SEGUNDA + SEXTA-FEIRA both land on the left)
-        seg_esq = [x for x in cabecalhos['seg_sex'] if x < centro_x]
-        sab_esq = [x for x in cabecalhos['sabado'] if x < centro_x]
-        dom_esq = [x for x in cabecalhos['domingo'] if x < centro_x]
+        # Calculate the split point between left/right sides using header positions.
+        # Page center is unreliable because schedule columns can be offset.
+        # Strategy: collect all header x positions, sort them, find the largest gap.
+        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
 
-        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= centro_x]
-        sab_dir = [x for x in cabecalhos['sabado'] if x >= centro_x]
-        dom_dir = [x for x in cabecalhos['domingo'] if x >= centro_x]
+        seg_esq = [x for x in cabecalhos['seg_sex'] if x < divisao_x]
+        sab_esq = [x for x in cabecalhos['sabado'] if x < divisao_x]
+        dom_esq = [x for x in cabecalhos['domingo'] if x < divisao_x]
+
+        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= divisao_x]
+        sab_dir = [x for x in cabecalhos['sabado'] if x >= divisao_x]
+        dom_dir = [x for x in cabecalhos['domingo'] if x >= divisao_x]
 
         # Build column definitions for left side
         if seg_esq or sab_esq or dom_esq:
@@ -387,11 +414,10 @@ class DelReiScraper(PlaywrightBaseScraper):
 
             for i, (tipo, x) in enumerate(posicoes_esq):
                 if x is None: continue
-                # Next position is the boundary
                 if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
                     x_max = posicoes_esq[i + 1][1]
                 else:
-                    x_max = centro_x
+                    x_max = divisao_x
 
                 colunas.append({
                     'lado': 'esquerdo',
@@ -419,7 +445,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 colunas.append({
                     'lado': 'direito',
                     'tipo': tipo,
-                    'x_min': centro_x if i == 0 else posicoes_dir[i - 1][1] if posicoes_dir[i - 1][1] else centro_x,
+                    'x_min': divisao_x if i == 0 else posicoes_dir[i - 1][1] if posicoes_dir[i - 1][1] else divisao_x,
                     'x_max': x_max,
                     'x_centro': x,
                 })
