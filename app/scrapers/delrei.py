@@ -19,8 +19,11 @@ from typing import Any
 from ..custom_types import ScrapeResult, RotaScrapedData, HorarioScrapedData
 from urllib.parse import urljoin
 
+import asyncio
+
 import httpx
 
+from ..config import get_settings
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 from .constants import (
     PDF_COLUMN_X_TOLERANCE,
@@ -152,11 +155,28 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         self.logger.info(f"Downloading PDF: {pdf_url}")
 
-        # Download the PDF
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.get(pdf_url)
-            response.raise_for_status()
-            pdf_bytes = response.content
+        # Download the PDF with proper headers and retry
+        settings = get_settings()
+        headers = {
+            "User-Agent": settings.scraper_user_agent,
+            "Accept": "application/pdf,*/*",
+            "Accept-Language": "pt-BR,pt;q=0.9",
+        }
+        pdf_bytes = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=30, headers=headers) as client:
+                    response = await client.get(pdf_url)
+                    response.raise_for_status()
+                    pdf_bytes = response.content
+                    break
+            except (httpx.TimeoutException, httpx.HTTPStatusError, httpx.ConnectError) as e:
+                if attempt < 2:
+                    delay = 2 ** attempt + 1
+                    self.logger.warning(f"PDF download attempt {attempt + 1} failed for {pdf_url}: {e}, retrying in {delay}s")
+                    await asyncio.sleep(delay)
+                else:
+                    raise
 
         horarios = []
 
@@ -772,6 +792,9 @@ class DelReiScraper(PlaywrightBaseScraper):
                         error_msg = f"Error scraping PDF for route {rota['numero']}: {e}"
                         self.logger.error(error_msg)
                         result["errors"].append(error_msg)
+
+                    # Delay between PDF downloads to avoid rate limiting
+                    await asyncio.sleep(2)
 
         except PlaywrightScraperError as e:
             error_msg = f"Error scraping main page: {e}"

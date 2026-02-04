@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 import httpx
 import asyncio
 
+from ..config import get_settings
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 from .constants import (
     OBSERVATION_BLACKLIST,
@@ -156,8 +157,8 @@ class DKNScraper(PlaywrightBaseScraper):
                         if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
                             self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
                         
-                        # Small delay
-                        await asyncio.sleep(0.5)
+                        # Delay between PDF downloads to avoid rate limiting
+                        await asyncio.sleep(2)
 
                     except Exception as e:
                         error_msg = f"Error scraping PDF for route {rota['numero']}: {e}"
@@ -185,10 +186,28 @@ class DKNScraper(PlaywrightBaseScraper):
 
         self.logger.info(f"Downloading PDF: {pdf_url}")
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            response = await client.get(pdf_url)
-            response.raise_for_status()
-            pdf_bytes = response.content
+        # Download with proper headers and retry
+        settings = get_settings()
+        headers = {
+            "User-Agent": settings.scraper_user_agent,
+            "Accept": "application/pdf,*/*",
+            "Accept-Language": "pt-BR,pt;q=0.9",
+        }
+        pdf_bytes = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=30, headers=headers) as client:
+                    response = await client.get(pdf_url)
+                    response.raise_for_status()
+                    pdf_bytes = response.content
+                    break
+            except (httpx.TimeoutException, httpx.HTTPStatusError, httpx.ConnectError) as e:
+                if attempt < 2:
+                    delay = 2 ** attempt + 1
+                    self.logger.warning(f"PDF download attempt {attempt + 1} failed for {pdf_url}: {e}, retrying in {delay}s")
+                    await asyncio.sleep(delay)
+                else:
+                    raise
 
         horarios: list[HorarioScrapedData] = []
 

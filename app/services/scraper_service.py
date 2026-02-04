@@ -17,6 +17,13 @@ from .gemini_service import GeminiService
 
 logger = get_logger()
 
+_RAW_OBS_INDICATORS = ['TELS.:', 'SITE:', 'WWW.', 'E-MAIL:', 'CLIQUE', 'Última versão', ' | ']
+
+
+def _looks_raw(text: str) -> bool:
+    """Check if observation text looks like unprocessed raw PDF text."""
+    return any(ind in text for ind in _RAW_OBS_INDICATORS)
+
 
 class ScraperService:
     """Service for managing and executing scrapers."""
@@ -115,7 +122,17 @@ class ScraperService:
                 # Check content hash - skip if unchanged
                 new_hash = hashes.get(rota_data["numero"])
                 if new_hash and rota.content_hash == new_hash:
-                    logger.info(f"Route {rota_data['numero']} unchanged (hash match), skipping")
+                    # Even if content unchanged, re-process raw observations via Gemini
+                    if rota.observacoes and _looks_raw(rota.observacoes):
+                        try:
+                            processed = await gemini_service.processar_observacoes(rota.observacoes)
+                            if processed and processed != rota.observacoes:
+                                rota.observacoes = processed
+                                logger.info(f"Route {rota_data['numero']} obs re-processed via Gemini")
+                        except Exception:
+                            pass
+                    else:
+                        logger.info(f"Route {rota_data['numero']} unchanged (hash match), skipping")
                     continue
 
                 # Process raw observations through Gemini for cleaning
@@ -229,15 +246,14 @@ class ScraperService:
         rota = result.scalar_one_or_none()
 
         if rota:
-            # Update existing route
+            # Update existing route (observacoes handled separately via Gemini)
             rota.nome = rota_data["nome"]
             rota.origem = rota_data.get("origem")
             rota.destino = rota_data.get("destino")
             rota.tipo = rota_data.get("tipo")
             rota.descricao = rota_data.get("descricao")
-            rota.observacoes = rota_data.get("observacoes")
         else:
-            # Create new route
+            # Create new route (observacoes handled separately via Gemini)
             rota = Rota(
                 empresa_id=empresa_id,
                 numero=rota_data["numero"],
@@ -246,7 +262,6 @@ class ScraperService:
                 destino=rota_data.get("destino"),
                 tipo=rota_data.get("tipo"),
                 descricao=rota_data.get("descricao"),
-                observacoes=rota_data.get("observacoes"),
             )
             db.add(rota)
             await db.flush()  # Get the ID
