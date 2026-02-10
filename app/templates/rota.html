@@ -25,12 +25,22 @@
             <span class="fw-bold">{{ rota.nome }}</span>
         </h1>
         
-        {% if rota.observacoes %}
+        {% if observacoes_lista %}
         <div class="alert alert-info border-2 border-dark py-2 mb-3" style="border-radius: 0; background-color: #e7f1ff;">
             <div id="obs-content" class="collapsed-obs" title="Clique para expandir">
-                <i class="bi bi-info-circle-fill me-2"></i><strong>Observações:</strong> {{ rota.observacoes|e|replace('\n', '<br>')|safe }}
+                <i class="bi bi-info-circle-fill me-2"></i><strong>Observações:</strong>
+                <ul class="list-unstyled mb-0 mt-1">
+                    {% for item in observacoes_lista %}
+                    <li class="mb-1">
+                        {% if item.sigla %}
+                        <span class="badge bg-primary me-1" style="border-radius: 0; font-size: 0.8em;">{{ item.sigla }}</span>
+                        {% endif %}
+                        {{ item.descricao }}
+                    </li>
+                    {% endfor %}
+                </ul>
             </div>
-            {% if rota.observacoes|length > 100 %}
+            {% if observacoes_lista|length > 3 %}
             <div class="text-end mt-1">
                 <button class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" id="btn-toggle-obs" style="font-size: 0.85rem;">
                     Ler mais <i class="bi bi-chevron-down"></i>
@@ -254,8 +264,18 @@
                     {% endif %}
                 {% endfor %}
                 {% if notas_dir1 %}
-                <div class="mt-1"><strong>*</strong>
-                    {% for nota in notas_dir1 %}{{ nota }}{% if not loop.last %}, {% endif %}{% endfor %}
+                <div class="mt-2 pt-2 border-top">
+                    <strong><i class="bi bi-bookmark-fill me-1"></i>Legendas:</strong>
+                    <ul class="list-unstyled mb-0 mt-1">
+                        {% for nota in notas_dir1 %}
+                        <li class="mb-1">
+                            <span class="badge bg-light text-dark border" style="border-radius: 0; font-weight: 600;">{{ nota }}</span>
+                            {% if legendas.get(nota) %}
+                            <span class="text-muted">{{ legendas[nota] }}</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
                 </div>
                 {% endif %}
             </div>
@@ -334,8 +354,18 @@
                     {% endif %}
                 {% endfor %}
                 {% if notas_dir2 %}
-                <div class="mt-1"><strong>*</strong>
-                    {% for nota in notas_dir2 %}{{ nota }}{% if not loop.last %}, {% endif %}{% endfor %}
+                <div class="mt-2 pt-2 border-top">
+                    <strong><i class="bi bi-bookmark-fill me-1"></i>Legendas:</strong>
+                    <ul class="list-unstyled mb-0 mt-1">
+                        {% for nota in notas_dir2 %}
+                        <li class="mb-1">
+                            <span class="badge bg-light text-dark border" style="border-radius: 0; font-weight: 600;">{{ nota }}</span>
+                            {% if legendas.get(nota) %}
+                            <span class="text-muted">{{ legendas[nota] }}</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
                 </div>
                 {% endif %}
             </div>
@@ -423,10 +453,7 @@
 {% block extra_scripts %}
 <style>
     .collapsed-obs {
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
+        max-height: 4.5em;
         overflow: hidden;
         cursor: pointer;
     }

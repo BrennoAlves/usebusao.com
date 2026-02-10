@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
@@ -11,6 +12,70 @@ from ..database import get_db, remove_accents
 from ..models import Empresa, Rota, Horario, MudancaHorario
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
+
+
+def _parse_observacoes(obs_text: str | None) -> list[dict]:
+    """Parse observacoes text into structured items with sigla and descricao."""
+    if not obs_text:
+        return []
+
+    # Replace HTML tags with newlines
+    cleaned = re.sub(r'<br\s*/?>', '\n', obs_text)
+    cleaned = re.sub(r'<[^>]+>', '', cleaned)
+
+    # Split on newlines or pipe separators
+    lines = re.split(r'\n|\s*\|\s*', cleaned)
+
+    items = []
+    for line in lines:
+        line = line.strip()
+        if not line or len(line) < 3:
+            continue
+        # Try to split SIGLA: description (sigla is uppercase letters/numbers/slashes/dots)
+        match = re.match(
+            r'^([A-ZÀ-Ú0-9][A-ZÀ-Ú0-9/.\-\s]{1,30}?)\s*:\s+(.+)', line
+        )
+        if match:
+            items.append({
+                "sigla": match.group(1).strip(),
+                "descricao": match.group(2).strip(),
+            })
+        else:
+            items.append({"sigla": None, "descricao": line})
+
+    return items
+
+
+def _build_legendas(
+    observacoes_lista: list[dict], horarios_tabela: dict
+) -> dict[str, str]:
+    """Build a nota-to-description lookup from observacoes and schedule notas."""
+    all_notas: set[str] = set()
+    for dir_key in ("dir1", "dir2"):
+        for periodo in ("uteis", "sabado", "domingo"):
+            for entry in horarios_tabela[dir_key][periodo]:
+                if entry.get("nota"):
+                    all_notas.add(entry["nota"])
+
+    if not all_notas or not observacoes_lista:
+        return {}
+
+    legendas: dict[str, str] = {}
+    for nota in all_notas:
+        nota_upper = nota.strip().upper()
+        for item in observacoes_lista:
+            if not item.get("sigla"):
+                continue
+            sigla_upper = item["sigla"].upper()
+            if (
+                nota_upper == sigla_upper
+                or nota_upper in sigla_upper
+                or sigla_upper in nota_upper
+            ):
+                legendas[nota] = item["descricao"]
+                break
+
+    return legendas
 
 
 def _agrupar_horarios_tabela(horarios, rota=None):
@@ -306,6 +371,9 @@ async def rota_page(
             rel_result = await db.execute(rel_query)
             rotas_relacionadas = rel_result.scalars().all()
 
+    observacoes_lista = _parse_observacoes(rota.observacoes)
+    legendas = _build_legendas(observacoes_lista, horarios_tabela)
+
     return templates.TemplateResponse(
         "rota.html",
         {
@@ -316,6 +384,8 @@ async def rota_page(
             "max_linhas": max_linhas,
             "mudancas": mudancas,
             "rotas_relacionadas": rotas_relacionadas,
+            "observacoes_lista": observacoes_lista,
+            "legendas": legendas,
             "page_title": f"Rota {rota.numero} - {rota.nome} - UseBusao",
         }
     )

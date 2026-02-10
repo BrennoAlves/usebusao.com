@@ -17,7 +17,7 @@ from .gemini_service import GeminiService
 
 logger = get_logger()
 
-_RAW_OBS_INDICATORS = ['TELS.:', 'SITE:', 'WWW.', 'E-MAIL:', 'CLIQUE', 'Última versão', ' | ']
+_RAW_OBS_INDICATORS = ['TELS.:', 'SITE:', 'WWW.', 'E-MAIL:', 'CLIQUE', 'Última versão', ' | ', '<br']
 
 
 def _looks_raw(text: str) -> bool:
