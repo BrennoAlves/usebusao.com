@@ -2,6 +2,7 @@ import pytest
 from unittest.mock import MagicMock
 from app.scrapers.delrei import DelReiScraper
 from app.scrapers.constants import HEADER_SEG_SEX, HEADER_SABADO, HEADER_DOMINGO
+from app.scrapers.pdf_utils import construir_definicoes_colunas
 
 class TestDelReiScraperUnit:
     @pytest.fixture
@@ -105,6 +106,83 @@ class TestDelReiScraperUnit:
 
         assert len(colunas) == 1
         assert colunas[0]['tipo'] == 'seg_sex'
+
+
+    def test_detectar_colunas_compound_header_segunda_a_sexta(self, scraper):
+        """Test that 'SEGUNDA À SEXTA-FEIRA' is treated as a single seg_sex header."""
+        centro_x = 300.0
+        palavras = [
+            {'text': 'SEGUNDA', 'x0': 50, 'top': 50},
+            {'text': 'À', 'x0': 110, 'top': 50},
+            {'text': 'SEXTA-FEIRA', 'x0': 130, 'top': 50},
+            {'text': 'SÁBADO', 'x0': 200, 'top': 50},
+        ]
+
+        colunas, _ = scraper._detectar_colunas(palavras, centro_x)
+
+        assert len(colunas) == 2
+        tipos = [c['tipo'] for c in colunas]
+        assert tipos.count('seg_sex') == 1, "SEGUNDA À SEXTA-FEIRA should produce one seg_sex, not two"
+        assert 'sabado' in tipos
+
+    def test_detectar_colunas_compound_header_domingo_e_feriado(self, scraper):
+        """Test that 'DOMINGO E FERIADO' is treated as a single domingo header."""
+        centro_x = 300.0
+        palavras = [
+            {'text': 'SEG', 'x0': 50, 'top': 50},
+            {'text': 'SÁBADO', 'x0': 150, 'top': 50},
+            {'text': 'DOMINGO', 'x0': 230, 'top': 50},
+            {'text': 'E', 'x0': 270, 'top': 50},
+            {'text': 'FERIADO', 'x0': 280, 'top': 50},
+        ]
+
+        colunas, _ = scraper._detectar_colunas(palavras, centro_x)
+
+        assert len(colunas) == 3
+        tipos = [c['tipo'] for c in colunas]
+        assert tipos.count('domingo') == 1, "DOMINGO E FERIADO should produce one domingo, not treat FERIADO separately"
+
+    def test_detectar_colunas_header_pair_division(self, scraper):
+        """Test that header pairs are used for left/right division (highest priority)."""
+        centro_x = 300.0
+        palavras = [
+            # Two SAÍDA labels on the same line
+            {'text': 'SAÍDA', 'x0': 30, 'top': 30},
+            {'text': 'SAÍDA', 'x0': 330, 'top': 30},
+            # Headers with pairs: SEG@50,350 and SAB@150,450
+            {'text': 'SEG', 'x0': 50, 'top': 50},
+            {'text': 'SAB', 'x0': 150, 'top': 50},
+            {'text': 'SEG', 'x0': 350, 'top': 50},
+            {'text': 'SAB', 'x0': 450, 'top': 50},
+        ]
+
+        colunas, divisao_x = scraper._detectar_colunas(palavras, centro_x)
+
+        # Header pairs: constraint_lo=max(50,150)=150, constraint_hi=min(350,450)=350
+        # Division = midpoint = 250.0 (header pairs take priority over SAÍDA)
+        assert divisao_x == 250.0
+
+        esq = [c for c in colunas if c['lado'] == 'esquerdo']
+        dir_cols = [c for c in colunas if c['lado'] == 'direito']
+        assert len(esq) == 2
+        assert len(dir_cols) == 2
+
+    def test_detectar_colunas_saida_fallback(self, scraper):
+        """Test that SAÍDA labels are used when no header pairs exist."""
+        centro_x = 300.0
+        palavras = [
+            # Two SAÍDA labels on the same line
+            {'text': 'SAÍDA', 'x0': 30, 'top': 30},
+            {'text': 'SAÍDA', 'x0': 330, 'top': 30},
+            # Only one SEG header (no pairs)
+            {'text': 'SEG', 'x0': 50, 'top': 50},
+            {'text': 'SAB', 'x0': 150, 'top': 50},
+        ]
+
+        colunas, divisao_x = scraper._detectar_colunas(palavras, centro_x)
+
+        # No header pairs → SAÍDA midpoint: (30+330)/2 = 180
+        assert divisao_x == 180.0
 
 
 class TestClassificarColuna:
@@ -222,13 +300,9 @@ class TestClassificarColuna:
 
 
 class TestConstruirDefinicoesColunas:
-    """Tests for _construir_definicoes_colunas - boundary calculation."""
+    """Tests for construir_definicoes_colunas - boundary calculation."""
 
-    @pytest.fixture
-    def scraper(self):
-        return DelReiScraper(empresa_id=1, empresa_slug="test", base_url="http://test")
-
-    def test_boundaries_are_contiguous_right_side(self, scraper):
+    def test_boundaries_are_contiguous_right_side(self):
         """Right-side column boundaries must be contiguous (no overlaps, no gaps)."""
         cabecalhos = {
             'seg_sex': [50, 350],   # Left=50, Right=350
@@ -236,7 +310,7 @@ class TestConstruirDefinicoesColunas:
             'domingo': [230, 540],  # Left=230, Right=540
         }
         centro_x = 300.0
-        colunas = scraper._construir_definicoes_colunas(cabecalhos, centro_x)
+        colunas = construir_definicoes_colunas(cabecalhos, centro_x)
         dir_cols = sorted(
             [c for c in colunas if c['lado'] == 'direito'],
             key=lambda c: c['x_min']
@@ -251,7 +325,7 @@ class TestConstruirDefinicoesColunas:
                 f"x_max={dir_cols[i-1]['x_max']}, next x_min={dir_cols[i]['x_min']}"
             )
 
-    def test_boundaries_are_contiguous_left_side(self, scraper):
+    def test_boundaries_are_contiguous_left_side(self):
         """Left-side column boundaries must be contiguous."""
         cabecalhos = {
             'seg_sex': [50, 350],
@@ -259,7 +333,7 @@ class TestConstruirDefinicoesColunas:
             'domingo': [230, 540],
         }
         centro_x = 300.0
-        colunas = scraper._construir_definicoes_colunas(cabecalhos, centro_x)
+        colunas = construir_definicoes_colunas(cabecalhos, centro_x)
         esq_cols = sorted(
             [c for c in colunas if c['lado'] == 'esquerdo'],
             key=lambda c: c['x_min']
@@ -273,7 +347,7 @@ class TestConstruirDefinicoesColunas:
                 f"x_max={esq_cols[i-1]['x_max']}, next x_min={esq_cols[i]['x_min']}"
             )
 
-    def test_boundaries_use_midpoints(self, scraper):
+    def test_boundaries_use_midpoints(self):
         """Boundaries between adjacent columns use midpoints between headers."""
         # Two-sided layout: left seg_sex@50, sab@150, dom@230 | right seg_sex@350, sab@450, dom@540
         cabecalhos = {
@@ -282,7 +356,7 @@ class TestConstruirDefinicoesColunas:
             'domingo': [230, 540],
         }
         centro_x = 300.0
-        colunas = scraper._construir_definicoes_colunas(cabecalhos, centro_x)
+        colunas = construir_definicoes_colunas(cabecalhos, centro_x)
 
         dir_cols = sorted(
             [c for c in colunas if c['lado'] == 'direito'],
