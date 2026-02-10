@@ -22,7 +22,13 @@ from .constants import (
     FOOTER_MARKERS,
     PDF_NOTE_X_MAX_DISTANCE,
     PDF_NOTE_Y_TOLERANCE,
+    PDF_WORD_X_TOLERANCE,
     NOTE_IGNORE_WORDS,
+)
+from .pdf_utils import (
+    detectar_colunas,
+    classificar_coluna,
+    validar_horarios,
 )
 
 class DKNScraper(PlaywrightBaseScraper):
@@ -228,7 +234,7 @@ class DKNScraper(PlaywrightBaseScraper):
                 todas_palavras = []
                 page_y_offset = 0
                 for pagina in pdf.pages:
-                    palavras_pagina = pagina.extract_words(x_tolerance=1)
+                    palavras_pagina = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
                     for p in palavras_pagina:
                         p['top'] += page_y_offset
                         p['bottom'] += page_y_offset
@@ -258,49 +264,51 @@ class DKNScraper(PlaywrightBaseScraper):
                 if pdf_info["observacoes"]:
                     rota_data["observacoes"] = pdf_info["observacoes"]
 
+                # Build observation labels from extracted origin/destination
+                obs_esquerdo = f"Saída de {rota_data['origem']}" if rota_data.get('origem') else 'Saída da Cidade'
+                obs_direito = f"Saída de {rota_data['destino']}" if rota_data.get('destino') else 'Saída do Bairro'
+
                 # Extract times
                 dias_uteis = [0, 1, 2, 3, 4]
                 sabado = [5]
                 domingo_feriado = [6]
 
                 for p in todas_palavras:
-                    texto = p['text']
-                    x_pos = p['x0']
+                    if not re.match(r'^\d{2}:\d{2}$', p['text']):
+                        continue
 
-                    if re.match(r'^\d{2}:\d{2}$', texto):
-                        hora = texto
-                        coluna = self._classificar_coluna(x_pos, colunas, divisao_x)
+                    hora = p['text']
+                    coluna = self._classificar_coluna(p['x0'], colunas, divisao_x)
 
-                        if coluna is None:
-                            continue
+                    if coluna is None:
+                        continue
 
-                        if coluna['lado'] == 'esquerdo':
-                            obs = coluna.get('obs', 'Saída da Cidade')
-                        else:
-                            obs = coluna.get('obs', 'Saída do Bairro')
+                    obs = obs_esquerdo if coluna['lado'] == 'esquerdo' else obs_direito
 
-                        if coluna['tipo'] == 'seg_sex':
-                            dias = dias_uteis
-                        elif coluna['tipo'] == 'sabado':
-                            dias = sabado
-                        else:
-                            dias = domingo_feriado
+                    if coluna['tipo'] == 'seg_sex':
+                        dias = dias_uteis
+                    elif coluna['tipo'] == 'sabado':
+                        dias = sabado
+                    else:
+                        dias = domingo_feriado
 
-                        # Check for annotation adjacent to this time
-                        nota = self._encontrar_nota_adjacente(p, todas_palavras)
+                    # Check for annotation adjacent to this time
+                    nota = self._encontrar_nota_adjacente(p, todas_palavras)
 
-                        for dia in dias:
-                            horario: HorarioScrapedData = {
-                                "dia_semana": dia,
-                                "hora": hora,
-                                "observacao": obs,
-                            }
-                            if nota:
-                                horario["nota"] = nota
-                            if horario not in horarios:
-                                horarios.append(horario)
+                    for dia in dias:
+                        horario: HorarioScrapedData = {
+                            "dia_semana": dia,
+                            "hora": hora,
+                            "observacao": obs,
+                        }
+                        if nota:
+                            horario["nota"] = nota
+                        if horario not in horarios:
+                            horarios.append(horario)
 
         horarios.sort(key=lambda h: (h["dia_semana"], h["hora"]))
+        self.logger.info(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
+        validar_horarios(horarios, rota_data, self.logger)
         return horarios
 
     # --- Helper methods copied from DelReiScraper ---
@@ -337,134 +345,13 @@ class DKNScraper(PlaywrightBaseScraper):
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
 
-    def _calcular_divisao_x(self, cabecalhos: dict, centro_x: float) -> float:
-        """Calculate the x-coordinate that divides left/right sides using header gaps."""
-        todas_posicoes = []
-        for positions in cabecalhos.values():
-            todas_posicoes.extend(positions)
-
-        if len(todas_posicoes) < 2:
-            return centro_x
-
-        todas_posicoes.sort()
-
-        max_gap = 0
-        split_point = centro_x
-        for i in range(len(todas_posicoes) - 1):
-            gap = todas_posicoes[i + 1] - todas_posicoes[i]
-            if gap > max_gap:
-                max_gap = gap
-                split_point = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
-
-        return split_point
-
     def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
-        """Detect column boundaries dynamically from PDF headers.
-        Returns (columns, divisao_x)."""
-        cabecalhos: dict[str, list[float]] = {
-            'seg_sex': [],
-            'sabado': [],
-            'domingo': [],
-        }
+        """Detect column boundaries. Delegates to shared pdf_utils."""
+        return detectar_colunas(palavras, centro_x)
 
-        for p in palavras:
-            texto = p['text'].upper()
-            x = p['x0']
-
-            if texto in ['SEGUNDA', 'SEG', 'SEGUNDA,']:
-                cabecalhos['seg_sex'].append(x)
-            elif texto in ['SÁBADO', 'SABADO', 'SAB', 'SÁBADOS']:
-                cabecalhos['sabado'].append(x)
-            elif texto in ['DOMINGO', 'DOM', 'DOMINGOS']:
-                cabecalhos['domingo'].append(x)
-            elif texto in ['SEXTA-FEIRA', 'SEXTA-FEIRAS'] and x not in cabecalhos['seg_sex']:
-                palavras_proximas = [
-                    pw for pw in palavras
-                    if abs(pw['x0'] - x) < 100 and abs(pw['top'] - p['top']) < 15
-                ]
-                tem_segunda = any(
-                    pw['text'].upper() in ['SEGUNDA', 'SEGUNDA,', 'SEG']
-                    for pw in palavras_proximas
-                )
-                if not tem_segunda:
-                    cabecalhos['seg_sex'].append(x)
-
-        if not cabecalhos['seg_sex'] and not cabecalhos['sabado'] and not cabecalhos['domingo']:
-            return [], centro_x
-
-        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
-        colunas = []
-
-        seg_esq = [x for x in cabecalhos['seg_sex'] if x < divisao_x]
-        sab_esq = [x for x in cabecalhos['sabado'] if x < divisao_x]
-        dom_esq = [x for x in cabecalhos['domingo'] if x < divisao_x]
-
-        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= divisao_x]
-        sab_dir = [x for x in cabecalhos['sabado'] if x >= divisao_x]
-        dom_dir = [x for x in cabecalhos['domingo'] if x >= divisao_x]
-
-        if seg_esq or sab_esq or dom_esq:
-            posicoes_esq = sorted([
-                ('seg_sex', min(seg_esq) if seg_esq else None),
-                ('sabado', min(sab_esq) if sab_esq else None),
-                ('domingo', min(dom_esq) if dom_esq else None),
-            ], key=lambda x: x[1] if x[1] is not None else 9999)
-
-            for i, (tipo, x) in enumerate(posicoes_esq):
-                if x is None: continue
-                if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
-                    x_max = posicoes_esq[i + 1][1]
-                else:
-                    x_max = divisao_x
-
-                colunas.append({
-                    'lado': 'esquerdo',
-                    'tipo': tipo,
-                    'x_min': 0 if i == 0 else posicoes_esq[i - 1][1] or 0,
-                    'x_max': x_max,
-                    'x_centro': x,
-                })
-
-        if seg_dir or sab_dir or dom_dir:
-            posicoes_dir = sorted([
-                ('seg_sex', min(seg_dir) if seg_dir else None),
-                ('sabado', min(sab_dir) if sab_dir else None),
-                ('domingo', min(dom_dir) if dom_dir else None),
-            ], key=lambda x: x[1] if x[1] is not None else 9999)
-
-            for i, (tipo, x) in enumerate(posicoes_dir):
-                if x is None: continue
-                if i + 1 < len(posicoes_dir) and posicoes_dir[i + 1][1] is not None:
-                    x_max = posicoes_dir[i + 1][1]
-                else:
-                    x_max = 9999
-
-                colunas.append({
-                    'lado': 'direito',
-                    'tipo': tipo,
-                    'x_min': divisao_x if i == 0 else posicoes_dir[i - 1][1] or divisao_x,
-                    'x_max': x_max,
-                    'x_centro': x,
-                })
-
-        return colunas, divisao_x
-
-    def _classificar_coluna(self, x_pos: float, colunas: list[dict], centro_x: float) -> dict | None:
-        if not colunas: return None
-        lado = 'esquerdo' if x_pos < centro_x else 'direito'
-        colunas_lado = [c for c in colunas if c['lado'] == lado]
-        if not colunas_lado: return None
-        
-        melhor = None
-        menor_dist = float('inf')
-
-        for col in colunas_lado:
-            dist = abs(x_pos - col['x_centro'])
-            if dist < menor_dist:
-                menor_dist = dist
-                melhor = col
-
-        return melhor
+    def _classificar_coluna(self, x_pos: float, colunas: list[dict], divisao_x: float) -> dict | None:
+        """Classify a position to the correct column. Delegates to shared pdf_utils."""
+        return classificar_coluna(x_pos, colunas, divisao_x)
 
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:
         info: dict[str, str | None] = {

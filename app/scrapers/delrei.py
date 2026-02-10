@@ -26,8 +26,6 @@ import httpx
 from ..config import get_settings
 from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 from .constants import (
-    PDF_COLUMN_X_TOLERANCE,
-    PDF_LINE_Y_TOLERANCE,
     PDF_WORD_X_TOLERANCE,
     HEADER_SEG_SEX,
     HEADER_SABADO,
@@ -36,9 +34,11 @@ from .constants import (
     SKIP_LINE_TERMS,
     OBSERVATION_BLACKLIST,
     FOOTER_MARKERS,
-    PDF_NOTE_X_MAX_DISTANCE,
-    PDF_NOTE_Y_TOLERANCE,
-    NOTE_IGNORE_WORDS,
+)
+from .pdf_utils import (
+    detectar_colunas,
+    classificar_coluna,
+    validar_horarios,
 )
 
 
@@ -150,12 +150,11 @@ class DelReiScraper(PlaywrightBaseScraper):
             return []
 
     async def _parse_pdf_horarios(self, pdf_url: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
-        """Download and parse a PDF schedule using pdfplumber with dynamic column detection."""
+        """Download and parse a PDF schedule using word coordinates with improved header detection."""
         import pdfplumber
 
         self.logger.info(f"Downloading PDF: {pdf_url}")
 
-        # Download the PDF with proper headers and retry
         settings = get_settings()
         headers = {
             "User-Agent": settings.scraper_user_agent,
@@ -178,7 +177,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 else:
                     raise
 
-        horarios = []
+        horarios: list[HorarioScrapedData] = []
 
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
             tmp.write(pdf_bytes)
@@ -188,13 +187,10 @@ class DelReiScraper(PlaywrightBaseScraper):
                 if not pdf.pages:
                     return []
 
-                # Use first page for layout reference
-                largura_pagina = pdf.pages[0].width
-                centro_x = largura_pagina / 2
+                centro_x = pdf.pages[0].width / 2
 
-                # Collect words from ALL pages with Y offset to keep
-                # coordinates monotonically increasing across pages
-                todas_palavras = []
+                # Collect words from ALL pages
+                todas_palavras: list[dict] = []
                 page_y_offset = 0
                 for pagina in pdf.pages:
                     palavras_pagina = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
@@ -206,18 +202,16 @@ class DelReiScraper(PlaywrightBaseScraper):
 
                 self.logger.info(f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words")
 
-                # First, detect column boundaries to check if this is a valid schedule PDF
+                # Detect columns with compound header handling
                 colunas, divisao_x = self._detectar_colunas(todas_palavras, centro_x)
 
                 if not colunas:
                     self.logger.warning(f"Route {rota_data['numero']}: Could not detect column headers (may be announcement PDF)")
-                    # Don't update route info for invalid PDFs
                     return []
 
-                # Extract route info from PDF (only if we have valid columns)
+                # Extract route info
                 pdf_info = self._extract_info_from_pdf(todas_palavras, rota_data["numero"])
 
-                # Only update route data if we got valid info
                 if pdf_info["nome"] and not self._is_skip_line(pdf_info["nome"]):
                     rota_data["nome"] = pdf_info["nome"]
                 if pdf_info["origem"]:
@@ -231,355 +225,97 @@ class DelReiScraper(PlaywrightBaseScraper):
 
                 self.logger.info(f"Route {rota_data['numero']}: {pdf_info}")
 
-                # Map columns to day ranges
-                # 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
+                # Build observation labels
+                obs_esquerdo = f"Saída de {rota_data['origem']}" if rota_data.get('origem') else 'Saída da Cidade'
+                obs_direito = f"Saída de {rota_data['destino']}" if rota_data.get('destino') else 'Saída do Trevo'
+
                 dias_uteis = [0, 1, 2, 3, 4]
                 sabado = [5]
                 domingo_feriado = [6]
 
                 for p in todas_palavras:
-                    texto = p['text']
-                    x_pos = p['x0']
+                    if not re.match(r'^\d{2}:\d{2}$', p['text']):
+                        continue
 
-                    # Check if it's a time (HH:MM)
-                    if re.match(r'^\d{2}:\d{2}$', texto):
-                        hora = texto
+                    hora = p['text']
+                    coluna = self._classificar_coluna(p['x0'], colunas, divisao_x)
+                    if coluna is None:
+                        continue
 
-                        # Determine which column this time belongs to
-                        coluna = self._classificar_coluna(x_pos, colunas, divisao_x)
+                    obs = obs_esquerdo if coluna['lado'] == 'esquerdo' else obs_direito
 
-                        if coluna is None:
-                            continue
+                    if coluna['tipo'] == 'seg_sex':
+                        dias = dias_uteis
+                    elif coluna['tipo'] == 'sabado':
+                        dias = sabado
+                    else:
+                        dias = domingo_feriado
 
-                        # Map column to days and observation
-                        if coluna['lado'] == 'esquerdo':
-                            default_obs = 'Saída da Cidade'
-                            # Try to be more specific if possible
-                            if rota_data.get('origem'):
-                                default_obs = f"Saída de {rota_data['origem']}"
+                    nota = self._encontrar_nota_adjacente(p, todas_palavras)
 
-                            obs = coluna.get('obs', default_obs)
-                        else:
-                            default_obs = 'Saída do Trevo'
-                            # Try to be more specific if possible
-                            if rota_data.get('destino'):
-                                default_obs = f"Saída de {rota_data['destino']}"
+                    for dia in dias:
+                        horario: HorarioScrapedData = {
+                            "dia_semana": dia,
+                            "hora": hora,
+                            "observacao": obs,
+                        }
+                        if nota:
+                            horario["nota"] = nota
+                        if self.validate_horario(dict(horario)):
+                            if horario not in horarios:
+                                horarios.append(horario)
 
-                            obs = coluna.get('obs', default_obs)
-
-                        if coluna['tipo'] == 'seg_sex':
-                            dias = dias_uteis
-                        elif coluna['tipo'] == 'sabado':
-                            dias = sabado
-                        else:  # domingo_feriado
-                            dias = domingo_feriado
-
-                        # Check for annotation adjacent to this time
-                        nota = self._encontrar_nota_adjacente(p, todas_palavras)
-
-                        # Add schedule for each day in the range
-                        for dia in dias:
-                            horario: HorarioScrapedData = {
-                                "dia_semana": dia,
-                                "hora": hora,
-                                "observacao": obs,
-                            }
-                            if nota:
-                                horario["nota"] = nota
-                            if self.validate_horario(dict(horario)):
-                                if horario not in horarios:
-                                    horarios.append(horario)
-
-        # Sort by day and time
         horarios.sort(key=lambda h: (h["dia_semana"], h["hora"]))
-
         self.logger.info(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
         self._validar_horarios(horarios, rota_data)
         return horarios
 
     def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
-        """
-        Find annotation text adjacent to a time word in the PDF.
-
-        Looks for non-time, non-header words to the right of the time word
-        on the same Y line. Returns the concatenated annotation text, or None.
-        """
-        hora_x1 = palavra_hora['x1']  # right edge of time word
+        """Find annotation text adjacent to a time word in the PDF."""
+        hora_x1 = palavra_hora['x1']
         hora_top = palavra_hora['top']
+        ignore_words = set(
+            kw.upper() for kw in
+            HEADER_SEG_SEX + HEADER_SABADO + HEADER_DOMINGO + LABEL_SAIDA +
+            ['DA', 'DO', 'DE', 'E', 'A', 'À', 'CIDADE', 'TREVO', 'BAIRRO',
+             'FERIADO', 'FERIADOS', 'LINHA', 'HORÁRIO', 'HORARIO', 'QUADRO',
+             'OBS', 'OBS.', 'TEL', 'TELS', 'SITE', 'EMAIL', 'WWW',
+             'LEGENDAS:', 'LEGENDA:', 'LEGENDA', 'LEGENDAS']
+        )
 
         candidatos = []
         for p in todas_palavras:
             if p is palavra_hora:
                 continue
-            if abs(p['top'] - hora_top) > PDF_NOTE_Y_TOLERANCE:
+            if abs(p['top'] - hora_top) > 5:
                 continue
             gap = p['x0'] - hora_x1
-            if gap < 0 or gap > PDF_NOTE_X_MAX_DISTANCE:
+            if gap < 0 or gap > 80:
                 continue
             if re.match(r'^\d{2}:\d{2}$', p['text']):
                 continue
-            # Skip known header/label words
-            if p['text'].upper() in NOTE_IGNORE_WORDS:
+            if p['text'].upper() in ignore_words:
                 continue
             candidatos.append(p)
 
         if not candidatos:
             return None
-
         candidatos.sort(key=lambda p: p['x0'])
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
 
-    def _validar_horarios(self, horarios: list[HorarioScrapedData], rota_data: RotaScrapedData) -> None:
-        """Validate scraped schedule data for anomalies. Logs warnings only."""
-        from collections import defaultdict
-        numero = rota_data.get('numero', '?')
-
-        by_obs: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-        for h in horarios:
-            obs = h.get('observacao', 'unknown')
-            if h['dia_semana'] < 5:
-                by_obs[obs]['seg_sex'] += 1
-            elif h['dia_semana'] == 5:
-                by_obs[obs]['sabado'] += 1
-            else:
-                by_obs[obs]['domingo'] += 1
-
-        for obs, counts in by_obs.items():
-            seg = counts.get('seg_sex', 0)
-            sab = counts.get('sabado', 0)
-
-            if seg == 0 and sab > 0:
-                self.logger.warning(
-                    f"Route {numero} ANOMALY: '{obs}' has 0 weekday but {sab} Saturday "
-                    f"schedules. Possible column misclassification."
-                )
-
-            if sab > seg > 0 and sab > seg * 1.5:
-                self.logger.warning(
-                    f"Route {numero} ANOMALY: '{obs}' has {seg} weekday but {sab} Saturday "
-                    f"schedules. Saturday count is suspiciously high."
-                )
-
     def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
-        """
-        Detect column boundaries dynamically from PDF headers.
+        """Detect column boundaries. Delegates to shared pdf_utils."""
+        return detectar_colunas(palavras, centro_x)
 
-        Returns a tuple of (columns, divisao_x) where:
-        - columns: list of column definitions with lado, tipo, x_min, x_max, x_centro
-        - divisao_x: the x coordinate used to split left/right sides
-        """
-        cabecalhos = self._extrair_posicoes_headers(palavras)
+    def _classificar_coluna(self, x_pos: float, colunas: list[dict], divisao_x: float) -> dict | None:
+        """Classify a position to the correct column. Delegates to shared pdf_utils."""
+        return classificar_coluna(x_pos, colunas, divisao_x)
 
-        # If we couldn't find headers, return empty
-        if not cabecalhos['seg_sex'] and not cabecalhos['sabado'] and not cabecalhos['domingo']:
-            return [], centro_x
+    def _validar_horarios(self, horarios: list[HorarioScrapedData], rota_data: RotaScrapedData) -> None:
+        """Validate scraped schedule data. Delegates to shared pdf_utils."""
+        validar_horarios(horarios, rota_data, self.logger)
 
-        colunas = self._construir_definicoes_colunas(cabecalhos, centro_x)
-        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
-        return colunas, divisao_x
-
-    def _extrair_posicoes_headers(self, palavras: list) -> dict[str, list[float]]:
-        """Find header keywords and their positions."""
-        cabecalhos: dict[str, list[float]] = {
-            'seg_sex': [],
-            'sabado': [],
-            'domingo': [],
-        }
-
-        for p in palavras:
-            texto = p['text'].upper()
-            x = p['x0']
-
-            # Detect day type headers
-            if texto in HEADER_SEG_SEX:
-                cabecalhos['seg_sex'].append(x)
-            elif texto in HEADER_SABADO:
-                cabecalhos['sabado'].append(x)
-            elif texto in HEADER_DOMINGO:
-                cabecalhos['domingo'].append(x)
-            # Check for "SEXTA-FEIRA" without "SEGUNDA" nearby
-            elif texto in ['SEXTA-FEIRA', 'SEXTA-FEIRAS'] and x not in cabecalhos['seg_sex']:
-                palavras_proximas = [
-                    pw for pw in palavras
-                    if abs(pw['x0'] - x) < PDF_COLUMN_X_TOLERANCE and abs(pw['top'] - p['top']) < PDF_LINE_Y_TOLERANCE
-                ]
-                tem_segunda = any(
-                    pw['text'].upper() in HEADER_SEG_SEX
-                    for pw in palavras_proximas
-                )
-                if not tem_segunda:
-                    cabecalhos['seg_sex'].append(x)
-
-        return cabecalhos
-
-    def _calcular_divisao_x(self, cabecalhos: dict, centro_x: float) -> float:
-        """Calculate the x-coordinate that divides left/right sides.
-
-        Finds gaps between sorted header positions and prefers the gap
-        closest to the page center. This prevents intra-side gaps (e.g.,
-        between SEGUNDA and SÁBADO on the same side) from being chosen
-        over the actual left-right split.
-
-        Falls back to page center if not enough headers.
-        """
-        todas_posicoes = []
-        for positions in cabecalhos.values():
-            todas_posicoes.extend(positions)
-
-        if len(todas_posicoes) < 2:
-            return centro_x
-
-        todas_posicoes.sort()
-
-        # Collect all gaps with their midpoints
-        gaps = []
-        for i in range(len(todas_posicoes) - 1):
-            gap_size = todas_posicoes[i + 1] - todas_posicoes[i]
-            midpoint = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
-            gaps.append((gap_size, midpoint))
-
-        if not gaps:
-            return centro_x
-
-        # Find the largest gap
-        max_gap = max(g[0] for g in gaps)
-
-        # Among gaps at least 70% as large as the max, prefer the one
-        # closest to the page center. This selects the true left-right
-        # split even when intra-side gaps are slightly larger.
-        threshold = max_gap * 0.7
-        candidates = [(g, m) for g, m in gaps if g >= threshold]
-
-        best_split = centro_x
-        best_dist = float('inf')
-        for _, midpoint in candidates:
-            dist = abs(midpoint - centro_x)
-            if dist < best_dist:
-                best_dist = dist
-                best_split = midpoint
-
-        return best_split
-
-    def _construir_definicoes_colunas(self, cabecalhos: dict, centro_x: float) -> list[dict]:
-        """Build column definitions from header positions."""
-        colunas = []
-
-        # Calculate the split point between left/right sides using header positions.
-        # Page center is unreliable because schedule columns can be offset.
-        # Strategy: collect all header x positions, sort them, find the largest gap.
-        divisao_x = self._calcular_divisao_x(cabecalhos, centro_x)
-
-        seg_esq = [x for x in cabecalhos['seg_sex'] if x < divisao_x]
-        sab_esq = [x for x in cabecalhos['sabado'] if x < divisao_x]
-        dom_esq = [x for x in cabecalhos['domingo'] if x < divisao_x]
-
-        seg_dir = [x for x in cabecalhos['seg_sex'] if x >= divisao_x]
-        sab_dir = [x for x in cabecalhos['sabado'] if x >= divisao_x]
-        dom_dir = [x for x in cabecalhos['domingo'] if x >= divisao_x]
-
-        # Build column definitions for left side
-        if seg_esq or sab_esq or dom_esq:
-            posicoes_esq = sorted([
-                ('seg_sex', min(seg_esq) if seg_esq else None),
-                ('sabado', min(sab_esq) if sab_esq else None),
-                ('domingo', min(dom_esq) if dom_esq else None),
-            ], key=lambda x: x[1] if x[1] is not None else 9999)
-
-            for i, (tipo, x) in enumerate(posicoes_esq):
-                if x is None: continue
-                # x_max: midpoint to next header (or side boundary)
-                if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
-                    x_max = (x + posicoes_esq[i + 1][1]) / 2
-                else:
-                    x_max = divisao_x
-
-                # x_min: midpoint from previous header (or 0 for first)
-                if i == 0:
-                    x_min = 0
-                elif posicoes_esq[i - 1][1] is not None:
-                    x_min = (posicoes_esq[i - 1][1] + x) / 2
-                else:
-                    x_min = 0
-
-                colunas.append({
-                    'lado': 'esquerdo',
-                    'tipo': tipo,
-                    'x_min': x_min,
-                    'x_max': x_max,
-                    'x_centro': x,
-                })
-
-        # Build column definitions for right side
-        if seg_dir or sab_dir or dom_dir:
-            posicoes_dir = sorted([
-                ('seg_sex', min(seg_dir) if seg_dir else None),
-                ('sabado', min(sab_dir) if sab_dir else None),
-                ('domingo', min(dom_dir) if dom_dir else None),
-            ], key=lambda x: x[1] if x[1] is not None else 9999)
-
-            for i, (tipo, x) in enumerate(posicoes_dir):
-                if x is None: continue
-                # x_max: midpoint to next header (or page boundary)
-                if i + 1 < len(posicoes_dir) and posicoes_dir[i + 1][1] is not None:
-                    x_max = (x + posicoes_dir[i + 1][1]) / 2
-                else:
-                    x_max = 9999
-
-                # x_min: midpoint from previous header (or divisao_x for first)
-                if i == 0:
-                    x_min = divisao_x
-                elif posicoes_dir[i - 1][1] is not None:
-                    x_min = (posicoes_dir[i - 1][1] + x) / 2
-                else:
-                    x_min = divisao_x
-
-                colunas.append({
-                    'lado': 'direito',
-                    'tipo': tipo,
-                    'x_min': x_min,
-                    'x_max': x_max,
-                    'x_centro': x,
-                })
-
-        return colunas
-
-    def _classificar_coluna(self, x_pos: float, colunas: list[dict], centro_x: float) -> dict | None:
-        """
-        Classify a position to the correct column using boundary ranges.
-
-        Uses x_min/x_max boundaries first. Falls back to closest-center
-        only if no boundary range contains the position.
-        """
-        if not colunas:
-            return None
-
-        # First determine which side
-        lado = 'esquerdo' if x_pos < centro_x else 'direito'
-
-        # Filter columns for this side
-        colunas_lado = [c for c in colunas if c['lado'] == lado]
-
-        if not colunas_lado:
-            return None
-
-        # Primary: find column whose [x_min, x_max) range contains x_pos
-        for col in colunas_lado:
-            if col['x_min'] <= x_pos < col['x_max']:
-                return col
-
-        # Fallback: closest center (handles edge cases where position
-        # falls outside all defined boundaries)
-        melhor = None
-        menor_dist = float('inf')
-
-        for col in colunas_lado:
-            dist = abs(x_pos - col['x_centro'])
-            if dist < menor_dist:
-                menor_dist = dist
-                melhor = col
-
-        return melhor
 
     # Terms that indicate announcement/informational lines - Moved to constants.py
 
