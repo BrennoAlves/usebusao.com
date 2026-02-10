@@ -294,6 +294,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         horarios.sort(key=lambda h: (h["dia_semana"], h["hora"]))
 
         self.logger.info(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
+        self._validar_horarios(horarios, rota_data)
         return horarios
 
     def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
@@ -328,6 +329,37 @@ class DelReiScraper(PlaywrightBaseScraper):
         candidatos.sort(key=lambda p: p['x0'])
         nota = " ".join(c['text'] for c in candidatos).strip()
         return nota if nota else None
+
+    def _validar_horarios(self, horarios: list[HorarioScrapedData], rota_data: RotaScrapedData) -> None:
+        """Validate scraped schedule data for anomalies. Logs warnings only."""
+        from collections import defaultdict
+        numero = rota_data.get('numero', '?')
+
+        by_obs: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        for h in horarios:
+            obs = h.get('observacao', 'unknown')
+            if h['dia_semana'] < 5:
+                by_obs[obs]['seg_sex'] += 1
+            elif h['dia_semana'] == 5:
+                by_obs[obs]['sabado'] += 1
+            else:
+                by_obs[obs]['domingo'] += 1
+
+        for obs, counts in by_obs.items():
+            seg = counts.get('seg_sex', 0)
+            sab = counts.get('sabado', 0)
+
+            if seg == 0 and sab > 0:
+                self.logger.warning(
+                    f"Route {numero} ANOMALY: '{obs}' has 0 weekday but {sab} Saturday "
+                    f"schedules. Possible column misclassification."
+                )
+
+            if sab > seg > 0 and sab > seg * 1.5:
+                self.logger.warning(
+                    f"Route {numero} ANOMALY: '{obs}' has {seg} weekday but {sab} Saturday "
+                    f"schedules. Saturday count is suspiciously high."
+                )
 
     def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
         """
@@ -384,8 +416,12 @@ class DelReiScraper(PlaywrightBaseScraper):
     def _calcular_divisao_x(self, cabecalhos: dict, centro_x: float) -> float:
         """Calculate the x-coordinate that divides left/right sides.
 
-        Uses the largest gap between sorted header positions to find the natural
-        split point. Falls back to page center if not enough headers.
+        Finds gaps between sorted header positions and prefers the gap
+        closest to the page center. This prevents intra-side gaps (e.g.,
+        between SEGUNDA and SÁBADO on the same side) from being chosen
+        over the actual left-right split.
+
+        Falls back to page center if not enough headers.
         """
         todas_posicoes = []
         for positions in cabecalhos.values():
@@ -396,16 +432,34 @@ class DelReiScraper(PlaywrightBaseScraper):
 
         todas_posicoes.sort()
 
-        # Find the largest gap between consecutive header positions
-        max_gap = 0
-        split_point = centro_x
+        # Collect all gaps with their midpoints
+        gaps = []
         for i in range(len(todas_posicoes) - 1):
-            gap = todas_posicoes[i + 1] - todas_posicoes[i]
-            if gap > max_gap:
-                max_gap = gap
-                split_point = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
+            gap_size = todas_posicoes[i + 1] - todas_posicoes[i]
+            midpoint = (todas_posicoes[i] + todas_posicoes[i + 1]) / 2
+            gaps.append((gap_size, midpoint))
 
-        return split_point
+        if not gaps:
+            return centro_x
+
+        # Find the largest gap
+        max_gap = max(g[0] for g in gaps)
+
+        # Among gaps at least 70% as large as the max, prefer the one
+        # closest to the page center. This selects the true left-right
+        # split even when intra-side gaps are slightly larger.
+        threshold = max_gap * 0.7
+        candidates = [(g, m) for g, m in gaps if g >= threshold]
+
+        best_split = centro_x
+        best_dist = float('inf')
+        for _, midpoint in candidates:
+            dist = abs(midpoint - centro_x)
+            if dist < best_dist:
+                best_dist = dist
+                best_split = midpoint
+
+        return best_split
 
     def _construir_definicoes_colunas(self, cabecalhos: dict, centro_x: float) -> list[dict]:
         """Build column definitions from header positions."""
@@ -434,15 +488,24 @@ class DelReiScraper(PlaywrightBaseScraper):
 
             for i, (tipo, x) in enumerate(posicoes_esq):
                 if x is None: continue
+                # x_max: midpoint to next header (or side boundary)
                 if i + 1 < len(posicoes_esq) and posicoes_esq[i + 1][1] is not None:
-                    x_max = posicoes_esq[i + 1][1]
+                    x_max = (x + posicoes_esq[i + 1][1]) / 2
                 else:
                     x_max = divisao_x
+
+                # x_min: midpoint from previous header (or 0 for first)
+                if i == 0:
+                    x_min = 0
+                elif posicoes_esq[i - 1][1] is not None:
+                    x_min = (posicoes_esq[i - 1][1] + x) / 2
+                else:
+                    x_min = 0
 
                 colunas.append({
                     'lado': 'esquerdo',
                     'tipo': tipo,
-                    'x_min': 0 if i == 0 else posicoes_esq[i - 1][1] if posicoes_esq[i - 1][1] else 0,
+                    'x_min': x_min,
                     'x_max': x_max,
                     'x_centro': x,
                 })
@@ -457,15 +520,24 @@ class DelReiScraper(PlaywrightBaseScraper):
 
             for i, (tipo, x) in enumerate(posicoes_dir):
                 if x is None: continue
+                # x_max: midpoint to next header (or page boundary)
                 if i + 1 < len(posicoes_dir) and posicoes_dir[i + 1][1] is not None:
-                    x_max = posicoes_dir[i + 1][1]
+                    x_max = (x + posicoes_dir[i + 1][1]) / 2
                 else:
                     x_max = 9999
+
+                # x_min: midpoint from previous header (or divisao_x for first)
+                if i == 0:
+                    x_min = divisao_x
+                elif posicoes_dir[i - 1][1] is not None:
+                    x_min = (posicoes_dir[i - 1][1] + x) / 2
+                else:
+                    x_min = divisao_x
 
                 colunas.append({
                     'lado': 'direito',
                     'tipo': tipo,
-                    'x_min': divisao_x if i == 0 else posicoes_dir[i - 1][1] if posicoes_dir[i - 1][1] else divisao_x,
+                    'x_min': x_min,
                     'x_max': x_max,
                     'x_centro': x,
                 })
@@ -474,9 +546,10 @@ class DelReiScraper(PlaywrightBaseScraper):
 
     def _classificar_coluna(self, x_pos: float, colunas: list[dict], centro_x: float) -> dict | None:
         """
-        Classify a position to the closest column.
+        Classify a position to the correct column using boundary ranges.
 
-        Returns the column definition that best matches the x position.
+        Uses x_min/x_max boundaries first. Falls back to closest-center
+        only if no boundary range contains the position.
         """
         if not colunas:
             return None
@@ -490,7 +563,13 @@ class DelReiScraper(PlaywrightBaseScraper):
         if not colunas_lado:
             return None
 
-        # Find the column whose center is closest to x_pos
+        # Primary: find column whose [x_min, x_max) range contains x_pos
+        for col in colunas_lado:
+            if col['x_min'] <= x_pos < col['x_max']:
+                return col
+
+        # Fallback: closest center (handles edge cases where position
+        # falls outside all defined boundaries)
         melhor = None
         menor_dist = float('inf')
 
