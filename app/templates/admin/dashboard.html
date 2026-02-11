@@ -65,6 +65,32 @@
         </div>
     </div>
 
+    <!-- Origens de Tráfego (NEW) -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="content-card bg-light border-0">
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-signpost-split me-2"></i>Origens de Tráfego (30 dias)</h3>
+                <div class="row g-3">
+                    {% for origem in acessos_por_origem %}
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm position-relative">
+                            {% if origem.origem == 'cartaz' %}
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-dark">
+                                HOT
+                            </span>
+                            {% endif %}
+                            <div class="h3 fw-bold mb-0 font-monospace">{{ origem.total }}</div>
+                            <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">{{ origem.origem }}</small>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="col-12 text-muted fst-italic">Nenhum dado de origem registrado ainda.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Charts Row -->
     <div class="row g-4 mb-4">
         <div class="col-lg-6">

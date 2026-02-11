@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cartaz UseBusao.com</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brutal-pink: #FF6B9D;
+            --brutal-yellow: #FFE156;
+            --brutal-black: #1A1A1A;
+            --brutal-white: #FAFAFA;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--brutal-white);
+            color: var(--brutal-black);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .a4-page {
+            width: 210mm;
+            height: 296mm; /* A4 size */
+            background: white;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Border Design */
+        .border-frame {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 15mm solid var(--brutal-yellow);
+            z-index: 0;
+        }
+
+        .content {
+            position: relative;
+            z-index: 10;
+            padding: 20mm;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        /* Header */
+        .header {
+            width: 100%;
+            margin-bottom: 2rem;
+            transform: rotate(-2deg);
+        }
+
+        .brand-box {
+            background-color: var(--brutal-black);
+            color: var(--brutal-yellow);
+            padding: 1rem 2rem;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            box-shadow: 10px 10px 0 var(--brutal-pink);
+            display: inline-block;
+            border: 4px solid var(--brutal-black);
+        }
+
+        /* Main Message */
+        .headline {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            line-height: 1;
+            margin-bottom: 1.5rem;
+            color: var(--brutal-black);
+        }
+
+        .highlight {
+            background-color: var(--brutal-pink);
+            color: white;
+            padding: 0 10px;
+        }
+
+        .subheadline {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 3rem;
+            max-width: 90%;
+            line-height: 1.3;
+        }
+
+        /* QR Code Area */
+        .qr-container {
+            background: white;
+            padding: 1.5rem;
+            border: 8px solid var(--brutal-black);
+            box-shadow: 15px 15px 0 var(--brutal-black);
+            margin-bottom: 2rem;
+            border-radius: 4px;
+        }
+
+        .qr-code {
+            width: 350px;
+            height: 350px;
+            display: block;
+        }
+
+        .cta {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            background: var(--brutal-yellow);
+            padding: 0.5rem 1.5rem;
+            border: 4px solid var(--brutal-black);
+            transform: rotate(1deg);
+            margin-top: -30px;
+            z-index: 20;
+            position: relative;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: auto;
+            border-top: 4px solid var(--brutal-black);
+            padding-top: 1.5rem;
+            width: 100%;
+            margin-bottom: 20mm; /* Extra spacing from bottom border */
+        }
+
+        .feature-list {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            font-size: 1.4rem;
+            font-weight: 700;
+            list-style: none;
+            padding: 0;
+            margin: 0 0 1.5rem 0;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .feature-item::before {
+            content: '✓';
+            color: var(--brutal-pink);
+            font-weight: 900;
+            margin-right: 8px;
+            font-size: 1.6rem;
+        }
+
+        .community-badge {
+            font-size: 1rem;
+            text-transform: uppercase;
+            color: #555;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .community-badge img {
+            height: 30px;
+        }
+
+        /* Controls */
+        .controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 15px;
+            border: 4px solid var(--brutal-black);
+            box-shadow: 8px 8px 0 var(--brutal-yellow);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-width: 250px;
+        }
+
+        .btn-print {
+            background: var(--brutal-pink);
+            color: white;
+            border: 2px solid var(--brutal-black);
+            padding: 10px 15px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.1s;
+        }
+
+        .btn-print:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 4px 4px 0 var(--brutal-black);
+        }
+
+        .btn-print:active {
+            transform: translate(0, 0);
+            box-shadow: none;
+        }
+
+        .info-text {
+            font-size: 0.8rem;
+            color: #555;
+            line-height: 1.3;
+        }
+
+        @media print {
+            body { 
+                background: none; 
+                margin: 0;
+            }
+            .a4-page {
+                border: none;
+                width: 210mm;
+                height: 296mm;
+                page-break-after: always;
+                margin: 0 auto;
+            }
+            .controls, .no-print {
+                display: none !important;
+            }
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls no-print">
+        <button onclick="window.print()" class="btn-print">
+            🖨️ Imprimir / PDF
+        </button>
+        <div class="info-text">
+            <strong>Dica:</strong> Na janela de impressão, escolha "Salvar como PDF" e verifique se o tamanho do papel está <strong>A4</strong>.
+            <br><br>
+            Ajuste a escala se necessário para preencher a página.
+        </div>
+    </div>
+
+    <div class="a4-page">
+        <div class="border-frame"></div>
+        
+        <div class="content">
+            <div class="header">
+                <div class="brand-box">USEBUSAO<span style="color: white;">.COM</span></div>
+            </div>
+
+            <div class="headline">
+                HORÁRIOS DE <span class="highlight">ÔNIBUS</span><br>
+                SÃO JOÃO DEL-REI
+            </div>
+
+            <div class="subheadline">
+                Tiradentes • Santa Cruz de Minas • Região<br>
+                <span style="color: var(--brutal-pink); font-weight: 800;">TUDO EM UM SÓ LUGAR!</span>
+            </div>
+
+            <div class="qr-container">
+                <!-- QR Code API: size=350x350, data=URL -->
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=https://usebusao.com/?source=cartaz&margin=10&color=000000" class="qr-code" alt="QR Code UseBusao">
+            </div>
+
+            <div class="cta">Aponte a câmera e acesse agora</div>
+
+            <div class="footer">
+                <ul class="feature-list">
+                    <li class="feature-item">Rápido</li>
+                    <li class="feature-item">Gratuito</li>
+                    <li class="feature-item">Comunitário</li>
+                </ul>
+
+                <div class="community-badge">
+                    <span>Feito pela comunidade para a comunidade</span>
+                    <span>♥</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

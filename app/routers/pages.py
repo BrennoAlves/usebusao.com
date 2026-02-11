@@ -205,8 +205,23 @@ templates.env.globals["cache_v"] = str(int(time.time()))
 
 
 @router.get("/", response_class=HTMLResponse)
-async def home(request: Request, db: AsyncSession = Depends(get_db)):
+async def home(
+    request: Request, 
+    db: AsyncSession = Depends(get_db),
+    source: str | None = Query(None),
+    origem: str | None = Query(None),
+    ref: str | None = Query(None),
+    utm_source: str | None = Query(None)
+):
     """Home page with search, favorites, popular routes and companies."""
+    # Tracking
+    tracking_source = source or origem or ref or utm_source
+    if tracking_source:
+        client_ip = request.client.host if request.client else None
+        user_agent = request.headers.get("user-agent")
+        estatisticas = EstatisticasService(db)
+        await estatisticas.registrar_acesso(rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source)
+
     # Get companies with route count efficiently
     query = (
         select(Empresa, func.count(Rota.id).label('rotas_count'))

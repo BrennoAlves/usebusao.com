@@ -32,11 +32,12 @@ class EstatisticasService:
 
     async def registrar_acesso(
         self,
-        rota_id: int,
+        rota_id: int | None = None,
         ip: str | None = None,
-        user_agent: str | None = None
+        user_agent: str | None = None,
+        origem: str | None = None
     ) -> Acesso | None:
-        """Register a route access."""
+        """Register a route or page access."""
         # Bot filtering
         if user_agent:
             ua_lower = user_agent.lower()
@@ -51,10 +52,31 @@ class EstatisticasService:
             rota_id=rota_id,
             ip_hash=self.hash_ip(ip) if ip else None,
             user_agent=user_agent[:255] if user_agent else None,
+            origem=origem[:50] if origem else None
         )
         self.db.add(acesso)
         await self.db.flush()
         return acesso
+
+    async def get_acessos_por_origem(self, days: int = 30) -> list[dict]:
+        """Get access count grouped by origin (source)."""
+        since = datetime.utcnow() - timedelta(days=days)
+        
+        query = (
+            select(
+                Acesso.origem,
+                func.count(Acesso.id).label("total")
+            )
+            .where(
+                Acesso.timestamp >= since,
+                Acesso.origem != None
+            )
+            .group_by(Acesso.origem)
+            .order_by(desc("total"))
+        )
+        
+        result = await self.db.execute(query)
+        return [{"origem": row.origem, "total": row.total} for row in result.all()]
 
     @cache_1h
     async def get_rotas_populares(self, limit: int = 6, days: int = 30) -> list[dict]:

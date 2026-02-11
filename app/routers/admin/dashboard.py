@@ -43,6 +43,7 @@ async def admin_dashboard(
     top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=30)
     acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
     visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
+    acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=30)
 
     # Últimas 10 execuções de scraping
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)
@@ -103,6 +104,7 @@ async def admin_dashboard(
             "top_rotas": top_rotas,
             "acessos_por_dia": acessos_por_dia,
             "visitantes_por_dia": visitantes_por_dia,
+            "acessos_por_origem": acessos_por_origem,
             "next_scraping": next_scraping,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
