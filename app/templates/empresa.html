@@ -3,23 +3,25 @@
 {% block meta_description %}Horários de ônibus da {{ empresa.nome }}. Veja todas as rotas e linhas disponíveis.{% endblock %}
 
 {% block breadcrumb %}
-<nav aria-label="breadcrumb" class="bg-light py-2">
+<div class="breadcrumb-container">
     <div class="container">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="/">Início</a></li>
             <li class="breadcrumb-item active" aria-current="page">{{ empresa.nome }}</li>
         </ol>
     </div>
-</nav>
+</div>
 {% endblock %}
 
 {% block content %}
 <!-- Company Header -->
 <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
-        <h1 class="h3 mb-1">{{ empresa.nome }}</h1>
+        <h1 class="h3 mb-1" style="font-family: var(--font-display); letter-spacing: -1px;">
+            <span style="background: var(--brutal-yellow); padding: 0 8px; border: 2px solid var(--brutal-black); box-shadow: 3px 3px 0 0 var(--brutal-black);">{{ empresa.nome }}</span>
+        </h1>
         {% if empresa.ultima_atualizacao %}
-        <p class="text-muted small mb-0">
+        <p class="small mb-0 mt-2" style="color: var(--brutal-gray-500);">
             <i class="bi bi-clock me-1"></i>
             Última atualização: {{ empresa.ultima_atualizacao.strftime('%d/%m/%Y às %H:%M') }}
         </p>
@@ -30,79 +32,72 @@
 <!-- Search/Filter -->
 <div class="mb-4">
     <div class="input-group">
-        <span class="input-group-text bg-white" style="border: 3px solid #000; border-right: none; border-radius: 0;">
+        <span class="input-group-text bg-white" style="border: var(--border-width) solid var(--brutal-black); border-right: none; border-radius: var(--radius-md) 0 0 var(--radius-md);">
             <i class="bi bi-search"></i>
         </span>
         <input type="text" class="form-control" id="filtro-rotas"
                placeholder="Filtrar rotas..." aria-label="Filtrar rotas"
-               style="border: 3px solid #000; border-left: none; border-radius: 0;">
+               style="border-left: none; border-radius: 0 var(--radius-md) var(--radius-md) 0 !important;">
     </div>
 </div>
 
-<!-- Routes List -->
+<!-- Ad -->
 <div class="ad-container">
-    <!-- Box Padrao UseBusao -->
     <ins class="adsbygoogle"
          style="display:block"
          data-ad-client="ca-pub-8618336741097903"
          data-ad-slot="6025740184"
          data-ad-format="auto"
          data-full-width-responsive="true"></ins>
-    <script>
-         (adsbygoogle = window.adsbygoogle || []).push({});
-    </script>
 </div>
 
+<!-- Routes List -->
 {% if rotas %}
 <div class="list-group" id="rotas-list">
     {% for rota in rotas %}
     <a href="/rota/{{ rota.id }}"
-       class="list-group-item list-group-item-action rota-item"
+       class="list-group-item list-group-item-action rota-item route-list-item"
        data-numero="{{ rota.numero }}"
-       data-nome="{{ rota.nome }}"
-       style="border: 2px solid #000; margin-bottom: 5px; box-shadow: 4px 4px 0px 0px #000;">
+       data-nome="{{ rota.nome }}">
         <div class="d-flex w-100 align-items-center">
-            <!-- Route Number Column -->
             <div class="me-3 d-flex flex-column align-items-center" style="min-width: 50px;">
-                <span class="badge bg-primary mb-1 w-100" style="border: 2px solid #000; border-radius: 0; font-size: 1.1rem;">{{ rota.numero }}</span>
+                <span class="badge-route-number w-100 text-center" style="font-size: 1rem;">{{ rota.numero }}</span>
             </div>
-            
-            <!-- Route Info Column -->
+
             <div class="flex-grow-1">
                 <div class="d-flex align-items-center mb-1">
-                    <span class="rota-nome fw-bold text-wrap" style="line-height: 1.2;">{{ rota.nome }}</span>
+                    <span class="rota-nome fw-bold text-wrap" style="line-height: 1.2; font-family: var(--font-display);">{{ rota.nome }}</span>
                     {% if rota.tem_mudancas_recentes %}
-                    <span class="badge bg-warning text-dark ms-2" title="Mudanças recentes" style="border: 2px solid #000; border-radius: 0;">
+                    <span class="badge bg-warning ms-2" title="Mudanças recentes">
                         <i class="bi bi-exclamation-circle"></i>
                     </span>
                     {% endif %}
                 </div>
                 <div>
-                     <span class="badge bg-light text-dark border border-dark" style="font-size: 0.75rem;">
+                    <span class="badge" style="background: var(--brutal-gray-100); font-size: 0.75rem;">
                         <i class="bi bi-clock me-1"></i><span class="d-none d-sm-inline">{{ rota.horarios_count }} horários</span><span class="d-inline d-sm-none">{{ rota.horarios_count }}</span>
                     </span>
                 </div>
             </div>
 
-            <!-- Arrow/Destino Column -->
             <div class="text-end ms-2">
                 {% if rota.origem and rota.destino %}
-                <small class="text-muted d-none d-md-block fw-bold mb-1">
+                <small class="d-none d-md-block fw-bold mb-1" style="color: var(--brutal-gray-500);">
                     {{ rota.origem }} <i class="bi bi-arrow-right"></i> {{ rota.destino }}
                 </small>
                 {% endif %}
-                <i class="bi bi-chevron-right"></i>
+                <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
             </div>
         </div>
     </a>
     {% endfor %}
 </div>
 
-<p class="text-muted small mt-3" id="rotas-count">
+<p class="small mt-3" id="rotas-count" style="color: var(--brutal-gray-500);">
     {{ rotas|length }} rota(s) encontrada(s)
 </p>
 {% else %}
-<div class="alert alert-info">
+<div class="brutal-box p-4 text-center">
     <i class="bi bi-info-circle me-2"></i>
     Nenhuma rota cadastrada para esta empresa.
 </div>
@@ -111,7 +106,6 @@
 
 {% block extra_scripts %}
 <script>
-    // Filter routes
     const filtroInput = document.getElementById('filtro-rotas');
     const rotasList = document.getElementById('rotas-list');
     const rotasCount = document.getElementById('rotas-count');

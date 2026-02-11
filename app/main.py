@@ -18,6 +18,9 @@ from .services.scheduler import start_scheduler, stop_scheduler
 settings = get_settings()
 logger = setup_logging(settings.debug)
 
+# Cache busting version (muda a cada restart/deploy)
+CACHE_VERSION = str(int(time.time()))
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -301,7 +304,7 @@ async def not_found_handler(request: Request, exc):
     templates = Jinja2Templates(directory=app_path / "templates")
     return templates.TemplateResponse(
         "errors/404.html",
-        {"request": request},
+        {"request": request, "cache_v": CACHE_VERSION},
         status_code=404
     )
 
@@ -322,6 +325,6 @@ async def server_error_handler(request: Request, exc):
     templates = Jinja2Templates(directory=app_path / "templates")
     return templates.TemplateResponse(
         "errors/500.html",
-        {"request": request},
+        {"request": request, "cache_v": CACHE_VERSION},
         status_code=500
     )

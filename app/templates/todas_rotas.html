@@ -1,66 +1,62 @@
 {% extends "base.html" %}
 
-{% block meta_description %}Lista completa de todas as linhas de ônibus disponíveis no UseBusao. Consulte itinerários da Viação Del Rei, DKN e outras.{% endblock %}
+{% block meta_description %}Lista completa de todas as linhas de ônibus disponíveis no USEBUSAO.COM. Consulte itinerários da Viação Del Rei, DKN e outras.{% endblock %}
 
 {% block breadcrumb %}
-<nav aria-label="breadcrumb" class="bg-light py-2">
+<div class="breadcrumb-container">
     <div class="container">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="/">Início</a></li>
             <li class="breadcrumb-item active" aria-current="page">Todas as Rotas</li>
         </ol>
     </div>
-</nav>
+</div>
 {% endblock %}
 
 {% block content %}
 <section class="mb-5">
-    <div class="d-flex align-items-center mb-4">
-        <h1 class="h3 fw-bold text-uppercase bg-white d-inline-block border border-3 border-dark p-2 brutal-shadow mb-0">
+    <div class="d-flex align-items-center mb-4 gap-3">
+        <h1 class="section-label section-label--white mb-0">
             <i class="bi bi-list-ol me-2"></i>Todas as Rotas
         </h1>
-        <span class="badge bg-dark ms-3 fs-5">{{ rotas|length }} linhas</span>
+        <span class="badge" style="background: var(--brutal-pink); color: #fff; font-size: 1rem; padding: 0.4rem 0.7rem;">{{ rotas|length }} linhas</span>
     </div>
 
     <div class="ad-container mb-4">
-        <!-- Box Padrao UseBusao -->
         <ins class="adsbygoogle"
              style="display:block"
              data-ad-client="ca-pub-8618336741097903"
              data-ad-slot="6025740184"
              data-ad-format="auto"
              data-full-width-responsive="true"></ins>
-        <script>
-             (adsbygoogle = window.adsbygoogle || []).push({});
-        </script>
     </div>
 
     {% if rotas %}
-    <div class="list-group brutal-shadow">
+    <div class="list-group">
         {% for rota in rotas %}
-        <a href="/rota/{{ rota.id }}" class="list-group-item list-group-item-action d-flex w-100 justify-content-between align-items-center mb-0 bg-white border-dark border-bottom-0" style="border: 2px solid #000; margin-bottom: -2px;">
+        <a href="/rota/{{ rota.id }}" class="list-group-item list-group-item-action route-list-item d-flex w-100 justify-content-between align-items-center">
             <div class="d-flex align-items-center">
-                <span class="badge bg-warning text-dark border border-2 border-dark me-3 fs-5" style="width: 60px; display: inline-block; text-align: center;">
+                <span class="badge-route-number me-3" style="width: 60px; display: inline-block; text-align: center;">
                     {{ rota.numero }}
                 </span>
                 <div>
-                    <strong class="fs-6 d-block text-uppercase mb-1">{{ rota.nome }}</strong>
-                    <div class="d-flex align-items-center">
-                        <span class="badge bg-light text-dark border border-dark me-2 small">
+                    <strong class="fs-6 d-block text-uppercase mb-1" style="font-family: var(--font-display);">{{ rota.nome }}</strong>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge" style="background: var(--brutal-gray-100); font-size: 0.75rem;">
                             <i class="bi bi-building me-1"></i>{{ rota.empresa.nome }}
                         </span>
                         {% if rota.tipo == 'intermunicipal' %}
-                        <span class="badge bg-dark text-white small">INTERMUNICIPAL</span>
+                        <span class="badge badge-intermunicipal">INTERMUNICIPAL</span>
                         {% endif %}
                     </div>
                 </div>
             </div>
-            <i class="bi bi-chevron-right text-muted"></i>
+            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
         </a>
         {% endfor %}
     </div>
     {% else %}
-    <div class="alert alert-info border-3 border-dark brutal-shadow bg-white">
+    <div class="brutal-box p-4 text-center">
         <i class="bi bi-info-circle-fill me-2"></i>
         Nenhuma rota encontrada no sistema.
     </div>
@@ -70,21 +66,21 @@
     <nav aria-label="Navegação de rotas" class="mt-4">
         <ul class="pagination justify-content-center">
             <li class="page-item {% if page == 1 %}disabled{% endif %}">
-                <a class="page-link border-dark text-dark" href="?page={{ page - 1 }}" tabindex="-1">Anterior</a>
+                <a class="page-link" href="?page={{ page - 1 }}" tabindex="-1">Anterior</a>
             </li>
-            
+
             {% for p in range(1, total_pages + 1) %}
                 {% if p == page or p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
                     <li class="page-item {% if p == page %}active{% endif %}">
-                        <a class="page-link border-dark {% if p == page %}bg-dark text-white{% else %}text-dark{% endif %}" href="?page={{ p }}">{{ p }}</a>
+                        <a class="page-link" href="?page={{ p }}">{{ p }}</a>
                     </li>
                 {% elif p == page - 3 or p == page + 3 %}
-                    <li class="page-item disabled"><span class="page-link border-dark text-dark">...</span></li>
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
                 {% endif %}
             {% endfor %}
 
             <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-                <a class="page-link border-dark text-dark" href="?page={{ page + 1 }}">Próxima</a>
+                <a class="page-link" href="?page={{ page + 1 }}">Próxima</a>
             </li>
         </ul>
     </nav>

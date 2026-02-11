@@ -31,8 +31,10 @@ settings = get_settings()
 ADMIN_PREFIX = "/adoado"
 
 # Setup templates
+import time as _time
 app_path = Path(__file__).parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
+templates.env.globals["cache_v"] = str(int(_time.time()))
 
 # Simple session store (in production, use Redis or database)
 _admin_sessions: dict[str, datetime] = {}

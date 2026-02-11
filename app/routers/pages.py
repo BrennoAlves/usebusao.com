@@ -1,4 +1,5 @@
 import re
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
@@ -8,7 +9,7 @@ from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..database import get_db, remove_accents
+from ..database import get_db
 from ..models import Empresa, Rota, Horario, MudancaHorario
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
@@ -192,6 +193,9 @@ router = APIRouter()
 # Setup templates (templates/ is inside app/)
 app_path = Path(__file__).parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
+
+# Cache busting: timestamp gerado ao iniciar o app (muda a cada deploy/restart)
+templates.env.globals["cache_v"] = str(int(time.time()))
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -449,70 +453,8 @@ async def todas_rotas(
     )
 
 
-@router.get("/busca", response_class=HTMLResponse)
-async def busca_page(
-    request: Request,
-    q: str = "",
-    db: AsyncSession = Depends(get_db)
-):
-    """Search page for routes."""
-    resultados = []
-
-    if q and len(q.strip()) >= 1:
-        # Split terms for multi-keyword search
-        terms = q.strip().split()
-        
-        # Base query joining Rota and Empresa
-        query = (
-            select(Rota)
-            .join(Empresa, Rota.empresa_id == Empresa.id)
-            .options(selectinload(Rota.empresa))
-            .where(Rota.ativa == True)
-        )
-        
-        # Add filters for each term
-        # Each term must appear in either number, name or company name
-        filters = []
-        for term in terms:
-            # Normalize term
-            term_clean = remove_accents(term)
-            term_pattern = f"%{term_clean}%"
-            
-            # Apply unaccent function to DB columns
-            term_filter = or_(
-                func.unaccent(Rota.numero).ilike(term_pattern),
-                func.unaccent(Rota.nome).ilike(term_pattern),
-                func.unaccent(Empresa.nome).ilike(term_pattern)
-            )
-            filters.append(term_filter)
-            
-        # Combine all term filters with AND
-        if filters:
-            query = query.where(and_(*filters))
-            
-        # Order by number
-        query = query.order_by(Rota.numero).limit(50)
-        
-        result = await db.execute(query)
-        rotas = result.scalars().all()
-
-        resultados = [
-            {
-                "id": rota.id,
-                "numero": rota.numero,
-                "nome": rota.nome,
-                "empresa_nome": rota.empresa.nome if rota.empresa else None,
-                "empresa_slug": rota.empresa.slug if rota.empresa else None,
-            }
-            for rota in rotas
-        ]
-
-    return templates.TemplateResponse(
-        "busca.html",
-        {
-            "request": request,
-            "query": q,
-            "resultados": resultados,
-            "page_title": f"Busca: {q} - UseBusao" if q else "Busca - UseBusao",
-        }
-    )
+@router.get("/busca")
+async def busca_redirect(q: str = ""):
+    """Redirect old search page to home. Search is now inline in the hero."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/", status_code=301)

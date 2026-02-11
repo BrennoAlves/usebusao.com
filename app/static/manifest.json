@@ -1,11 +1,11 @@
 {
-  "name": "UseBusao - Horários de Ônibus",
-  "short_name": "UseBusao",
+  "name": "USEBUSAO.COM - Horários de Ônibus",
+  "short_name": "USEBUSAO.COM",
   "description": "Consulte horários de ônibus atualizados e rotas em tempo real.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#9B5DE5",
+  "theme_color": "#FF6B9D",
   "orientation": "portrait",
   "icons": [
     {

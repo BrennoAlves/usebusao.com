@@ -3,65 +3,77 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="{% block meta_description %}UseBusao: Horários de ônibus atualizados, itinerários, passagens e transporte público em São João del Rei, Tiradentes, Santa Cruz de Minas e região. Consulte sua linha agora!{% endblock %}">
+    <meta name="description" content="{% block meta_description %}USEBUSAO.COM: Horários de ônibus atualizados, itinerários, passagens e transporte público em São João del Rei, Tiradentes, Santa Cruz de Minas e região. Consulte sua linha agora!{% endblock %}">
 
-    <title>{% block title %}{{ page_title | default('UseBusao - Horários de Ônibus, Itinerários e Transporte na Região') }}{% endblock %}</title>
+    <title>{% block title %}{{ page_title | default('USEBUSAO.COM - Horários de Ônibus, Itinerários e Transporte na Região') }}{% endblock %}</title>
 
     <!-- SEO Meta Tags -->
     <link rel="canonical" href="https://usebusao.com{{ request.url.path }}">
     <meta name="robots" content="index, follow">
     <meta name="keywords" content="horario de onibus, usebusao, transporte publico, sao joao del rei, tiradentes, santa cruz de minas, ritapolis, onibus, itinerario, passagem, rota, linha, viação del rei, presidente, dkn">
-    
+
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://usebusao.com{{ request.url.path }}">
-    <meta property="og:title" content="{% block og_title %}{{ page_title | default('UseBusao - O Melhor App de Horários de Ônibus') }}{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}{{ page_title | default('USEBUSAO.COM - O Melhor App de Horários de Ônibus') }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Encontre horários de ônibus, rotas e itinerários atualizados de São João del Rei e região. Simples, rápido e gratuito.{% endblock %}">
     <meta property="og:image" content="https://usebusao.com/static/img/og-image.jpg">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="https://usebusao.com{{ request.url.path }}">
-    <meta property="twitter:title" content="{% block twitter_title %}{{ page_title | default('UseBusao - Horários de Ônibus') }}{% endblock %}">
+    <meta property="twitter:title" content="{% block twitter_title %}{{ page_title | default('USEBUSAO.COM - Horários de Ônibus') }}{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Consulte horários de ônibus atualizados, rotas e itinerários.{% endblock %}">
     <meta property="twitter:image" content="https://usebusao.com/static/img/og-image.jpg">
 
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 
     <!-- Critical and Main CSS Inline -->
     <style>
-        .navbar { height: 66px; background-color: #9B5DE5; border-bottom: 3px solid #000; display: flex; align-items: center; }
-        .container { width: 100%; padding-right: var(--bs-gutter-x, .75rem); padding-left: var(--bs-gutter-x, .75rem); margin-right: auto; margin-left: auto; max-width: 1320px; }
-        .navbar-brand { font-size: 1.5rem; font-weight: 800; color: #fff; text-transform: uppercase; text-shadow: 2px 2px 0px #000; text-decoration: none; display: flex; align-items: center; }
-        img[width="32"] { width: 32px; height: 32px; }
-        
-        /* Premium Neobrutalism Variables */
+        /* ============================================
+           USEBUSAO DESIGN SYSTEM v2.0 — Neobrutalismo
+           ============================================ */
+
         :root {
-            /* Palette */
-            --brutal-yellow: #FFFA5C; /* Acid Yellow */
-            --brutal-purple: #9B5DE5; /* Vibrant Purple */
-            --brutal-cyan: #4ECDC4;   /* Fresh Cyan */
-            --brutal-black: #121212;  /* Off-black for better contrast */
-            --brutal-white: #FFFFFF;
-            --brutal-gray: #F4F4F4;
-            
+            /* Core Colors */
+            --brutal-pink: #FF6B9D;
+            --brutal-yellow: #FFE156;
+            --brutal-purple: #9B5DE5;
+            --brutal-cyan: #4ECDC4;
+
+            /* Neutrals */
+            --brutal-black: #1A1A1A;
+            --brutal-white: #FAFAFA;
+            --brutal-cream: #FFF8E7;
+            --brutal-gray-100: #F5F5F5;
+            --brutal-gray-200: #E8E8E8;
+            --brutal-gray-500: #6B7280;
+
+            /* Semantic */
+            --brutal-success: #10B981;
+            --brutal-danger: #EF4444;
+            --brutal-info: #3B82F6;
+
             /* Structural */
             --border-width: 3px;
-            --shadow-offset: 4px;
-            
+            --shadow-offset: 5px;
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+
             /* Typography */
-            --font-main: 'Inter', sans-serif;
-            --font-mono: 'Space Mono', monospace; /* Optional technical feel */
+            --font-display: 'Space Grotesk', sans-serif;
+            --font-body: 'Inter', sans-serif;
         }
 
+        /* ---- Base ---- */
         body {
             min-height: 100vh;
             display: flex;
             flex-direction: column;
-            font-family: var(--font-main);
+            font-family: var(--font-body);
             background-color: var(--brutal-white);
             color: var(--brutal-black);
             overflow-x: hidden;
@@ -69,135 +81,358 @@
 
         main { flex: 1; }
 
-        /* Utility Classes */
+        .container {
+            width: 100%;
+            padding-right: var(--bs-gutter-x, .75rem);
+            padding-left: var(--bs-gutter-x, .75rem);
+            margin-right: auto;
+            margin-left: auto;
+            max-width: 1320px;
+        }
+
+        /* ---- Utilities ---- */
         .brutal-border {
             border: var(--border-width) solid var(--brutal-black) !important;
         }
-        
+
         .brutal-shadow {
             box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black) !important;
         }
-        
+
+        .brutal-shadow-pink {
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-pink) !important;
+        }
+
+        .brutal-shadow-yellow {
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-yellow) !important;
+        }
+
         .brutal-box {
-            background-color: var(--brutal-white);
+            background-color: #fff;
             border: var(--border-width) solid var(--brutal-black);
             box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
-            border-radius: 8px; /* Slightly softer corners */
-            transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            border-radius: var(--radius-md);
         }
 
         .no-radius { border-radius: 0 !important; }
 
-        /* Buttons & Interactions */
+        /* ---- Buttons ---- */
         .btn {
-            border: var(--border-width) solid var(--brutal-black);
-            border-radius: 8px !important;
+            font-family: var(--font-body);
             font-weight: 800;
             text-transform: uppercase;
-            padding: 0.6rem 1.2rem;
-            transition: all 0.15s ease;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.3px;
+            padding: 0.6rem 1.4rem;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md) !important;
             box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
-            transform: translate(-2px, -2px); /* Default state mimics floating */
+            transition: all 0.12s ease;
+            cursor: pointer;
         }
 
         .btn:hover {
-            transform: translate(0, 0);
-            box-shadow: 0 0 0 0 var(--brutal-black);
+            transform: translate(-2px, -2px);
+            box-shadow: 7px 7px 0 0 var(--brutal-black);
         }
-        
+
         .btn:active {
             transform: translate(2px, 2px);
-            box-shadow: inset 1px 1px 0 0 rgba(0,0,0,0.1);
+            box-shadow: 0 0 0 0 var(--brutal-black);
         }
 
-        /* Navbar - Clean Code Style */
-        .navbar {
-            background-color: var(--brutal-white) !important;
-            border-bottom: var(--border-width) solid var(--brutal-black);
-            padding: 1rem 0;
+        .btn-brutal-pink {
+            background-color: var(--brutal-pink);
+            color: #fff;
+            border-color: var(--brutal-black);
         }
-        
-        .navbar-brand {
-            font-weight: 900;
-            text-transform: uppercase;
-            font-size: 1.5rem;
-            color: var(--brutal-black) !important;
-            letter-spacing: -1px;
-            display: flex;
-            align-items: center;
-            text-shadow: none; /* Removed heavy text shadow for cleaner look */
-        }
-        
-        /* Elements */
-        .badge {
-            border: 2px solid var(--brutal-black);
-            border-radius: 4px !important;
+        .btn-brutal-pink:hover { color: #fff; }
+
+        .btn-brutal-yellow {
+            background-color: var(--brutal-yellow);
             color: var(--brutal-black);
-            font-weight: 800;
-            text-transform: uppercase;
-            font-size: 0.75rem;
-            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            border-color: var(--brutal-black);
         }
 
-        /* Color Utilities */
-        .bg-success { background-color: #00b894 !important; color: #000 !important; }
-        .bg-danger { background-color: #ff7675 !important; color: #000 !important; }
-        .bg-warning { background-color: var(--brutal-yellow) !important; color: #000 !important; }
-        .bg-brutal-main { background-color: var(--brutal-white) !important; } /* Override navbar bg */
+        .btn-brutal-outline {
+            background-color: #fff;
+            color: var(--brutal-black);
+            border-color: var(--brutal-black);
+        }
 
-        /* Footer */
-        .footer {
-            border-top: var(--border-width) solid var(--brutal-black);
+        /* ---- Cards ---- */
+        .card {
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md) !important;
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+            transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s ease;
+            overflow: hidden;
+            background: #fff;
+        }
+
+        .card:hover {
+            transform: translate(-3px, -3px) rotate(-0.5deg);
+            box-shadow: 8px 8px 0 0 var(--brutal-black);
+        }
+
+        .card:active {
+            transform: translate(1px, 1px) rotate(0deg);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            transition-duration: 0.05s;
+        }
+
+        .card--route::before {
+            content: '';
+            display: block;
+            height: 4px;
+            background: var(--brutal-pink);
+        }
+
+        .card--route .card-body {
+            padding: 1.25rem;
+        }
+
+        /* ---- Badges ---- */
+        .badge {
+            font-family: var(--font-display);
+            font-weight: 700;
+            border: 2px solid var(--brutal-black);
+            border-radius: var(--radius-sm) !important;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: -0.3px;
+            padding: 0.3rem 0.5rem;
+            color: var(--brutal-black);
+        }
+
+        .badge-route-number {
+            font-size: 1.1rem;
+            padding: 0.4rem 0.8rem;
+            background: var(--brutal-yellow);
+            color: var(--brutal-black);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            border: 2px solid var(--brutal-black);
+            border-radius: var(--radius-sm) !important;
+            font-family: var(--font-display);
+            font-weight: 700;
+        }
+
+        /* ---- Section Labels ---- */
+        .section-label {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: -0.5px;
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border: var(--border-width) solid var(--brutal-black);
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+            margin-bottom: 1.5rem;
+            border-radius: var(--radius-sm);
+        }
+
+        .section-label--yellow { background-color: var(--brutal-yellow); }
+        .section-label--pink { background-color: var(--brutal-pink); color: #fff; }
+        .section-label--white { background-color: #fff; }
+
+        /* ---- Form Controls ---- */
+        .form-control {
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md) !important;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 0.75rem 1rem;
+            transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-pink);
+            border-color: var(--brutal-black);
+            transform: translate(-2px, -2px);
+            outline: none;
+        }
+
+        /* ---- Color Utilities ---- */
+        .bg-success { background-color: var(--brutal-success) !important; color: #fff !important; }
+        .bg-danger { background-color: var(--brutal-danger) !important; color: #fff !important; }
+        .bg-warning { background-color: var(--brutal-yellow) !important; color: var(--brutal-black) !important; }
+        .bg-primary { background-color: var(--brutal-pink) !important; color: #fff !important; }
+
+        .badge-intermunicipal, .badge-municipal {
             background-color: var(--brutal-black) !important;
             color: #fff !important;
-            font-weight: 600;
-        }
-        .footer a { color: var(--brutal-yellow) !important; text-decoration: underline; }
-
-        /* Grid Pattern Background for Sections */
-        .bg-grid {
-            background-size: 40px 40px;
-            background-image:
-              linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px);
+            border: 2px solid var(--brutal-black);
         }
 
+        /* ---- Navbar ---- */
+        .navbar {
+            background-color: var(--brutal-pink) !important;
+            border-bottom: var(--border-width) solid var(--brutal-black);
+            padding: 0.75rem 0;
+            height: auto;
+        }
+
+        .navbar-brand {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: var(--brutal-black) !important;
+            letter-spacing: -1px;
+            text-transform: uppercase;
+            text-shadow: none;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            background-color: var(--brutal-yellow);
+            padding: 0.3rem 0.8rem;
+            border: var(--border-width) solid var(--brutal-black);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            border-radius: var(--radius-sm);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .navbar-brand:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
+            color: var(--brutal-black) !important;
+        }
+
+        .navbar-brand img {
+            width: 28px;
+            height: 28px;
+        }
+
+        .navbar .form-control {
+            border-radius: var(--radius-md) 0 0 var(--radius-md) !important;
+            border-right: none;
+            font-size: 0.9rem;
+            padding: 0.5rem 0.75rem;
+        }
+
+        .navbar .btn {
+            padding: 0.5rem 0.75rem;
+            box-shadow: none;
+            border-radius: 0 var(--radius-md) var(--radius-md) 0 !important;
+        }
+
+        .navbar .btn:hover {
+            transform: none;
+            box-shadow: none;
+        }
+
+        img[width="32"] { width: 32px; height: 32px; }
+
+        /* ---- Hero Search ---- */
         .hero-search {
-            background-color: var(--brutal-yellow); /* Keep distinctive color or change? */
-            background-image: radial-gradient(var(--brutal-black) 1px, transparent 0);
-            background-size: 20px 20px;
-            padding: 4rem 1rem;
+            background-color: var(--brutal-yellow);
+            background-image: radial-gradient(var(--brutal-black) 1.5px, transparent 0);
+            background-size: 24px 24px;
+            padding: 3rem 1rem 3.5rem;
             margin-bottom: 2rem;
             border-bottom: var(--border-width) solid var(--brutal-black);
             position: relative;
         }
-        
-        .hero-search::after {
-            /* Overlay to soften the dots if needed, or keep raw */
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(255, 250, 92, 0.9); /* Yellow tint */
-            pointer-events: none;
-            z-index: 0;
-        }
-        
+
         .hero-content {
             position: relative;
             z-index: 1;
         }
 
         .hero-search h1 {
-            font-size: 3rem;
-            font-weight: 900;
+            font-family: var(--font-display);
+            font-size: clamp(2.2rem, 8vw, 4rem);
+            font-weight: 700;
             color: var(--brutal-black);
             letter-spacing: -2px;
-            margin-bottom: 1.5rem;
+            margin-bottom: 2rem;
             text-transform: uppercase;
-            line-height: 0.9;
+            line-height: 0.95;
         }
 
+        .hero-highlight {
+            background: var(--brutal-pink);
+            color: #fff;
+            padding: 0 12px;
+            box-shadow: 5px 5px 0 0 var(--brutal-black);
+            display: inline-block;
+            transform: rotate(-1.5deg);
+            border: 3px solid var(--brutal-black);
+        }
+
+        .hero-search-box {
+            background: white;
+            box-shadow: 6px 6px 0 0 var(--brutal-black);
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .hero-search-box .form-control {
+            border: none;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.2rem;
+            padding: 1rem 1.2rem;
+            border-radius: 0 !important;
+        }
+
+        .hero-search-box .form-control:focus {
+            box-shadow: none;
+            transform: none;
+        }
+
+        .hero-search-box .btn-hero {
+            background-color: var(--brutal-pink);
+            color: #fff;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.1rem;
+            padding: 1rem 1.5rem;
+            border: none;
+            border-left: var(--border-width) solid var(--brutal-black);
+            border-radius: 0 !important;
+            box-shadow: none;
+            transition: background-color 0.15s ease;
+        }
+
+        .hero-search-box .btn-hero:hover {
+            background-color: #e8558a;
+            transform: none;
+            box-shadow: none;
+            animation: btnBounce 0.3s ease;
+        }
+
+        @keyframes btnBounce {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        .city-tag {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            background: white;
+            padding: 0.3rem 0.6rem;
+            border: 2px solid var(--brutal-black);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            border-radius: var(--radius-sm);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            display: inline-block;
+            text-decoration: none;
+            color: var(--brutal-black);
+        }
+
+        .city-tag:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            color: var(--brutal-black);
+        }
+
+        /* ---- Ads ---- */
         .ad-container {
             width: 100%;
             margin: 1.5rem 0;
@@ -208,99 +443,247 @@
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            min-height: 100px; /* Reserve space to reduce CLS */
+            min-height: 0;
         }
-        
-        .ad-text-placeholder { color: #999; font-size: 0.9rem; font-weight: 700; text-transform: uppercase; }
-        
-        /* Mobile placeholder fix */
-        @media (max-width: 576px) {
-            #hero-search-input::placeholder {
-                font-size: 0.9rem !important; /* Smaller font for placeholder on mobile */
-                letter-spacing: -0.5px;
-            }
+
+        .ad-text-placeholder {
+            color: var(--brutal-gray-500);
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
         }
-        
-        /* Bottom Navigation Mobile - Refined */
+
+        /* ---- Footer ---- */
+        .footer {
+            border-top: 4px solid var(--brutal-pink);
+            background-color: var(--brutal-black) !important;
+            color: #fff !important;
+            font-family: var(--font-body);
+            font-weight: 500;
+            padding: 1.5rem 0;
+        }
+
+        .footer a {
+            color: var(--brutal-yellow) !important;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.15s ease;
+        }
+
+        .footer a:hover {
+            color: var(--brutal-pink) !important;
+        }
+
+        /* ---- Breadcrumbs ---- */
+        .breadcrumb-container {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--brutal-gray-200);
+        }
+
+        .breadcrumb {
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin: 0;
+        }
+
+        .breadcrumb-item a {
+            color: var(--brutal-black);
+            text-decoration: none;
+        }
+
+        .breadcrumb-item a:hover {
+            color: var(--brutal-pink);
+        }
+
+        .breadcrumb-item.active {
+            color: var(--brutal-gray-500);
+        }
+
+        /* ---- Banner ---- */
+        .launch-banner {
+            background-color: var(--brutal-cyan);
+            border-bottom: var(--border-width) solid var(--brutal-black);
+            font-weight: 700;
+            font-family: var(--font-display);
+            overflow: hidden;
+        }
+
+        .banner-bus-ascii {
+            animation: busSlideIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+            font-family: monospace;
+            display: inline-block;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        @keyframes busSlideIn {
+            from { transform: translateX(-60px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* ---- Bottom Navigation ---- */
         .bottom-nav {
             position: fixed;
             bottom: 0;
             left: 0;
             width: 100%;
-            background-color: #F8F0FC; /* Suave (Lilas claríssimo) */
-            box-shadow: 0 -4px 12px rgba(0,0,0,0.08);
-            border-top: 2px solid #E9D8FD; /* Borda sutil */
+            background-color: #fff;
+            border-top: var(--border-width) solid var(--brutal-black);
             z-index: 1040;
-            display: none; /* Hidden by default (Desktop) */
+            display: none;
             padding-bottom: env(safe-area-inset-bottom);
             justify-content: space-around;
-            height: 65px; /* Altura um pouco maior para toque */
+            height: 68px;
         }
-        
-        @media (max-width: 991.98px) {
-            .navbar-toggler { display: none !important; } /* Hide Hamburger on Mobile */
-            /* Fixed: Removed .navbar .d-flex rule that was hiding the logo */
-        }
-        
+
         .bottom-nav-item {
             flex: 1;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            color: #6c757d; /* Cinza para inativo */
+            color: var(--brutal-gray-500);
             text-decoration: none;
-            font-weight: 500;
+            font-family: var(--font-display);
+            font-weight: 700;
             font-size: 0.7rem;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.3px;
             transition: color 0.2s ease;
-            border: none; /* Sem bordas verticais */
+            position: relative;
+            border: none;
             background: transparent;
         }
-        
-        .bottom-nav-item i { 
-            display: block; 
-            font-size: 1.3rem; 
-            margin-bottom: 3px; 
+
+        .bottom-nav-item i {
+            display: block;
+            font-size: 1.4rem;
+            margin-bottom: 2px;
             transition: transform 0.2s ease;
         }
-        
-        /* Estado Ativo */
-        .bottom-nav-item.active { 
-            color: #9B5DE5; /* Roxo principal */
+
+        .bottom-nav-item.active {
+            color: var(--brutal-pink);
             font-weight: 700;
-            background-color: transparent; /* Remove fundo amarelo pesado */
+            background-color: transparent;
             box-shadow: none;
         }
-        
+
         .bottom-nav-item.active i {
-            transform: translateY(-2px);
-            color: #9B5DE5;
+            animation: iconBounce 0.3s ease;
+            color: var(--brutal-pink);
         }
 
-        /* Active indicator (opcional, traço superior) */
         .bottom-nav-item.active::before {
             content: '';
             position: absolute;
             top: 0;
-            width: 40px;
+            width: 48px;
             height: 3px;
-            background-color: #9B5DE5;
-            border-radius: 0 0 4px 4px;
+            background-color: var(--brutal-pink);
+            border-radius: 0 0 3px 3px;
         }
 
+        @keyframes iconBounce {
+            0% { transform: translateY(0); }
+            40% { transform: translateY(-4px); }
+            100% { transform: translateY(-2px); }
+        }
+
+        /* ---- Animations ---- */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-on-scroll {
+            opacity: 0;
+        }
+
+        .animate-on-scroll.visible {
+            animation: fadeSlideUp 0.5s ease forwards;
+        }
+
+        @keyframes urgentPulse {
+            0%, 100% { background-color: #fff; }
+            50% { background-color: var(--brutal-yellow); }
+        }
+
+        .urgente {
+            animation: urgentPulse 2s ease-in-out infinite;
+            padding: 2px 6px;
+            border-radius: var(--radius-sm);
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border: 2px solid var(--brutal-black);
+            height: 24px;
+            border-radius: var(--radius-sm);
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        /* ---- Pagination ---- */
+        .pagination .page-link {
+            border: 2px solid var(--brutal-black);
+            color: var(--brutal-black);
+            font-family: var(--font-display);
+            font-weight: 700;
+            margin: 0 2px;
+            border-radius: var(--radius-sm) !important;
+            font-size: 0.9rem;
+        }
+
+        .pagination .page-item.active .page-link {
+            background-color: var(--brutal-pink);
+            border-color: var(--brutal-black);
+            color: #fff;
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+        }
+
+        .pagination .page-link:hover {
+            background-color: var(--brutal-gray-100);
+            color: var(--brutal-black);
+        }
+
+        /* ---- Reduced Motion ---- */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* ---- Mobile ---- */
         @media (max-width: 991.98px) {
-            body { padding-bottom: 80px; } /* Mais espaço */
+            body { padding-bottom: 80px; }
             .bottom-nav { display: flex; }
+            .navbar-toggler { display: none !important; }
+        }
+
+        @media (max-width: 576px) {
+            .hero-search-box .form-control {
+                font-size: 1rem;
+            }
+            .hero-search-box .form-control::placeholder {
+                font-size: 0.85rem;
+                letter-spacing: -0.5px;
+            }
         }
     </style>
-    
+
     <!-- AdSense Lazy Loader -->
     {% block ads %}
     {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
     <script>
-        // Flag to prevent double loading
         window.adsLoaded = false;
 
         function loadAds() {
@@ -311,49 +694,61 @@
             script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903";
             script.crossOrigin = "anonymous";
             script.async = true;
+            script.onload = function() {
+                document.querySelectorAll('ins.adsbygoogle').forEach(function() {
+                    try { (adsbygoogle = window.adsbygoogle || []).push({}); } catch(e) {}
+                });
+            };
             document.head.appendChild(script);
-            
-            // Show ad containers if they were hidden via CSS
+
             document.querySelectorAll('.ad-container').forEach(el => {
                  el.style.display = 'flex';
-                 // console.log('Ads script loaded');
             });
         }
 
-        // Load on interaction or delay
         ['scroll', 'mousemove', 'touchstart', 'click'].forEach(event => {
             window.addEventListener(event, loadAds, { once: true, passive: true });
         });
-        
-        // Fallback delay (5s)
+
         setTimeout(loadAds, 5000);
+
+        // Hide empty ad containers after ads have had time to load
+        setTimeout(function() {
+            document.querySelectorAll('.ad-container').forEach(function(el) {
+                var ins = el.querySelector('ins.adsbygoogle');
+                if (!ins || ins.offsetHeight < 10 || !ins.hasChildNodes()) {
+                    el.style.display = 'none';
+                }
+            });
+        }, 8000);
     </script>
     {% endif %}
     {% endblock %}
-    
+
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
-    
-    <!-- Fonts (Google Fonts: Inter) with display=swap -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-    
+    <link href="/static/css/style.css?v={{ cache_v }}" rel="stylesheet">
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 
     <!-- PWA Manifest & Meta Tags -->
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#9B5DE5">
+    <meta name="theme-color" content="#FF6B9D">
     <link rel="apple-touch-icon" href="/static/img/icon.png">
-    
+
     {% block extra_head %}{% endblock %}
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-light sticky-top">
+    <nav class="navbar navbar-expand-lg sticky-top">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center" href="/">
-                <img src="/static/img/bus_custom.svg" alt="UseBusao Logo" width="32" height="32" class="me-2 d-inline-block align-text-top" style="filter: none;">
-                <span>USEBUSAO<span style="color:var(--brutal-purple)">.COM</span></span>
+            <a class="navbar-brand" href="/">
+                <img src="/static/img/bus_custom.svg" alt="USEBUSAO.COM" width="28" height="28" class="me-2">
+                <span>USEBUSAO.COM</span>
             </a>
 
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Abrir menu de navegação">
@@ -361,17 +756,15 @@
             </button>
 
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <!-- Home link removed -->
-                </ul>
+                <ul class="navbar-nav me-auto"></ul>
 
-                <!-- Search form -->
-                <form class="d-flex" action="/busca" method="get">
+                <!-- Search form (visible on internal pages) -->
+                <form class="d-flex" action="/" method="get">
                     <div class="input-group">
                         <input type="search" class="form-control" name="q"
                                placeholder="Buscar rota..." aria-label="Buscar"
                                value="{{ query | default('') }}">
-                        <button class="btn btn-light" type="submit" aria-label="Buscar rota">
+                        <button class="btn btn-brutal-yellow" type="submit" aria-label="Buscar rota">
                             <i class="bi bi-search"></i>
                         </button>
                     </div>
@@ -380,28 +773,28 @@
         </div>
     </nav>
 
-    <!-- Launch Banner v1.0 -->
-    <div id="banner-v1" class="d-none">
-        <div class="container">
-            <div class="d-flex align-items-center justify-content-between py-2 px-3"
-                 style="background-color: var(--brutal-cyan); border-bottom: var(--border-width) solid var(--brutal-black); font-weight: 700;">
-                <span>
-                    <i class="bi bi-megaphone-fill me-2"></i>
-                    Saimos do beta! Horarios verificados e atualizados diariamente. Obrigado por usar o usebusao.com!
-                </span>
-                <button type="button" class="btn-close ms-3" aria-label="Fechar" onclick="dismissBannerV1()" style="filter: none;"></button>
+    <!-- Launch Banner -->
+    <div id="banner-v2" class="d-none">
+        <div class="launch-banner">
+            <div class="container">
+                <div class="d-flex align-items-center justify-content-between py-2 px-3">
+                    <span>
+                        <strong>Valeu pelos feedbacks!</strong> Cada erro reportado melhora os horarios pra todo mundo.
+                    </span>
+                    <button type="button" class="btn-close ms-3 flex-shrink-0" aria-label="Fechar" onclick="dismissBanner()" style="filter: none;"></button>
+                </div>
             </div>
         </div>
     </div>
     <script>
         (function() {
-            if (!localStorage.getItem('usebusao_banner_v1_dismissed')) {
-                document.getElementById('banner-v1').classList.remove('d-none');
+            if (!localStorage.getItem('usebusao_banner_v2_dismissed')) {
+                document.getElementById('banner-v2').classList.remove('d-none');
             }
         })();
-        function dismissBannerV1() {
-            document.getElementById('banner-v1').classList.add('d-none');
-            localStorage.setItem('usebusao_banner_v1_dismissed', '1');
+        function dismissBanner() {
+            document.getElementById('banner-v2').classList.add('d-none');
+            localStorage.setItem('usebusao_banner_v2_dismissed', '1');
         }
     </script>
 
@@ -416,38 +809,46 @@
     <!-- Footer Ad Slot -->
     <div class="container mb-4">
         <div class="ad-container">
-            <!-- Box Padrao UseBusao -->
             <ins class="adsbygoogle"
                  style="display:block"
                  data-ad-client="ca-pub-8618336741097903"
                  data-ad-slot="6025740184"
                  data-ad-format="auto"
                  data-full-width-responsive="true"></ins>
-            <script>
-                 (adsbygoogle = window.adsbygoogle || []).push({});
-            </script>
         </div>
     </div>
 
     <!-- Footer -->
-    <footer class="footer mt-auto py-3 mb-0" style="margin-bottom: 0 !important;">
-        <div class="container text-center text-white">
-            <span>
-                usebusao.com 2026
-            </span>
+    <footer class="footer mt-auto mb-0" style="margin-bottom: 0 !important;">
+        <div class="container">
+            <div class="row align-items-center gy-3">
+                <div class="col-md-4 text-center text-md-start">
+                    <span style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">USEBUSAO.COM</span>
+                    <p class="mb-0 mt-1" style="font-size: 0.75rem; color: #999;">Horários de ônibus da região de São João del Rei</p>
+                </div>
+                <div class="col-md-4 text-center">
+                    <div class="d-flex justify-content-center gap-3" style="font-size: 0.8rem;">
+                        <a href="/rotas">Todas as Rotas</a>
+                        <span style="color: #555;">|</span>
+                        <a href="/">Início</a>
+                    </div>
+                </div>
+                <div class="col-md-4 text-center text-md-end">
+                    <span style="font-size: 0.75rem; color: #999;">2026 USEBUSAO.COM</span>
+                    <br>
+                    <span style="font-size: 0.7rem; color: #666;">Projeto comunitário sem fins lucrativos</span>
+                </div>
+            </div>
         </div>
     </footer>
 
-    <!-- Bottom Navigation (Mobile Only) -->
+    <!-- Bottom Navigation (Mobile Only) — 3 items -->
     <nav class="bottom-nav">
         <a href="/" class="bottom-nav-item position-relative" id="nav-home">
             <i class="bi bi-house-door"></i>Início
         </a>
         <a href="#favoritos-section" class="bottom-nav-item position-relative" id="nav-fav" onclick="handleNavClick('nav-fav', '/?#favoritos-section')">
             <i class="bi bi-star"></i>Favoritos
-        </a>
-        <a href="/busca" class="bottom-nav-item position-relative" id="nav-busca">
-            <i class="bi bi-search"></i>Busca
         </a>
         <a href="#empresas-section" class="bottom-nav-item position-relative" id="nav-empresas" onclick="handleNavClick('nav-empresas', '/?#empresas-section')">
             <i class="bi bi-building"></i>Empresas
@@ -456,8 +857,7 @@
 
     <!-- Bootstrap Bundle with Popper -->
     <script src="/static/js/bootstrap.bundle.min.js" defer></script>
-    
-    <!-- PWA Service Worker Registration -->
+
     <script>
         // Bottom Nav Active State Logic
         function updateActiveNav() {
@@ -468,14 +868,13 @@
                 const i = el.querySelector('i');
                 if (i) {
                     i.classList.remove('bi-house-door-fill', 'bi-star-fill', 'bi-building-fill');
-                    i.classList.add(i.className.replace('-fill', '')); // Reset to outline
+                    i.classList.add(i.className.replace('-fill', ''));
                 }
             });
 
-            let activeId = 'nav-home'; // Default
-            if (path === '/busca') activeId = 'nav-busca';
-            else if (path.includes('/empresa')) activeId = 'nav-empresas';
-            else if (path.includes('/rota')) activeId = 'nav-home'; // Rota is child of home technically
+            let activeId = 'nav-home';
+            if (path.includes('/empresa')) activeId = 'nav-empresas';
+            else if (path.includes('/rota')) activeId = 'nav-home';
             else if (hash === '#favoritos-section') activeId = 'nav-fav';
             else if (hash === '#empresas-section') activeId = 'nav-empresas';
 
@@ -483,7 +882,6 @@
             if (activeEl) {
                 activeEl.classList.add('active');
                 const i = activeEl.querySelector('i');
-                // Fill icon for active state
                 if (i.classList.contains('bi-house-door')) { i.classList.remove('bi-house-door'); i.classList.add('bi-house-door-fill'); }
                 if (i.classList.contains('bi-star')) { i.classList.remove('bi-star'); i.classList.add('bi-star-fill'); }
                 if (i.classList.contains('bi-building')) { i.classList.remove('bi-building'); i.classList.add('bi-building-fill'); }
@@ -498,7 +896,6 @@
                  const targetEl = document.getElementById(targetId);
                  if (targetEl) {
                      targetEl.scrollIntoView({behavior: 'smooth'});
-                     // Manually update URL hash without jump
                      history.pushState(null, null, '#' + targetId);
                      updateActiveNav();
                  }
@@ -507,6 +904,22 @@
 
         window.addEventListener('load', updateActiveNav);
         window.addEventListener('hashchange', updateActiveNav);
+
+        // Scroll animations
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const scrollObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                        scrollObserver.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            document.addEventListener('DOMContentLoaded', () => {
+                document.querySelectorAll('.animate-on-scroll').forEach(el => scrollObserver.observe(el));
+            });
+        }
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -520,15 +933,12 @@
             });
         }
     </script>
-    
+
     <!-- Inline Favoritos JS -->
     <script>
-    /**
-     * HorarioBus - Favorites System
-     */
     const Favoritos = {
         STORAGE_KEY: "horariobus_favoritos",
-        
+
         getAll: function() {
             try {
                 const data = localStorage.getItem(this.STORAGE_KEY);
@@ -538,7 +948,7 @@
                 return [];
             }
         },
-        
+
         save: function(favorites) {
             try {
                 localStorage.setItem(this.STORAGE_KEY, JSON.stringify(favorites));
@@ -588,26 +998,26 @@
         setupRotaButton: function() {
             const btn = document.getElementById("btn-favorito");
             if (!btn) return;
-            
+
             const rotaId = parseInt(btn.dataset.rotaId);
             const icon = document.getElementById("favorito-icon");
             const text = document.getElementById("favorito-text");
 
             const updateButtonState = (isFav) => {
                 if (isFav) {
-                    btn.classList.remove("btn-outline-warning");
-                    btn.classList.add("btn-danger", "text-white");
-                    btn.style.backgroundColor = "#ff7675";
-                    btn.style.color = "#fff !important";
+                    btn.classList.remove("btn-brutal-yellow");
+                    btn.classList.add("btn-brutal-pink");
+                    btn.style.backgroundColor = "";
+                    btn.style.color = "";
                     if (icon) icon.className = "bi bi-trash-fill";
                     if (text) text.textContent = "Remover dos Favoritos";
                 } else {
-                    btn.classList.remove("btn-danger", "text-white");
-                    btn.classList.add("btn-outline-warning");
-                    btn.style.backgroundColor = "#fff";
-                    btn.style.color = "#000";
+                    btn.classList.remove("btn-brutal-pink");
+                    btn.classList.add("btn-brutal-yellow");
+                    btn.style.backgroundColor = "";
+                    btn.style.color = "";
                     if (icon) icon.className = "bi bi-star";
-                    if (text) text.textContent = "Adicionar aos Favoritos";
+                    if (text) text.textContent = "Favoritar";
                 }
             };
 
@@ -666,22 +1076,22 @@
                 const col = document.createElement("div");
                 col.className = "col";
                 col.innerHTML = `
-                    <div class="card h-100 favorito-card">
-                        <div class="card-body py-2">
+                    <div class="card h-100 card--route">
+                        <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start mb-2">
-                                <a href="/rota/${fav.rotaId}" class="text-decoration-none">
-                                    <span class="badge bg-primary me-2">${fav.rotaNumero}</span>
-                                    <span class="text-dark fw-bold text-truncate" style="max-width: 170px;">${fav.rotaNome}</span>
+                                <a href="/rota/${fav.rotaId}" class="text-decoration-none d-flex align-items-center gap-2">
+                                    <span class="badge-route-number" style="font-size: 0.9rem; padding: 0.3rem 0.6rem;">${fav.rotaNumero}</span>
+                                    <span class="fw-bold text-truncate" style="max-width: 170px; color: var(--brutal-black);">${fav.rotaNome}</span>
                                 </a>
-                                <button class="btn btn-sm btn-danger remove-fav d-flex align-items-center justify-content-center" 
-                                        data-rota-id="${fav.rotaId}" title="Remover dos favoritos" 
-                                        style="width: 32px; height: 32px; border: 2px solid #000; border-radius: 4px;">
-                                    <i class="bi bi-trash-fill"></i>
+                                <button class="btn btn-sm btn-brutal-pink remove-fav d-flex align-items-center justify-content-center"
+                                        data-rota-id="${fav.rotaId}" title="Remover dos favoritos"
+                                        style="width: 32px; height: 32px; padding: 0; box-shadow: 2px 2px 0 0 var(--brutal-black);">
+                                    <i class="bi bi-trash-fill" style="font-size: 0.8rem;"></i>
                                 </button>
                             </div>
-                            <small class="text-muted d-block mb-2">${fav.empresaNome}</small>
+                            <small class="d-block mb-2" style="color: var(--brutal-gray-500);">${fav.empresaNome}</small>
                             <div class="proximos-horarios" data-rota-id="${fav.rotaId}">
-                                <small class="text-muted"><i class="bi bi-hourglass-split me-1"></i>Carregando...</small>
+                                <div class="skeleton" style="width: 100%; height: 20px;"></div>
                             </div>
                         </div>
                     </div>
@@ -693,21 +1103,22 @@
                     if (!container) return;
 
                     if (!data || !data.proximos || data.proximos.length === 0) {
-                        container.innerHTML = `<small class="text-muted"><i class="bi bi-moon me-1"></i>${data?.mensagem || "Sem horários hoje"}</small>`;
+                        container.innerHTML = `<small style="color: var(--brutal-gray-500);"><i class="bi bi-moon me-1"></i>${data?.mensagem || "Sem horários hoje"}</small>`;
                         return;
                     }
 
                     let html = '<div class="d-flex flex-column gap-1">';
-                    data.proximos.forEach((h, i) => {
+                    data.proximos.forEach((h) => {
                         const isUrgente = h.minutos_restantes <= 15;
                         html += `
-                            <div class="d-flex justify-content-between align-items-center bg-light border border-dark px-2 py-1" style="font-size: 0.9rem;">
+                            <div class="d-flex justify-content-between align-items-center px-2 py-1"
+                                 style="font-size: 0.9rem; border: 2px solid var(--brutal-black); border-radius: var(--radius-sm); background: var(--brutal-gray-100);">
                                 <span class="text-truncate fw-bold flex-grow-1 me-2" title="${h.direcao}">
                                     <i class="bi bi-chevron-right me-1" style="font-size: 0.7rem;"></i>${h.direcao}
                                 </span>
-                                <span class="proximo-horario ${isUrgente ? "urgente" : ""} mb-0 flex-shrink-0">
+                                <span class="${isUrgente ? 'urgente' : ''} mb-0 flex-shrink-0">
                                     <strong>${h.hora}</strong>
-                                    <span class="minutos">(${this.formatMinutos(h.minutos_restantes)})</span>
+                                    <span style="font-size: 0.8em; color: var(--brutal-gray-500);">(${this.formatMinutos(h.minutos_restantes)})</span>
                                 </span>
                             </div>
                         `;
@@ -769,7 +1180,7 @@
             }
         }
     };
-    
+
     document.addEventListener("DOMContentLoaded", function() {
         Favoritos.restoreFromBackup();
     });
