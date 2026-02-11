@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # Admin
     admin_api_key: str = "change-me-in-production"
 
+    # Segurança
+    trusted_proxy_ips: list[str] = ["127.0.0.1"]  # IPs confiáveis para proxy headers (ex: Nginx local)
+    max_xlsx_rows: int = 500  # Limite de linhas por aba em uploads XLSX
+    pdf_parse_timeout: int = 30  # Timeout em segundos para parsing de PDF
+
     # Privacy
     ip_hash_salt: str = ""
 

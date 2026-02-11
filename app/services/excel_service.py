@@ -66,8 +66,13 @@ class ExcelService:
         wb.save(output)
         return output.getvalue()
 
-    def import_from_xlsx(self, file_bytes: bytes) -> dict:
-        """Parse XLSX bytes, return grouped horarios dict."""
+    def import_from_xlsx(self, file_bytes: bytes, max_rows: int = 500) -> dict:
+        """Parse XLSX bytes, return grouped horarios dict.
+
+        Args:
+            file_bytes: Conteúdo do arquivo XLSX em bytes.
+            max_rows: Limite máximo de linhas de dados por aba (default: 500).
+        """
         wb = load_workbook(io.BytesIO(file_bytes), data_only=True)
 
         result = {"uteis": [], "sabado": [], "domingo": []}
@@ -78,6 +83,15 @@ class ExcelService:
                 continue
 
             ws = wb[sheet_name]
+
+            # Limite de linhas para prevenir DoS via planilhas enormes
+            data_rows = (ws.max_row or 1) - 1  # Desconta o header
+            if data_rows > max_rows:
+                raise ValueError(
+                    f"Aba '{sheet_name}' tem {data_rows} linhas de dados "
+                    f"(máximo permitido: {max_rows})."
+                )
+
             for row_idx in range(2, ws.max_row + 1):
                 hora_val = ws.cell(row=row_idx, column=1).value
                 if hora_val is None:

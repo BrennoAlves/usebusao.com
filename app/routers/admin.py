@@ -151,6 +151,12 @@ async def admin_login(request: Request, passkey: str = Form(...)):
         )
 
     if passkey == settings.admin_api_key:
+        # Bloqueia login se admin key é o valor padrão em produção
+        if settings.admin_api_key == "change-me-in-production" and not settings.debug:
+            return RedirectResponse(
+                url=f"{ADMIN_PREFIX}/login?error=Admin não configurado. Defina ADMIN_API_KEY no .env.",
+                status_code=303
+            )
         clear_login_attempts(client_ip)
         token = create_session()
         response = RedirectResponse(url=f"{ADMIN_PREFIX}/", status_code=303)
@@ -690,9 +696,13 @@ async def api_import_horarios_preview(
     if len(content) > 1_000_000:
         raise HTTPException(status_code=400, detail="Arquivo muito grande (max 1MB)")
 
+    # Validação de magic bytes: XLSX é ZIP internamente (PK\x03\x04)
+    if len(content) < 4 or content[:4] != b"PK\x03\x04":
+        raise HTTPException(status_code=400, detail="Arquivo não é um XLSX válido")
+
     excel_service = ExcelService()
     try:
-        proposed = excel_service.import_from_xlsx(content)
+        proposed = excel_service.import_from_xlsx(content, max_rows=settings.max_xlsx_rows)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

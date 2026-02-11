@@ -29,12 +29,18 @@ async def lifespan(app: FastAPI):
     logger = get_logger()
     logger.info("Starting UseBusao application...")
 
-    # Security warning for default password
+    # Bloqueio de segurança: admin key padrão em produção
     if settings.admin_api_key == "change-me-in-production":
-        logger.warning(
-            "SECURITY WARNING: Using default admin_api_key. "
-            "Set ADMIN_API_KEY environment variable in production!"
-        )
+        if not settings.debug:
+            logger.critical(
+                "SEGURANÇA: admin_api_key está com valor padrão em produção! "
+                "O painel admin será bloqueado até que ADMIN_API_KEY seja definido no .env."
+            )
+        else:
+            logger.warning(
+                "AVISO: Usando admin_api_key padrão. "
+                "Defina ADMIN_API_KEY no .env antes de ir para produção."
+            )
 
     await init_db()
     logger.info("Database initialized")
@@ -71,9 +77,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Trust Proxy Headers (for Nginx/Load Balancers)
+# Trust Proxy Headers (para Nginx/Load Balancers)
+# Apenas aceita headers X-Forwarded-For de IPs confiáveis (configurável via TRUSTED_PROXY_IPS)
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
-app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxy_ips)
 
 
 # Rate limiting middleware (simple implementation)

@@ -144,7 +144,14 @@ class DelReiScraper(PlaywrightBaseScraper):
             return []
 
         try:
-            return await self._parse_pdf_horarios(pdf_url, rota_data)
+            settings = get_settings()
+            return await asyncio.wait_for(
+                self._parse_pdf_horarios(pdf_url, rota_data),
+                timeout=settings.pdf_parse_timeout
+            )
+        except asyncio.TimeoutError:
+            self.logger.warning(f"PDF parsing timeout ({settings.pdf_parse_timeout}s) for route {rota_data.get('numero')}: {pdf_url}")
+            return []
         except Exception as e:
             self.logger.error(f"Error parsing PDF {pdf_url}: {e}")
             return []
