@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 
-{% block meta_description %}Horários de ônibus da {{ empresa.nome }}. Veja todas as rotas e linhas disponíveis.{% endblock %}
+{% block title %}Horários de Ônibus {{ empresa.nome }} - Rotas e Linhas | USEBUSAO.COM{% endblock %}
+
+{% block meta_description %}Consulte todos os horários de ônibus e rotas da {{ empresa.nome }}. Linhas atualizadas com itinerários completos para São João del Rei, Tiradentes e região.{% endblock %}
+
+{% block og_title %}{{ empresa.nome }} - Horários e Rotas de Ônibus | usebusao.com{% endblock %}
+{% block og_description %}Veja todas as linhas e horários de ônibus da {{ empresa.nome }}. Itinerários atualizados para São João del Rei e região.{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb-container">

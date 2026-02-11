@@ -4,6 +4,9 @@
 
 {% block meta_description %}Confira o horário de ônibus da linha {{ rota.numero }} - {{ rota.nome }} ({{ empresa.nome }}). Itinerário completo, paradas, ida e volta em São João del Rei e região. Atualizado!{% endblock %}
 
+{% block og_title %}Horário Rota {{ rota.numero }} - {{ rota.nome }} | usebusao.com{% endblock %}
+{% block og_description %}Veja os horários atualizados da linha {{ rota.numero }} {{ rota.nome }} ({{ empresa.nome }}). Dias úteis, sábados e domingos.{% endblock %}
+
 {% block breadcrumb %}
 <div class="breadcrumb-container">
     <div class="container">

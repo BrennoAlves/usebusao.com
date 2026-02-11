@@ -219,7 +219,7 @@ async def robots_txt():
 Allow: /
 Disallow: /admin/
 Disallow: /api/
-Sitemap: https://www.usebusao.com/sitemap.xml
+Sitemap: https://usebusao.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
 
@@ -239,7 +239,7 @@ async def service_worker():
 @_app.get("/sitemap.xml", response_class=Response)
 async def sitemap_xml():
     """Generate dynamic sitemap."""
-    base_url = "https://www.usebusao.com"
+    base_url = "https://usebusao.com"
     
     # XML Header
     xml = ['<?xml version="1.0" encoding="UTF-8"?>']
@@ -248,7 +248,7 @@ async def sitemap_xml():
     # Static Routes
     static_routes = [
         ("/", "daily", "1.0"),
-        ("/busca", "monthly", "0.8"),
+        ("/rotas", "weekly", "0.8"),
     ]
     
     for path, freq, prio in static_routes:
