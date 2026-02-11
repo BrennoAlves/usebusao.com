@@ -1,0 +1,21 @@
+"""
+Pacote do painel administrativo do UseBusao.
+
+Monta o router principal incluindo todos os sub-módulos:
+- auth: login, logout, sessões
+- dashboard: dashboard principal e problemas
+- acoes: toggle empresa/rota, scraping, logs
+- horarios: editor de horários, import/export, Gemini AI
+"""
+from fastapi import APIRouter
+
+from .auth import router as auth_router
+from .dashboard import router as dashboard_router
+from .acoes import router as acoes_router
+from .horarios import router as horarios_router
+
+router = APIRouter()
+router.include_router(auth_router)
+router.include_router(dashboard_router)
+router.include_router(acoes_router)
+router.include_router(horarios_router)

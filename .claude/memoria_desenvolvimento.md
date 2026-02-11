@@ -1,7 +1,7 @@
 # Memória de Desenvolvimento - UseBusao
 
 > Documento de trabalho para servir como memoria do projeto.
-> Ultima atualizacao: 2026-02-11 (Redesign Admin Panel - Neobrutalist Style)
+> Ultima atualizacao: 2026-02-11 (Refatoração e Reorganização do Código)
 
 ---
 
@@ -24,22 +24,38 @@
 ```
 usebusao/
 ├── .claude/              # Documentacao do projeto
+│   ├── comandos.md       # Referencia de comandos
+│   └── memoria_desenvolvimento.md
 ├── alembic/              # Migrations do banco
 ├── app/
 │   ├── models/           # Modelos SQLAlchemy
 │   ├── routers/          # Endpoints da API
+│   │   ├── admin/        # Painel admin (pacote)
+│   │   │   ├── __init__.py
+│   │   │   ├── dependencias.py  # Auth, sessões, rate limiting
+│   │   │   ├── auth.py          # Login/Logout
+│   │   │   ├── dashboard.py     # Dashboard + Problemas
+│   │   │   ├── acoes.py         # Toggle, scraping, logs
+│   │   │   └── horarios.py      # Editor, XLSX, Gemini
+│   │   ├── empresas.py   # API de empresas
+│   │   ├── rotas.py      # API de rotas
+│   │   ├── pages.py      # Páginas públicas
+│   │   └── health.py     # Health check
 │   ├── schemas/          # Schemas Pydantic
 │   ├── scrapers/         # Scrapers de sites
 │   ├── services/         # Logica de negocio
 │   ├── static/           # CSS, JS, imagens
 │   ├── templates/        # Templates Jinja2
+│   ├── utils/            # Utilitários (cache)
 │   ├── main.py           # Entry point FastAPI
 │   ├── config.py         # Configuracoes
+│   ├── constants.py      # Constantes e enums
+│   ├── custom_types.py   # TypedDicts
 │   └── database.py       # Conexao com banco
-├── deploy/               # Arquivos de deploy
 ├── scripts/              # Scripts utilitarios
 │   ├── maintenance/      # Limpeza de dados
 │   ├── manual_scrapers/  # Disparos manuais
+│   ├── ops/              # Deploy, scraping e service
 │   ├── seeding/          # Carga inicial
 │   └── verification/     # Validação de integridade
 ├── tests/                # Testes Automatizados
@@ -176,20 +192,53 @@ Comparação branch nova vs main — **100% idêntico** em todas as rotas:
 #### Bug corrigido
 - **Chart.js infinite resize**: Canvas sem container de altura fixa causava loop infinito de redimensionamento. Fix: wrapper `div` com `position: relative; height: 280px`.
 
+### Sessão 13 - 2026-02-11 (Refatoração e Reorganização do Código)
+**Objetivo**: Melhorar organização, clareza e manutenibilidade sem quebrar funcionalidade.
+
+#### Fase 1: Limpeza de Código Morto
+- Removidos `scripts/temp_tests/` e `scripts/debug/` (scripts de debug temporários)
+- Removido `tests/scrapers/` (diretório vazio duplicado)
+- Removida classe `ExampleScraper` de `base.py` (placeholder nunca usado)
+- Removido `test_rota.py` (teste trivial)
+- Movido `test_api_sanity.py` → `tests/integration/`
+
+#### Fase 2: Reorganização do Router Admin
+- `admin.py` (774 linhas monolíticas) dividido em pacote `admin/` com 5 módulos:
+  - `dependencias.py`: sessões, auth, rate limiting
+  - `auth.py`: login, logout
+  - `dashboard.py`: dashboard + problemas
+  - `acoes.py`: toggle empresa/rota, scraping, logs
+  - `horarios.py`: editor de horários, XLSX, Gemini AI
+- Imports de `require_api_auth` corrigidos em `empresas.py` e `rotas.py`
+
+#### Fase 3: Docstrings em Português
+- 20+ módulos receberam docstrings de módulo em português brasileiro
+- Cobertura: core, routers, services, scrapers, admin
+
+#### Fase 4: Documentação
+- `comandos.md` reescrito de 3 linhas para referência completa (~200 linhas)
+- `memoria_desenvolvimento.md` atualizado com estrutura atual e nova sessão
+
+#### Validação
+- Import do app: ✅ OK
+- Testes: 62 passed, 0 falhas
+
 ---
 
 ## 14. Status Atual
 
 O sistema encontra-se na versão **2.0 RC (Release Candidate)**.
 - **Estável**: Sim.
-- **Testado**: Sim (Unitário + E2E smoke + comparação de resultados entre branches).
-- **Documentado**: Sim (README + Memoria + Release Notes).
+- **Testado**: Sim (62 testes passando — unitário + integração).
+- **Documentado**: Sim (README + Memoria + Comandos + Release Notes).
 - **Pronto para Deploy**: Sim.
-- **Branch pendente de merge**: `feature/layout-text-extraction` (scraper rewrite).
-- **Admin Panel**: Redesign Neobrutalist completo.
+- **Admin Panel**: Redesign Neobrutalist completo, router reorganizado em pacote.
+- **Código**: Refatorado com docstrings em português, sem código morto.
 
 ### Próximos Passos Sugeridos
-1. Merge da branch `feature/layout-text-extraction` no `main`.
-2. Configurar monitoramento (Sentry).
-3. Avaliar migração para PostgreSQL se tráfego aumentar.
-4. Adicionar mais empresas (Scrapers).
+1. Extrair CSS/JS inline dos templates (especialmente `base.html` 44KB).
+2. Expandir cobertura de testes (routers, services, models).
+3. Transformar `redesign.md` em guia de design system prático.
+4. Configurar monitoramento (Sentry).
+5. Avaliar migração para PostgreSQL se tráfego aumentar.
+6. Adicionar mais empresas (Scrapers).

@@ -1,3 +1,9 @@
+"""
+Serviço orquestrador de scraping.
+
+Gerencia a execução de scrapers para cada empresa de ônibus,
+com validação de dados, retries e registro de logs de execução.
+"""
 from datetime import datetime
 
 from sqlalchemy import select

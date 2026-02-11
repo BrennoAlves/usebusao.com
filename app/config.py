@@ -1,3 +1,9 @@
+"""
+Configuração da aplicação UseBusao.
+
+Define todas as configurações via variáveis de ambiente usando Pydantic Settings,
+incluindo banco de dados, API, rate limiting, scraping, logging e acesso admin.
+"""
 import logging
 import json
 import sys

@@ -1,3 +1,10 @@
+"""
+API REST de rotas de ônibus.
+
+Endpoints para buscar, listar, criar e atualizar rotas, consultar
+horários agrupados por dia, mudanças recentes, próximos horários
+em tempo real, e reportar problemas nas rotas.
+"""
 from datetime import datetime, timedelta, time as dt_time
 from typing import Any
 
@@ -13,7 +20,7 @@ from ..models import Rota, Horario, MudancaHorario, Empresa, ProblemaRota
 from ..schemas.rota import RotaResponse, RotaDetalhada, RotaCreate, RotaUpdate
 from ..schemas.horario import HorarioResponse, HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
-from .admin import require_api_auth
+from .admin.dependencias import require_api_auth
 
 router = APIRouter()
 

@@ -1,3 +1,9 @@
+"""
+Configuração do banco de dados (SQLAlchemy assíncrono).
+
+Define o engine async, factory de sessões, e funções utilitárias como
+remoção de acentos para busca SQLite e inicialização/encerramento do banco.
+"""
 import unicodedata
 from typing import AsyncGenerator
 from sqlalchemy import create_engine, event

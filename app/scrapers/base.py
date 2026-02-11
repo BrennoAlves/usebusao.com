@@ -1,3 +1,9 @@
+"""
+Classe base abstrata para todos os scrapers de empresas de ônibus.
+
+Implementa funcionalidades comuns: fetch HTTP com retry e backoff,
+tratamento de timeout, parsing HTML, validação de rotas e horários.
+"""
 import asyncio
 import hashlib
 import random
@@ -246,80 +252,3 @@ class BaseScraper(ABC):
 
         return True
 
-
-class ExampleScraper(BaseScraper):
-    """
-    Example scraper implementation.
-    This should be customized based on the actual website structure.
-    """
-
-    async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """Parse routes from the company's website."""
-        soup = self.parse_html(html)
-        rotas = []
-
-        # Example: Find route links in a table or list
-        # This needs to be customized based on the actual HTML structure
-        route_elements = soup.select(".route-item, tr.route, .linha")
-
-        for elem in route_elements:
-            numero = elem.select_one(".route-number, .numero")
-            nome = elem.select_one(".route-name, .nome")
-            link = elem.select_one("a[href]")
-
-            if numero and nome:
-                rota: RotaScrapedData = {
-                    "numero": numero.get_text(strip=True),
-                    "nome": nome.get_text(strip=True),
-                    "origem": None,
-                    "destino": None,
-                    "tipo": None,
-                    "url": link["href"] if link else None,
-                }
-
-                if self.validate_rota(rota):
-                    rotas.append(rota)
-
-        return rotas
-
-    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
-        """Parse schedules from a route page."""
-        soup = self.parse_html(html)
-        horarios = []
-
-        # Example: Find schedule tables
-        # This needs to be customized based on the actual HTML structure
-        schedule_tables = soup.select(".schedule-table, table.horarios")
-
-        for table in schedule_tables:
-            # Detect which day this table is for
-            header = table.find_previous(["h2", "h3", "th"])
-            dia_semana = None
-
-            if header:
-                header_text = header.get_text(strip=True).lower()
-                for dia_nome, dia_num in DIAS_SEMANA_MAP.items():
-                    if dia_nome in header_text:
-                        dia_semana = dia_num
-                        break
-
-            # Parse times
-            time_cells = table.select("td.time, .horario")
-            for cell in time_cells:
-                hora = cell.get_text(strip=True)
-
-                # Clean up time format
-                hora = hora.replace("h", ":").replace("H", ":")
-                if ":" not in hora and len(hora) == 4:
-                    hora = f"{hora[:2]}:{hora[2:]}"
-
-                horario: HorarioScrapedData = {
-                    "dia_semana": dia_semana if dia_semana is not None else 0,
-                    "hora": hora,
-                    "observacao": None,
-                }
-
-                if self.validate_horario(horario):
-                    horarios.append(horario)
-
-        return horarios

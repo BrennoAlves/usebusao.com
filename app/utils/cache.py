@@ -1,3 +1,9 @@
+"""
+Cache TTL em memória para funções assíncronas.
+
+Fornece um decorator simples que armazena resultados de funções async
+com tempo de expiração configurável, evitando chamadas repetidas ao banco.
+"""
 import asyncio
 from datetime import datetime, timedelta
 from typing import Any, Callable

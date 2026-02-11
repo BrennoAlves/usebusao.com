@@ -1,3 +1,9 @@
+"""
+Serviço de agendamento de scraping automático.
+
+Gerencia o scheduler APScheduler para executar scraping diário,
+com suporte a disparo manual e verificação de status.
+"""
 from datetime import datetime, time
 from typing import Any
 from typing import ClassVar

@@ -1,3 +1,9 @@
+"""
+Endpoints de health check e ping.
+
+Verifica o estado do banco de dados e do scheduler,
+retornando status detalhado para monitoramento.
+"""
 from datetime import datetime
 from typing import Any
 

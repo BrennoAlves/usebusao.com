@@ -1,3 +1,9 @@
+"""
+Scraper para Viação Edilson.
+
+Extrai rotas e horários do site da Viação Edilson,
+separando variantes (Mococa, Iago, Direto) em rotas distintas.
+"""
 from typing import Any
 from ..custom_types import RotaScrapedData, HorarioScrapedData
 from bs4 import BeautifulSoup

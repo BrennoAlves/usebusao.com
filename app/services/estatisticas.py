@@ -1,3 +1,9 @@
+"""
+Serviço de estatísticas de acesso.
+
+Registra acessos às rotas, calcula estatísticas gerais,
+rotas mais populares, acessos por dia e visitantes únicos.
+"""
 import hashlib
 from datetime import datetime, timedelta
 

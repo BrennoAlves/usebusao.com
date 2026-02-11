@@ -1,3 +1,9 @@
+"""
+Gerenciador de atualizações de dados.
+
+Coordena o fluxo de scraping → diff → atualização do banco,
+garantindo que mudanças sejam registradas e logs mantidos.
+"""
 import logging
 from datetime import datetime, time, timezone
 from sqlalchemy import select, delete

@@ -1,3 +1,10 @@
+"""
+Ponto de entrada principal da aplicação UseBusao.
+
+Configura o FastAPI, middlewares (CORS, rate limiting, GZip, cache),
+monta arquivos estáticos, registra rotas da API e páginas, define
+endpoints SEO (robots.txt, sitemap.xml, ads.txt) e handlers de erro.
+"""
 from contextlib import asynccontextmanager
 from pathlib import Path
 import time

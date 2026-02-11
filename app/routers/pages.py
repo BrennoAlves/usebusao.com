@@ -1,3 +1,9 @@
+"""
+Rotas de páginas públicas do UseBusao.
+
+Renderiza as páginas do frontend: home (com busca, favoritos e rotas populares),
+detalhes de empresa, detalhes de rota com tabela de horários, e listagem geral.
+"""
 import re
 import time
 from pathlib import Path

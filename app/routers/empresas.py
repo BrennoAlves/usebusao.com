@@ -1,3 +1,9 @@
+"""
+API REST de empresas de ônibus.
+
+Endpoints para listar, buscar, criar e atualizar empresas,
+incluindo contagem de rotas ativas por empresa.
+"""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,7 +13,7 @@ from ..database import get_db
 from ..models import Empresa, Rota
 from ..schemas import EmpresaResponse, EmpresaCreate, EmpresaUpdate, EmpresaWithRotasCount
 from ..schemas.rota import RotaResponse
-from .admin import require_api_auth
+from .admin.dependencias import require_api_auth
 
 router = APIRouter()
 

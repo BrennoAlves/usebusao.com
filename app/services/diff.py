@@ -1,3 +1,9 @@
+"""
+Serviço de diff de horários.
+
+Compara horários novos (scraping) com os existentes no banco
+e aplica as mudanças, registrando cada alteração para histórico.
+"""
 from datetime import datetime, time, timedelta
 
 from sqlalchemy import select, delete
