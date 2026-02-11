@@ -175,6 +175,25 @@ class EstatisticasService:
 
         return [{"data": str(data), "acessos": acessos} for data, acessos in rows]
 
+    async def get_visitantes_por_dia(self, days: int = 7) -> list[dict]:
+        """Retorna visitantes únicos por dia (por ip_hash distinto)."""
+        since = datetime.utcnow() - timedelta(days=days)
+
+        query = (
+            select(
+                func.date(Acesso.timestamp).label("data"),
+                func.count(func.distinct(Acesso.ip_hash)).label("visitantes")
+            )
+            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+            .group_by(func.date(Acesso.timestamp))
+            .order_by(func.date(Acesso.timestamp))
+        )
+
+        result = await self.db.execute(query)
+        rows = result.all()
+
+        return [{"data": str(data), "visitantes": visitantes} for data, visitantes in rows]
+
     async def get_top_rotas(self, limit: int = 10, days: int = 30) -> list[dict]:
         """Get top routes with access count for admin."""
         print(f"DEBUG: get_top_rotas called limit={limit} days={days}")

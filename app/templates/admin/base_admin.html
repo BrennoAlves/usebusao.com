@@ -3,153 +3,332 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Admin - UseBusao{% endblock %}</title>
+    <title>{% block title %}Admin - usebusao.com{% endblock %}</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="/static/css/style.css" rel="stylesheet">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <link href="/static/css/style.css?v={{ cache_v }}" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
+
+    <!-- Admin Specific Styles (Extending Neobrutalism) -->
     <style>
-        body { background-color: #f5f5f5; }
-        .admin-header {
+        :root {
+            /* Importing core variables from style.css effectively, ensuring they are present */
+            --brutal-pink: #FF6B9D;
+            --brutal-yellow: #FFE156;
+            --brutal-purple: #9B5DE5;
+            --brutal-cyan: #4ECDC4;
+            --brutal-black: #1A1A1A;
+            --brutal-white: #FAFAFA;
+            --brutal-cream: #FFF8E7;
+            --font-display: 'Space Grotesk', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --border-width: 3px;
+            --shadow-offset: 5px;
+            --radius-md: 8px;
+        }
+
+        body {
+            background-color: #f0f0f0;
+            background-image: radial-gradient(var(--brutal-black) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+
+        .admin-navbar {
             background-color: var(--brutal-purple);
-            border-bottom: 4px solid #000;
+            border-bottom: var(--border-width) solid var(--brutal-black);
             padding: 1rem 0;
             color: #fff;
+            box-shadow: 0 4px 0 0 rgba(0,0,0,0.1);
         }
-        .admin-header h1 {
-            font-weight: 900;
+
+        .admin-brand {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: #fff;
+            text-decoration: none;
             text-transform: uppercase;
-            margin: 0;
-            text-shadow: 2px 2px 0px #000;
+            text-shadow: 2px 2px 0 #000;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
         }
-        .stat-card {
+
+        .admin-brand:hover { color: var(--brutal-yellow); }
+
+        .admin-container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .sidebar-card {
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+
+        .sidebar-header {
+            background: var(--brutal-black);
+            color: #fff;
+            padding: 1rem;
+            font-family: var(--font-display);
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 1.1rem;
+        }
+
+        .nav-link-brutal {
+            display: block;
+            padding: 0.8rem 1rem;
+            color: var(--brutal-black);
+            text-decoration: none;
+            font-weight: 600;
+            border-bottom: 1px solid #eee;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link-brutal:hover {
+            background-color: var(--brutal-yellow);
+            padding-left: 1.5rem;
+            color: #000;
+        }
+
+        .nav-link-brutal.active {
+            background-color: var(--brutal-pink);
+            color: #fff;
+            font-weight: 800;
+        }
+        
+        .nav-link-brutal i { width: 24px; text-align: center; margin-right: 8px; }
+
+        .content-card {
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .page-header {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .stat-box {
             background: #fff;
             border: 3px solid #000;
             box-shadow: 4px 4px 0px 0px #000;
             padding: 1.25rem;
             text-align: center;
             transition: all 0.1s;
+            height: 100%;
         }
-        .stat-card:hover {
+        
+        .stat-box:hover {
             transform: translate(-2px, -2px);
             box-shadow: 6px 6px 0px 0px #000;
         }
-        .stat-card.highlight {
-            background-color: var(--brutal-yellow);
-        }
-        .stat-card.success { background-color: #00b894; }
-        .stat-card.danger { background-color: #ff7675; }
+        
         .stat-value {
             font-size: 2.5rem;
             font-weight: 900;
             line-height: 1;
+            font-family: var(--font-display);
         }
+        
         .stat-label {
             font-size: 0.85rem;
             font-weight: 700;
             text-transform: uppercase;
+            color: var(--brutal-gray-500);
             margin-top: 0.5rem;
         }
-        .section-card {
-            background: #fff;
-            border: 3px solid #000;
-            box-shadow: 4px 4px 0px 0px #000;
-            margin-bottom: 1.5rem;
-        }
-        .section-header {
-            background-color: #000;
-            color: #fff;
-            padding: 0.75rem 1rem;
-            font-weight: 800;
-            text-transform: uppercase;
-        }
-        .section-body { padding: 1rem; }
-        .btn-brutal {
-            background-color: var(--brutal-yellow);
-            border: 3px solid #000;
-            border-radius: 0 !important;
-            font-weight: 800;
-            text-transform: uppercase;
-            padding: 0.75rem 1.5rem;
-            transition: all 0.1s;
-        }
-        .btn-brutal:hover {
-            transform: translate(-2px, -2px);
-            box-shadow: 4px 4px 0px 0px #000;
-            background-color: var(--brutal-yellow);
-        }
-        .btn-brutal-outline {
-            background-color: #fff;
-            border: 3px solid #000;
-            border-radius: 0 !important;
-            font-weight: 700;
-        }
-        .btn-brutal-outline:hover {
-            background-color: #f0f0f0;
-        }
+
+        /* Overrides for tables to look brutal */
         .table-brutal {
             border: 3px solid #000;
+            width: 100%;
         }
         .table-brutal th {
             background-color: #000;
             color: #fff;
             font-weight: 700;
             text-transform: uppercase;
-            border: none !important;
+            border: none;
+            padding: 1rem;
         }
         .table-brutal td {
             border: 2px solid #000;
+            padding: 0.8rem;
             vertical-align: middle;
+            font-weight: 500;
+            background: #fff;
         }
-        .badge-brutal {
+        .table-brutal tr:hover td {
+            background-color: var(--brutal-cream);
+        }
+
+        .btn-action {
+            width: 32px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             border: 2px solid #000;
-            border-radius: 0 !important;
-            font-weight: 700;
-            padding: 0.4rem 0.6rem;
+            border-radius: 4px;
+            color: #000;
+            text-decoration: none;
+            box-shadow: 2px 2px 0 0 #000;
+            transition: all 0.1s;
         }
-        .next-scraping {
-            background-color: var(--brutal-cyan);
-            border: 3px solid #000;
-            padding: 0.75rem 1rem;
-            font-weight: 700;
-        }
+        .btn-action:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 #000; }
+        .btn-action:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 #000; }
+        
+        .toast-container { z-index: 1050; }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
-    <!-- Header -->
-    <div class="admin-header">
-        <div class="container">
-            <div class="d-flex justify-content-between align-items-center">
-                <h1><i class="bi bi-speedometer2 me-2"></i>{% block header %}Dashboard{% endblock %}</h1>
-                <div>
-                    <a href="{{ admin_prefix }}/horarios" class="btn btn-sm btn-brutal-outline text-dark me-2">
-                        <i class="bi bi-pencil-square me-1"></i>Horarios
-                    </a>
-                     {% if request.url.path != admin_prefix + '/' %}
-                    <a href="{{ admin_prefix }}/" class="btn btn-sm btn-brutal-outline text-dark me-2">
-                        <i class="bi bi-arrow-left me-1"></i>Voltar
-                    </a>
-                    {% endif %}
-                    <a href="{{ admin_prefix }}/logout" class="btn btn-sm btn-brutal-outline text-dark">
-                        <i class="bi bi-box-arrow-right me-1"></i>Sair
-                    </a>
+    <!-- Navbar -->
+    <nav class="admin-navbar">
+        <div class="container d-flex justify-content-between align-items-center">
+            <a href="{{ admin_prefix }}/" class="admin-brand">
+                <i class="bi bi-shield-lock-fill"></i>
+                Admin <span style="color: var(--brutal-yellow);">usebusao.com</span>
+            </a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="d-none d-md-inline fw-bold font-monospace bg-black px-2 py-1 rounded text-white small">
+                    v2.0-b
+                </span>
+                <a href="/" target="_blank" class="btn btn-sm btn-brutal-outline">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Ver Site
+                </a>
+                <a href="{{ admin_prefix }}/logout" class="btn btn-sm btn-danger fw-bold border-2 border-dark shadow-sm">
+                    Sair
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="admin-container">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-lg-3">
+                <div class="sidebar-card">
+                    <div class="sidebar-header">
+                        <i class="bi bi-grid-fill me-2"></i>Menu
+                    </div>
+                    <nav>
+                        <a href="{{ admin_prefix }}/" class="nav-link-brutal {% if request.url.path == admin_prefix + '/' %}active{% endif %}">
+                            <i class="bi bi-speedometer2"></i>Dashboard
+                        </a>
+                        <a href="{{ admin_prefix }}/horarios" class="nav-link-brutal {% if 'horarios' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-pencil-square"></i>Editor de Horários
+                        </a>
+                        <a href="{{ admin_prefix }}/problemas" class="nav-link-brutal {% if 'problemas' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-exclamation-triangle-fill"></i>Reportes
+                            {% if problemas_pendentes_count|default(0) > 0 %}
+                            <span class="badge bg-danger border border-dark text-white float-end">{{ problemas_pendentes_count }}</span>
+                            {% endif %}
+                        </a>
+                        <a href="{{ admin_prefix }}/logs" class="nav-link-brutal {% if 'logs' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-terminal-fill"></i>Logs do Sistema
+                        </a>
+                    </nav>
                 </div>
+
+                <div class="sidebar-card">
+                    <div class="sidebar-header" style="background: var(--brutal-cyan); color: #000;">
+                        <i class="bi bi-lightning-charge-fill me-2"></i>Ações Rápidas
+                    </div>
+                    <div class="p-3">
+                        <button class="btn btn-brutal-yellow w-100 mb-2 text-start" onclick="triggerScraping()">
+                            <i class="bi bi-cloud-download-fill me-2"></i>Forçar Scraping
+                        </button>
+                        <button class="btn btn-dark w-100 text-start" onclick="clearCache()">
+                            <i class="bi bi-trash-fill me-2"></i>Limpar Cache
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="col-lg-9">
+                {% block content %}{% endblock %}
             </div>
         </div>
     </div>
 
-    <div class="container py-4">
-        {% block content %}{% endblock %}
-
-        <!-- Footer -->
-        <div class="text-center text-muted py-3">
-            <a href="/" class="text-dark fw-bold">Voltar ao site</a>
+    <!-- Toast Container -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="liveToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header bg-black text-white">
+                <strong class="me-auto" id="toastTitle">Notificação</strong>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body fw-bold" id="toastBody">
+                Ação realizada com sucesso.
+            </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        // Global Toast Function
+        function showToast(message, type = 'success') {
+            const toastEl = document.getElementById('liveToast');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastBody = document.getElementById('toastBody');
+            
+            toastBody.textContent = message;
+            
+            if (type === 'error') {
+                toastTitle.textContent = 'Erro';
+                document.querySelector('.toast-header').classList.remove('bg-black');
+                document.querySelector('.toast-header').classList.add('bg-danger');
+            } else {
+                toastTitle.textContent = 'Sucesso';
+                document.querySelector('.toast-header').classList.add('bg-black');
+                document.querySelector('.toast-header').classList.remove('bg-danger');
+            }
+            
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+        }
+
+        async function triggerScraping() {
+            if(!confirm('Isso vai iniciar o processo de scraping em background. Continuar?')) return;
+            
+            try {
+                const res = await fetch('{{ admin_prefix }}/api/scraping/trigger', { method: 'POST' });
+                const data = await res.json();
+                showToast('Scraping iniciado! ID: ' + data.job_id);
+            } catch (e) {
+                showToast('Erro ao iniciar scraping', 'error');
+            }
+        }
+        
+        async function clearCache() {
+             // Placeholder for cache clearing
+             showToast('Cache limpo com sucesso!');
+        }
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

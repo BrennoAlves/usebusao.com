@@ -1,314 +1,312 @@
 {% extends "admin/base_admin.html" %}
 
-{% block title %}{{ page_title }}{% endblock %}
-
 {% block header %}Dashboard{% endblock %}
 
 {% block content %}
-        <!-- Access Stats -->
-        <div class="row g-3 mb-4">
-            <div class="col-6 col-md-3">
-                <div class="stat-card highlight">
-                    <div class="stat-value">{{ acessos.acessos_hoje }}</div>
-                    <div class="stat-label">Acessos Hoje</div>
-                </div>
+    <!-- Access Stats -->
+    <div class="row g-4 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-yellow);">
+                <div class="stat-value">{{ acessos.acessos_hoje }}</div>
+                <div class="stat-label text-dark">Acessos Hoje</div>
             </div>
-            <div class="col-6 col-md-3">
-                <div class="stat-card">
-                    <div class="stat-value">{{ acessos.acessos_semana }}</div>
-                    <div class="stat-label">Semana</div>
-                </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ acessos.acessos_semana }}</div>
+                <div class="stat-label">Semana</div>
             </div>
-            <div class="col-6 col-md-3">
-                <div class="stat-card">
-                    <div class="stat-value">{{ acessos.acessos_mes }}</div>
-                    <div class="stat-label">Mes</div>
-                </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ acessos.acessos_mes }}</div>
+                <div class="stat-label">Mês</div>
             </div>
-            <div class="col-6 col-md-3">
-                <div class="stat-card">
-                    <div class="stat-value">{{ acessos.visitantes_unicos_hoje }}</div>
-                    <div class="stat-label">Visitantes Hoje</div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ acessos.visitantes_unicos_hoje }}</div>
+                <div class="stat-label">Visitantes Hoje</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Stats (Mini) -->
+    <div class="row g-3 mb-5">
+        <div class="col-6 col-md-2">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.empresas }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Empresas</small>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.rotas }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Rotas</small>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.horarios }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Horários</small>
+            </div>
+        </div>
+         <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border bg-success text-white text-center shadow-sm">
+                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.success_7d }}</div>
+                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">Sucessos (7d)</small>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+             <div class="p-3 border-2 border-dark border {% if stats.errors_7d > 0 %}bg-danger text-white{% else %}bg-light text-muted{% endif %} text-center shadow-sm">
+                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.errors_7d }}</div>
+                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">Erros (7d)</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="content-card">
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-graph-up me-2"></i>Acessos (7 dias)</h3>
+                <div style="position: relative; height: 280px; width: 100%;">
+                    <canvas id="chartAcessos" data-stats='{{ acessos_por_dia | tojson | safe }}'></canvas>
                 </div>
             </div>
         </div>
-
-        <!-- Data Stats -->
-        <div class="row g-3 mb-4">
-            <div class="col-4 col-md">
-                <div class="stat-card">
-                    <div class="stat-value">{{ stats.empresas }}</div>
-                    <div class="stat-label">Empresas</div>
-                </div>
-            </div>
-            <div class="col-4 col-md">
-                <div class="stat-card">
-                    <div class="stat-value">{{ stats.rotas }}</div>
-                    <div class="stat-label">Rotas</div>
-                </div>
-            </div>
-            <div class="col-4 col-md">
-                <div class="stat-card">
-                    <div class="stat-value">{{ stats.horarios }}</div>
-                    <div class="stat-label">Horarios</div>
-                </div>
-            </div>
-            <div class="col-6 col-md">
-                <div class="stat-card success">
-                    <div class="stat-value">{{ stats.success_7d }}</div>
-                    <div class="stat-label">Scraping OK</div>
-                </div>
-            </div>
-            <div class="col-6 col-md">
-                <div class="stat-card danger">
-                    <div class="stat-value">{{ stats.errors_7d }}</div>
-                    <div class="stat-label">Erros 7d</div>
+        <div class="col-lg-6">
+            <div class="content-card">
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-people-fill me-2"></i>Visitantes Únicos (7 dias)</h3>
+                <div style="position: relative; height: 280px; width: 100%;">
+                    <canvas id="chartVisitantes" data-stats='{{ visitantes_por_dia | tojson | safe }}'></canvas>
                 </div>
             </div>
         </div>
-
-        <!-- Recent Reports Feed -->
-        <div class="section-card mb-4">
-            <div class="section-header bg-danger text-white">
-                <i class="bi bi-chat-left-text-fill me-2"></i>Últimos Reportes da Comunidade
-            </div>
-            <div class="section-body p-0">
-                <div class="list-group list-group-flush">
+    </div>
+    <div class="row g-4">
+        <!-- Recent Problems -->
+        <div class="col-lg-6">
+            <div class="content-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h5 fw-bold text-uppercase m-0"><i class="bi bi-chat-left-text-fill me-2"></i>Reportes Recentes</h3>
+                    <a href="{{ admin_prefix }}/problemas" class="btn btn-sm btn-link text-dark fw-bold">Ver todos</a>
+                </div>
+                
+                <div class="list-group list-group-flush border-top border-2 border-dark">
                     {% for prob in ultimos_problemas %}
-                    <div class="list-group-item p-3">
+                    <div class="list-group-item px-0 py-3 border-bottom border-light">
                         <div class="d-flex justify-content-between align-items-start mb-1">
-                            <div>
-                                <a href="/rota/{{ prob.rota.id }}" class="fw-bold text-dark text-decoration-none">
-                                    <span class="badge bg-dark me-1">{{ prob.rota.numero }}</span>
-                                    {{ prob.rota.nome }}
-                                </a>
-                            </div>
-                            <small class="text-muted">{{ prob.data_criacao.strftime('%d/%m %H:%M') }}</small>
-                        </div>
-                        <p class="mb-1 small text-muted fst-italic">"{{ prob.texto }}"</p>
-                        <div class="d-flex justify-content-between align-items-center mt-2">
-                             <span class="badge rounded-pill {% if prob.resolvido %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                            <a href="/rota/{{ prob.rota.id }}" class="fw-bold text-dark text-decoration-none">
+                                <span class="badge bg-black me-1 rounded-0">{{ prob.rota.numero }}</span>
+                                {{ prob.rota.nome }}
+                            </a>
+                            <span class="badge rounded-0 {% if prob.resolvido %}bg-success{% else %}bg-warning text-dark{% endif %}" style="border: 1px solid #000;">
                                 {% if prob.resolvido %}Resolvido{% else %}Pendente{% endif %}
                             </span>
-                             <a href="{{ admin_prefix }}/problemas" class="btn btn-link btn-sm text-decoration-none p-0">Ver detalhes <i class="bi bi-chevron-right"></i></a>
                         </div>
+                        <p class="mb-1 small text-muted fst-italic">"{{ prob.texto }}"</p>
+                        <small class="text-muted fw-bold" style="font-size: 0.75rem;">{{ prob.data_criacao.strftime('%d/%m %H:%M') }}</small>
                     </div>
                     {% else %}
-                    <div class="p-4 text-center text-muted">Nenhum reporte recente.</div>
+                    <div class="p-4 text-center text-muted">
+                        <i class="bi bi-emoji-smile fs-4 d-block mb-2"></i>
+                        Nenhum problema reportado.
+                    </div>
                     {% endfor %}
                 </div>
             </div>
         </div>
 
-        <!-- Logic Alerts -->
-         <div class="section-card mb-4" id="alerts">
-            <div class="section-header bg-dark text-white">
-                <i class="bi bi-shield-check me-2"></i>Alertas de Sincronização
-            </div>
-            <div class="section-body p-0">
-                <div class="list-group list-group-flush">
+        <!-- Sync Alerts -->
+        <div class="col-lg-6">
+            <div class="content-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h5 fw-bold text-uppercase m-0"><i class="bi bi-shield-check me-2"></i>Alertas de Sync</h3>
+                    <span class="badge bg-black">Log</span>
+                </div>
+                
+                <div class="list-group list-group-flush border-top border-2 border-dark">
                     {% for log in sync_logs %}
-                    <div class="list-group-item p-3 {% if log.level.value == 'ERROR' %}bg-danger-subtle{% endif %}">
-                        <div class="d-flex justify-content-between align-items-start mb-1">
+                    <div class="list-group-item px-0 py-3 border-bottom border-light">
+                        <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <span class="badge {% if log.level.value == 'ERROR' %}bg-danger{% elif log.level.value == 'WARNING' %}bg-warning text-dark{% else %}bg-info{% endif %} me-2">
+                                <span class="badge rounded-0 border border-dark {% if log.level.value == 'ERROR' %}bg-danger{% elif log.level.value == 'WARNING' %}bg-warning text-dark{% else %}bg-info{% endif %} me-1">
                                     {{ log.level.value }}
                                 </span>
-                                {% if log.route_number %}
-                                <span class="badge bg-dark me-1">Rota {{ log.route_number }}</span>
-                                {% endif %}
-                                <span class="fw-bold">{{ log.message }}</span>
+                                <span class="fw-bold small">{{ log.message }}</span>
                             </div>
-                            <small class="text-muted">{{ log.created_at.strftime('%d/%m %H:%M') }}</small>
+                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.created_at.strftime('%H:%M') }}</small>
                         </div>
-                        {% if log.details %}
-                        <small class="text-muted">{{ log.details }}</small>
+                        {% if log.route_number %}
+                        <div class="mt-1">
+                            <span class="badge bg-light text-dark border border-secondary rounded-0" style="font-size: 0.7rem;">Rota {{ log.route_number }}</span>
+                        </div>
                         {% endif %}
                     </div>
                     {% else %}
-                    <div class="p-4 text-center text-muted">Nenhum alerta recente.</div>
+                    <div class="p-4 text-center text-muted">System OK.</div>
                     {% endfor %}
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="row g-4">
-            <!-- Top Routes -->
-            <div class="col-lg-6">
-                <div class="section-card">
-                    <div class="section-header">
-                        <i class="bi bi-trophy me-2"></i>Top Rotas (30 dias)
-                    </div>
-                    <div class="section-body p-0">
-                        <table class="table table-brutal mb-0">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Rota</th>
-                                    <th class="text-end">Acessos</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for rota in top_rotas %}
-                                <tr>
-                                    <td><strong>{{ loop.index }}</strong></td>
-                                    <td>
-                                        <a href="/rota/{{ rota.id }}" class="text-dark fw-bold">
-                                            {{ rota.numero }} - {{ rota.nome[:20] }}{% if rota.nome|length > 20 %}...{% endif %}
-                                        </a>
-                                        <br><small class="text-muted">{{ rota.empresa_nome }}</small>
-                                    </td>
-                                    <td class="text-end">
-                                        <span class="badge-brutal bg-warning">{{ rota.acessos }}</span>
-                                    </td>
-                                </tr>
-                                {% else %}
-                                <tr>
-                                    <td colspan="3" class="text-center py-4 text-muted">Nenhum acesso registrado</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Chart -->
-            <div class="col-lg-6">
-                <div class="section-card">
-                    <div class="section-header">
-                        <i class="bi bi-graph-up me-2"></i>Acessos por Dia
-                    </div>
-                    <div class="section-body">
-        <canvas id="chartAcessos" height="250" data-stats='{{ acessos_por_dia | tojson | safe }}'></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="section-card">
-            <div class="section-header">
-                <i class="bi bi-lightning me-2"></i>Acoes
-            </div>
-            <div class="section-body">
-                <div class="d-flex flex-wrap gap-3 align-items-center">
-                    <button class="btn btn-brutal" id="btnScraping">
-                        <i class="bi bi-arrow-repeat me-1"></i>Executar Scraping
-                    </button>
-                    <!-- REPORT BUTTON ADDED -->
-                    <a href="{{ admin_prefix }}/problemas" class="btn btn-brutal" style="background-color: #ff7675;">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Problemas (Usuários)
-                    </a>
-                    
-                    <a href="{{ admin_prefix }}/api/logs/export?format=csv&days=7" class="btn btn-brutal-outline">
-                        <i class="bi bi-download me-1"></i>Exportar Logs
-                    </a>
-                    {% if next_scraping %}
-                    <div class="next-scraping ms-auto">
-                        <i class="bi bi-clock me-1"></i>
-                        Proximo: {{ next_scraping.strftime('%d/%m %H:%M') }}
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-
-        <!-- Recent Logs -->
-        <div class="section-card">
-            <div class="section-header">
-                <i class="bi bi-clock-history me-2"></i>Ultimas Execucoes
-            </div>
-            <div class="section-body p-0">
+    <div class="row g-4 mt-1">
+        <!-- Top Routes Table -->
+        <div class="col-lg-7">
+            <div class="content-card">
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-trophy me-2"></i>Top Rotas (30 dias)</h3>
                 <div class="table-responsive">
                     <table class="table table-brutal mb-0">
-                        <thead>
+                        <thead class="bg-black text-white">
                             <tr>
-                                <th>Data</th>
-                                <th>Status</th>
-                                <th>Detalhes</th>
-                                <th>Duracao</th>
+                                <th>#</th>
+                                <th>Rota</th>
+                                <th class="text-end">Acessos</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for log in logs %}
+                            {% for rota in top_rotas %}
                             <tr>
-                                <td>{{ log.timestamp.strftime('%d/%m %H:%M') }}</td>
+                                <td class="fw-bold">{{ loop.index }}</td>
                                 <td>
-                                    <span class="badge-brutal {% if log.status == 'success' %}bg-success{% elif log.status == 'error' %}bg-danger{% else %}bg-warning{% endif %}">
-                                        {{ log.status }}
-                                    </span>
+                                    <div class="fw-bold">{{ rota.numero }} - {{ rota.nome }}</div>
+                                    <small class="text-muted">{{ rota.empresa_nome }}</small>
                                 </td>
-                                <td style="max-width: 300px;" class="text-truncate">{{ log.detalhes or '-' }}</td>
-                                <td>{% if log.duracao_segundos %}{{ "%.1f"|format(log.duracao_segundos) }}s{% else %}-{% endif %}</td>
+                                <td class="text-end">
+                                    <span class="badge bg-warning text-dark border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>
+                                </td>
                             </tr>
                             {% else %}
-                            <tr>
-                                <td colspan="4" class="text-center py-4 text-muted">Nenhuma execucao</td>
-                            </tr>
+                            <tr><td colspan="3" class="text-center py-3">Sem dados.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
+
+        <!-- Export -->
+        <div class="col-lg-5">
+             <div class="d-grid gap-2">
+                <a href="{{ admin_prefix }}/api/logs/export?format=csv&days=30" class="btn btn-brutal-outline w-100">
+                    <i class="bi bi-file-earmark-spreadsheet me-2"></i>Baixar Relatório Completo (CSV)
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Executions Log -->
+    <div class="content-card mt-4">
+        <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-clock-history me-2"></i>Últimas Execuções de Scraping</h3>
+        <div class="table-responsive">
+            <table class="table table-brutal mb-0">
+                <thead>
+                    <tr>
+                        <th>Horário</th>
+                        <th>Status</th>
+                        <th>Detalhes</th>
+                        <th>Duração</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td class="font-monospace">{{ log.timestamp.strftime('%d/%m %H:%M') }}</td>
+                        <td>
+                            <span class="badge rounded-0 border border-dark {% if log.status == 'success' %}bg-success{% elif log.status == 'error' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                {{ log.status|upper }}
+                            </span>
+                        </td>
+                        <td class="text-truncate" style="max-width: 350px;">{{ log.detalhes or '-' }}</td>
+                        <td class="font-monospace text-end">{% if log.duracao_segundos %}{{ "%.1f"|format(log.duracao_segundos) }}s{% else %}-{% endif %}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center text-muted">Nenhum log recente.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 {% endblock %}
 
 {% block scripts %}
-    <script>
-        // Chart
-        const canvas = document.getElementById('chartAcessos');
-        const data = JSON.parse(canvas.getAttribute('data-stats'));
-        const labels = data.map(d => {
+<script>
+    // Opções comuns de estilo Neobrutalist
+    const brutalChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: { precision: 0, font: { family: 'Space Grotesk', weight: 'bold' } },
+                grid: { color: '#e5e5e5' },
+                border: { display: false }
+            },
+            x: {
+                grid: { display: false },
+                ticks: { font: { family: 'Space Grotesk', weight: 'bold' } },
+                border: { color: '#000', width: 2 }
+            }
+        }
+    };
+
+    function parseLabels(data) {
+        return data.map(d => {
             const dt = new Date(d.data);
             return dt.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
         });
-        const values = data.map(d => d.acessos);
+    }
 
-        new Chart(document.getElementById('chartAcessos'), {
+    // Chart: Acessos
+    const canvasAcessos = document.getElementById('chartAcessos');
+    if (canvasAcessos) {
+        const dataAcessos = JSON.parse(canvasAcessos.getAttribute('data-stats'));
+        new Chart(canvasAcessos, {
             type: 'bar',
             data: {
-                labels: labels,
+                labels: parseLabels(dataAcessos),
                 datasets: [{
                     label: 'Acessos',
-                    data: values,
-                    backgroundColor: '#FFFA5C',
+                    data: dataAcessos.map(d => d.acessos),
+                    backgroundColor: '#FF6B9D',
                     borderColor: '#000',
-                    borderWidth: 3
+                    borderWidth: 2,
+                    borderRadius: 0,
+                    barPercentage: 0.6
                 }]
             },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0 } },
-                    x: { grid: { display: false } }
-                }
-            }
+            options: brutalChartOptions
         });
+    }
 
-        // Scraping button
-        document.getElementById('btnScraping').addEventListener('click', async function() {
-            if (!confirm('Executar scraping agora?')) return;
-
-            this.disabled = true;
-            this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Executando...';
-
-            try {
-                const res = await fetch('{{ admin_prefix }}/api/scraping/trigger', { method: 'POST' });
-                const data = await res.json();
-                if (res.ok) {
-                    alert('Scraping iniciado!');
-                    location.reload();
-                } else {
-                    alert('Erro: ' + (data.detail || 'Erro'));
-                }
-            } catch (e) {
-                alert('Erro: ' + e.message);
-            } finally {
-                this.disabled = false;
-                this.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Executar Scraping';
-            }
+    // Chart: Visitantes Únicos
+    const canvasVisitantes = document.getElementById('chartVisitantes');
+    if (canvasVisitantes) {
+        const dataVisitantes = JSON.parse(canvasVisitantes.getAttribute('data-stats'));
+        new Chart(canvasVisitantes, {
+            type: 'line',
+            data: {
+                labels: parseLabels(dataVisitantes),
+                datasets: [{
+                    label: 'Visitantes',
+                    data: dataVisitantes.map(d => d.visitantes),
+                    borderColor: '#000',
+                    borderWidth: 3,
+                    backgroundColor: 'rgba(0, 210, 211, 0.15)',
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#00D2D3',
+                    pointBorderColor: '#000',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 8
+                }]
+            },
+            options: brutalChartOptions
         });
-    </script>
+    }
+</script>
 {% endblock %}

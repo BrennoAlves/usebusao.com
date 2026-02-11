@@ -1,7 +1,7 @@
 # Memória de Desenvolvimento - UseBusao
 
 > Documento de trabalho para servir como memoria do projeto.
-> Ultima atualizacao: 2026-02-10 (Rewrite scraper DelRei - detecção de headers)
+> Ultima atualizacao: 2026-02-11 (Redesign Admin Panel - Neobrutalist Style)
 
 ---
 
@@ -137,6 +137,45 @@ Comparação branch nova vs main — **100% idêntico** em todas as rotas:
 3. **Rota 110**: SAÍDA labels produziam divisão incorreta → fix: estratégia de pares de headers com prioridade máxima.
 4. **Geral**: Headers compostos double-counted → fix: sistema de consumed indices.
 
+### Sessão 12 - 2026-02-11 (Redesign Admin Panel - Neobrutalist Style)
+**Objetivo**: Redesign completo do painel administrativo para alinhar com a identidade visual Neobrutalist do site público.
+
+#### Mudanças em `app/templates/admin/base_admin.html`
+- Reescrita total do layout base admin com sidebar, header e footer Neobrutalist.
+- Integração de fontes (Space Grotesk, Inter) e variáveis CSS do design system.
+- Classes utilitárias: `.content-card`, `.stat-box`, `.btn-brutal`, `.btn-brutal-outline`, `.table-brutal`.
+
+#### Mudanças em `app/templates/admin/dashboard.html`
+- Cards de estatísticas com estilo brutal (bordas grossas, sombras sólidas).
+- Dois gráficos lado a lado: **Acessos** (barras) e **Visitantes Únicos** (linha).
+- Tabela de Top Rotas com estilo `.table-brutal`.
+- Seções de Reportes Recentes e Alertas de Sync.
+
+#### Mudanças em `app/templates/admin/horarios.html`
+- Editor de horários com chat panel e tabela editável estilizados.
+- Tabs customizadas (`.nav-tabs-brutal`) para Dias Úteis / Sábado / Domingo.
+- Diff view para mudanças do Gemini com legendas visuais.
+- Badge animado de alterações não salvas.
+
+#### Mudanças em `app/templates/admin/problemas.html`
+- Tabela de reportes com filtros (Pendentes/Resolvidos/Todos) estilizados.
+- Cards de relato com ícone de citação e toggle de status com feedback visual.
+- Paginação brutal com bordas grossas.
+
+#### Mudanças em `app/templates/admin/logs.html`
+- Migrado de `base.html` para `base_admin.html` (agora usa layout admin correto).
+- Filtros e tabela de logs com estilo Neobrutalist.
+- Badges de status coloridos e dropdown de exportação.
+
+#### Mudanças em `app/services/estatisticas.py`
+- Novo método `get_visitantes_por_dia()`: retorna visitantes únicos por dia (distinct `ip_hash`).
+
+#### Mudanças em `app/routers/admin.py`
+- Adicionado `visitantes_por_dia` ao contexto do template do dashboard.
+
+#### Bug corrigido
+- **Chart.js infinite resize**: Canvas sem container de altura fixa causava loop infinito de redimensionamento. Fix: wrapper `div` com `position: relative; height: 280px`.
+
 ---
 
 ## 14. Status Atual
@@ -147,6 +186,7 @@ O sistema encontra-se na versão **2.0 RC (Release Candidate)**.
 - **Documentado**: Sim (README + Memoria + Release Notes).
 - **Pronto para Deploy**: Sim.
 - **Branch pendente de merge**: `feature/layout-text-extraction` (scraper rewrite).
+- **Admin Panel**: Redesign Neobrutalist completo.
 
 ### Próximos Passos Sugeridos
 1. Merge da branch `feature/layout-text-extraction` no `main`.

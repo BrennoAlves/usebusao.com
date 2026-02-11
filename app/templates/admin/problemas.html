@@ -1,102 +1,115 @@
 {% extends "admin/base_admin.html" %}
 
-{% block title %}{{ page_title }}{% endblock %}
+{% block title %}Reportes de Erros{% endblock %}
 
-{% block header %}{{ page_title }}{% endblock %}
+{% block header %}Reportes de Erros{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
     <div class="col-12">
-        <div class="card brutal-box">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-exclamation-triangle me-2"></i>Relatórios de Erros</h5>
+        <div class="content-card">
+            <!-- Header & Filters -->
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-4 gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="bg-black text-white p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="h5 fw-bold text-uppercase m-0">Reportes da Comunidade</h2>
+                        <small class="text-muted fw-bold">Gerencie os avisos enviados pelos usuários</small>
+                    </div>
+                </div>
                 
-                <div class="btn-group">
-                    <a href="{{ admin_prefix }}/problemas?status=pendentes" class="btn btn-sm {% if status == 'pendentes' %}btn-dark{% else %}btn-outline-dark{% endif %} fw-bold">Pendentes</a>
-                    <a href="{{ admin_prefix }}/problemas?status=resolvidos" class="btn btn-sm {% if status == 'resolvidos' %}btn-dark{% else %}btn-outline-dark{% endif %} fw-bold">Resolvidos</a>
-                    <a href="{{ admin_prefix }}/problemas?status=todos" class="btn btn-sm {% if status == 'todos' %}btn-dark{% else %}btn-outline-dark{% endif %} fw-bold">Todos</a>
+                <div class="btn-group shadow-sm" style="border: 2px solid #000;">
+                    <a href="{{ admin_prefix }}/problemas?status=pendentes" class="btn btn-sm fw-bold {% if status == 'pendentes' %}btn-dark{% else %}btn-light text-dark{% endif %}" style="border-right: 1px solid #000;">Pendentes</a>
+                    <a href="{{ admin_prefix }}/problemas?status=resolvidos" class="btn btn-sm fw-bold {% if status == 'resolvidos' %}btn-dark{% else %}btn-light text-dark{% endif %}" style="border-right: 1px solid #000;">Resolvidos</a>
+                    <a href="{{ admin_prefix }}/problemas?status=todos" class="btn btn-sm fw-bold {% if status == 'todos' %}btn-dark{% else %}btn-light text-dark{% endif %}">Todos</a>
                 </div>
             </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0 align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th scope="col" style="width: 5%">ID</th>
-                                <th scope="col" style="width: 15%">Data</th>
-                                <th scope="col" style="width: 20%">Rota</th>
-                                <th scope="col" style="width: 45%">Relato</th>
-                                <th scope="col" style="width: 15%">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for problema in problemas %}
-                            <tr class="{% if problema.resolvido %}bg-light text-muted{% endif %}">
-                                <td><span class="badge bg-secondary">#{{ problema.id }}</span></td>
-                                <td>
-                                    <small>{{ problema.data_criacao.strftime('%d/%m/%Y') }}</small><br>
-                                    <small class="text-muted">{{ problema.data_criacao.strftime('%H:%M') }}</small>
-                                </td>
-                                <td>
-                                    {% if problema.rota %}
-                                    <a href="/rota/{{ problema.id }}" target="_blank" class="fw-bold text-decoration-none text-dark">
-                                        {{ problema.rota.numero }}
-                                    </a>
-                                    <br>
-                                    <small class="text-muted text-truncate d-inline-block" style="max-width: 150px;">
-                                        {{ problema.rota.nome }}
-                                    </small>
+
+            <!-- Table -->
+            <div class="table-responsive">
+                <table class="table table-brutal mb-0">
+                    <thead class="bg-black text-white">
+                        <tr>
+                            <th scope="col" class="text-center" style="width: 5%">#</th>
+                            <th scope="col" style="width: 15%">Data</th>
+                            <th scope="col" style="width: 25%">Rota</th>
+                            <th scope="col" style="width: 40%">Relato</th>
+                            <th scope="col" style="width: 15%" class="text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for problema in problemas %}
+                        <tr class="{% if problema.resolvido %}bg-light text-muted{% endif %}">
+                            <td class="text-center fw-bold align-middle">{{ problema.id }}</td>
+                            <td class="align-middle">
+                                <span class="fw-bold font-monospace">{{ problema.data_criacao.strftime('%d/%m/%Y') }}</span><br>
+                                <small class="text-muted">{{ problema.data_criacao.strftime('%H:%M') }}</small>
+                            </td>
+                            <td class="align-middle">
+                                {% if problema.rota %}
+                                <a href="/rota/{{ problema.id }}" target="_blank" class="fw-bold text-dark text-decoration-none d-flex align-items-center gap-2">
+                                    <span class="badge bg-black rounded-0">{{ problema.rota.numero }}</span>
+                                    <span class="text-truncate" style="max-width: 180px;">{{ problema.rota.nome }}</span>
+                                </a>
+                                {% else %}
+                                <span class="badge bg-danger rounded-0">Rota excluída</span>
+                                {% endif %}
+                            </td>
+                            <td class="align-middle">
+                                <div class="p-2 border border-dark bg-white {% if problema.resolvido %}opacity-50{% endif %}" style="font-size: 0.9rem;">
+                                    <i class="bi bi-chat-quote-fill me-1 text-muted"></i>
+                                    {{ problema.texto }}
+                                </div>
+                                {% if problema.ip_origem %}
+                                <div class="mt-1">
+                                    <small class="text-muted font-monospace" style="font-size: 0.75rem;">IP: {{ problema.ip_origem }}</small>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="align-middle text-center">
+                                <button class="btn btn-sm {% if problema.resolvido %}btn-brutal-outline{% else %}btn-brutal{% endif %} w-100 d-flex align-items-center justify-content-center gap-2"
+                                        id="btn-toggle-{{ problema.id }}"
+                                        onclick="toggleProblema({{ problema.id }})">
+                                    {% if problema.resolvido %}
+                                    <i class="bi bi-check-circle-fill text-success"></i> Resolvido
                                     {% else %}
-                                    <span class="text-danger">Rota excluída</span>
+                                    <i class="bi bi-exclamation-circle-fill"></i> Pendente
                                     {% endif %}
-                                </td>
-                                <td>
-                                    <p class="mb-0 text-break" style="font-size: 0.95rem;">{{ problema.texto }}</p>
-                                    {% if problema.ip_origem %}
-                                    <small class="text-muted" style="font-size: 0.75rem;">IP: {{ problema.ip_origem }}</small>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <button class="btn btn-sm {% if problema.resolvido %}btn-outline-success{% else %}btn-warning{% endif %} fw-bold w-100"
-                                            data-id="{{ problema.id }}"
-                                            onclick="toggleProblema(this)">
-                                        {% if problema.resolvido %}
-                                        <i class="bi bi-check-circle-fill me-1"></i>Resolvido
-                                        {% else %}
-                                        <i class="bi bi-clock me-1"></i>Pendente
-                                        {% endif %}
-                                    </button>
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr>
-                                <td colspan="5" class="text-center py-5 text-muted">
-                                    <i class="bi bi-check-circle display-4 d-block mb-3"></i>
-                                    Nenhum problema encontrado com este filtro.
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                <i class="bi bi-emoji-sunglasses fs-1 d-block mb-3"></i>
+                                <span class="fw-bold">Tudo limpo!</span><br>
+                                Nenhum problema encontrado com este filtro.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
             
+            <!-- Pagination -->
             {% if total_pages > 1 %}
-            <div class="card-footer bg-white">
+            <div class="mt-4 d-flex justify-content-center">
                 <nav aria-label="Navegação">
-                    <ul class="pagination justify-content-center mb-0">
+                    <ul class="pagination pagination-md mb-0 gap-1">
                         <li class="page-item {% if page == 1 %}disabled{% endif %}">
-                            <a class="page-link" href="?page={{ page - 1 }}&status={{ status }}">Anterior</a>
+                            <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page - 1 }}&status={{ status }}">Anterior</a>
                         </li>
                         
                         {% for p in range(1, total_pages + 1) %}
                         <li class="page-item {% if p == page %}active{% endif %}">
-                            <a class="page-link" href="?page={{ p }}&status={{ status }}">{{ p }}</a>
+                            <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?page={{ p }}&status={{ status }}">{{ p }}</a>
                         </li>
                         {% endfor %}
                         
                         <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-                            <a class="page-link" href="?page={{ page + 1 }}&status={{ status }}">Próximo</a>
+                            <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page + 1 }}&status={{ status }}">Próximo</a>
                         </li>
                     </ul>
                 </nav>
@@ -107,8 +120,15 @@
 </div>
 
 <script>
-async function toggleProblema(btn) {
-    const id = btn.getAttribute('data-id');
+async function toggleProblema(id) {
+    const btn = document.getElementById(`btn-toggle-${id}`);
+    const originalContent = btn.innerHTML;
+    const originalClass = btn.className;
+
+    // Loading state
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+    btn.disabled = true;
+
     try {
         const response = await fetch(`{{ admin_prefix }}/api/problemas/${id}/resolver`, {
             method: 'POST'
@@ -116,19 +136,32 @@ async function toggleProblema(btn) {
         
         if (response.ok) {
             const data = await response.json();
+            const tr = btn.closest('tr');
+            
             if (data.resolvido) {
-                btn.className = 'btn btn-sm btn-outline-success fw-bold w-100';
-                btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Resolvido';
-                btn.closest('tr').classList.add('bg-light', 'text-muted');
+                btn.className = 'btn btn-sm btn-brutal-outline w-100 d-flex align-items-center justify-content-center gap-2';
+                btn.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i> Resolvido';
+                tr.classList.add('bg-light', 'text-muted');
+                tr.querySelector('.border').classList.add('opacity-50');
+                showToast('Problema marcado como resolvido!', 'success');
             } else {
-                btn.className = 'btn btn-sm btn-warning fw-bold w-100';
-                btn.innerHTML = '<i class="bi bi-clock me-1"></i>Pendente';
-                btn.closest('tr').classList.remove('bg-light', 'text-muted');
+                btn.className = 'btn btn-sm btn-brutal w-100 d-flex align-items-center justify-content-center gap-2';
+                btn.innerHTML = '<i class="bi bi-exclamation-circle-fill"></i> Pendente';
+                tr.classList.remove('bg-light', 'text-muted');
+                tr.querySelector('.border').classList.remove('opacity-50');
+                showToast('Problema reaberto.', 'warning');
             }
+        } else {
+            throw new Error('Erro na resposta');
         }
     } catch (error) {
         console.error('Erro:', error);
-        alert('Erro ao atualizar status');
+        showToast('Erro ao atualizar status', 'error');
+        // Revert
+        btn.innerHTML = originalContent;
+        btn.className = originalClass;
+    } finally {
+        btn.disabled = false;
     }
 }
 </script>

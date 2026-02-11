@@ -1,26 +1,282 @@
 {% extends "base.html" %}
 
-{% block title %}Página não encontrada - USEBUSAO.COM{% endblock %}
+{% block title %}Linha 404 - O Mistério - usebusao.com{% endblock %}
 
 {% block ads %}{% endblock %}
 
 {% block content %}
-<div class="text-center py-5">
-    <div class="mb-4">
-        <span style="font-family: var(--font-display); font-size: clamp(4rem, 15vw, 8rem); font-weight: 700; color: var(--brutal-black); line-height: 1;
-                     background: var(--brutal-pink); padding: 0.2rem 1rem; border: var(--border-width) solid var(--brutal-black);
-                     box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black); display: inline-block; transform: rotate(-2deg);">
-            404
-        </span>
+<style>
+    .terminal-window {
+        background-color: #1a1a1a;
+        border: 4px solid #1a1a1a;
+        box-shadow: 10px 10px 0 0 rgba(0,0,0,0.2);
+        max-width: 800px;
+        margin: 2rem auto;
+        font-family: 'Courier New', Courier, monospace;
+        color: #00ff00; /* Classic Terminal Green */
+        position: relative;
+        overflow: hidden;
+    }
+
+    .terminal-header {
+        background-color: #333;
+        padding: 0.5rem 1rem;
+        display: flex;
+        align-items: center;
+        border-bottom: 2px solid #555;
+    }
+
+    .terminal-title {
+        color: #fff;
+        font-weight: bold;
+        margin-left: 1rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .terminal-buttons {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .t-btn {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid rgba(0,0,0,0.5);
+    }
+    .t-close { background: #ff5f56; }
+    .t-min { background: #ffbd2e; }
+    .t-max { background: #27c93f; }
+
+    .terminal-body {
+        padding: 2rem;
+        min-height: 400px;
+        position: relative;
+    }
+
+    .scanline {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+            to bottom,
+            rgba(255,255,255,0),
+            rgba(255,255,255,0) 50%,
+            rgba(0,0,0,0.2) 50%,
+            rgba(0,0,0,0.2)
+        );
+        background-size: 100% 4px;
+        pointer-events: none;
+        z-index: 10;
+        opacity: 0.6;
+    }
+
+    .cursor {
+        display: inline-block;
+        width: 10px;
+        height: 1.2em;
+        background-color: #00ff00;
+        animation: blink 1s step-end infinite;
+        vertical-align: text-bottom;
+    }
+
+    @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+    }
+
+    .game-text {
+        font-size: 1.1rem;
+        line-height: 1.6;
+        margin-bottom: 2rem;
+        white-space: pre-wrap;
+    }
+
+    .choices-container {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .choice-btn {
+        background: transparent;
+        border: 1px solid #00ff00;
+        color: #00ff00;
+        padding: 0.8rem 1.2rem;
+        font-family: inherit;
+        font-size: 1rem;
+        text-align: left;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-transform: uppercase;
+    }
+
+    .choice-btn:hover {
+        background: #00ff00;
+        color: #1a1a1a;
+        transform: translateX(5px);
+    }
+
+    .glitch-text {
+        animation: glitch 1s linear infinite;
+    }
+
+    @keyframes glitch {
+        2%, 64% { transform: translate(2px,0) skew(0deg); }
+        4%, 60% { transform: translate(-2px,0) skew(0deg); }
+        62% { transform: translate(0,0) skew(5deg); }
+    }
+
+    .hidden { display: none; }
+    
+    /* Neobrutalist Sticker for "404" */
+    .sticker-404 {
+        position: absolute;
+        top: -20px;
+        right: -20px;
+        background: var(--brutal-pink);
+        color: white;
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 3rem;
+        padding: 0.5rem 1rem;
+        border: 3px solid #000;
+        transform: rotate(15deg);
+        box-shadow: 5px 5px 0 #000;
+        z-index: 20;
+    }
+</style>
+
+<div class="container pb-5">
+    <div class="terminal-window">
+        <!-- Sticker Decoration -->
+        <div class="sticker-404">404</div>
+        <div class="scanline"></div>
+        
+        <div class="terminal-header">
+            <div class="terminal-buttons">
+                <div class="t-btn t-close"></div>
+                <div class="t-btn t-min"></div>
+                <div class="t-btn t-max"></div>
+            </div>
+            <div class="terminal-title">TERMINAL_SISTEMA_VIACAO.exe</div>
+        </div>
+
+        <div class="terminal-body">
+            <div id="game-output" class="game-text"></div>
+            <div id="choices-area" class="choices-container"></div>
+        </div>
     </div>
-    <h1 class="h3 mb-3 fw-bold" style="font-family: var(--font-display);">Esse ônibus não para aqui!</h1>
-    <p class="mb-4" style="color: var(--brutal-gray-500); font-weight: 600;">
-        A página que você procura não existe ou mudou de rota.
-    </p>
-    <div>
-        <a href="/" class="btn btn-brutal-pink">
-            <i class="bi bi-house me-1"></i>Voltar para o início
+    
+    <div class="text-center mt-4">
+        <a href="/" class="btn btn-brutal-outline btn-sm">
+            <i class="bi bi-arrow-left me-2"></i>Desistir e voltar para Home
         </a>
     </div>
 </div>
+
+<script>
+    const gameData = {
+        start: {
+            text: "ERRO CRÍTICO: ROTA NÃO ENCONTRADA.\n\nVocê desce do ônibus e percebe que está em um lugar estranho. O céu tem cor de estática de TV antiga. Há apenas um ponto de ônibus feito de neon piscante e uma placa escrita 'LINHA 404'.\n\nO que você faz?",
+            choices: [
+                { text: "Esperar o próximo ônibus", next: "wait" },
+                { text: "Investigar a placa", next: "inspect" },
+                { text: "Gritar por ajuda", next: "yell" },
+                { text: "Chamar um Uber", next: "uber" }
+            ]
+        },
+        wait: {
+            text: "Você espera...\n\nE espera...\n\nPassam-se horas (ou segundos? O tempo é relativo aqui). Nada acontece. Apenas um cachorro caramelo digital passa correndo, latindo em binário: '01000001U-01000001U'.",
+            choices: [
+                { text: "Tentar outra coisa", next: "start" }
+            ]
+        },
+        yell: {
+            text: "Você grita: 'SOCORRO! ALGUÉM ME TIRA DAQUI!'\n\nO eco responde: 'Erro... erro... page not found...'.\n\nNinguém aparece. O silêncio é constrangedor.",
+            choices: [
+                { text: "Tentar outra coisa", next: "start" }
+            ]
+        },
+        uber: {
+            text: "Você pega o celular. Sem sinal.\n\nO GPS gira loucamente e mostra que você está localizado em 'NaN, undefined'. A bateria drena instantaneamente para 1%.",
+            choices: [
+                { text: "Guardar o celular antes que descarregue", next: "start" }
+            ]
+        },
+        inspect: {
+            text: "Você se aproxima da placa 'LINHA 404'.\n\nOlhando de perto, você vê que não é uma placa de verdade, mas um glitch no tecido da realidade. Atrás dela, há um botão vermelho pulsante escrito 'RESET'.",
+            choices: [
+                { text: "Apertar o botão RESET", next: "win" },
+                { text: "Não apertar, parece perigoso", next: "coward" }
+            ]
+        },
+        coward: {
+            text: "Você decide não arriscar. Melhor ficar aqui no limbo para sempre do que causar um 'Blue Screen of Death' no universo, né?\n\n(Dica: Aperta logo o botão!)",
+            choices: [
+                { text: "Voltar para a placa", next: "inspect" }
+            ]
+        },
+        win: {
+            text: "CLIQUE!\n\nO mundo ao seu redor começa a se dissolver em pixels coloridos. O chão treme. Uma luz brilhante envolve tudo.\n\nVocê ouve uma voz robótica: 'REINICIANDO SISTEMA... REDIRECIONANDO PARA AROTA SEGURA...'",
+            choices: [
+                { text: "ACORDAR (Voltar para Home)", action: "home" }
+            ]
+        }
+    };
+
+    const outputDiv = document.getElementById('game-output');
+    const choicesDiv = document.getElementById('choices-area');
+    
+    let typeWriterQueue = [];
+    let isTyping = false;
+
+    function typeWriter(text, callback) {
+        outputDiv.innerHTML = '';
+        choicesDiv.innerHTML = ''; // Hide choices while typing
+        
+        let i = 0;
+        const speed = 20; // Typing speed in ms (faster is better for UX)
+        
+        function type() {
+            if (i < text.length) {
+                outputDiv.innerHTML += text.charAt(i);
+                i++;
+                setTimeout(type, speed);
+            } else {
+                // Add cursor at the end
+                outputDiv.innerHTML += '<span class="cursor"></span>';
+                if (callback) callback();
+            }
+        }
+        
+        type();
+    }
+
+    function renderScene(sceneId) {
+        const scene = gameData[sceneId];
+        if (!scene) return;
+
+        typeWriter(scene.text, () => {
+            // Render choices after typing finishes
+            const choicesHtml = scene.choices.map(choice => {
+                if (choice.action === 'home') {
+                     return `<button onclick="window.location.href='/'" class="choice-btn">> ${choice.text}</button>`;
+                }
+                return `<button onclick="renderScene('${choice.next}')" class="choice-btn">> ${choice.text}</button>`;
+            }).join('');
+            
+            choicesDiv.innerHTML = choicesHtml;
+        });
+    }
+
+    // Start game
+    document.addEventListener('DOMContentLoaded', () => {
+        renderScene('start');
+    });
+
+</script>
 {% endblock %}

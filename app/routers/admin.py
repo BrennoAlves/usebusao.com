@@ -132,7 +132,7 @@ async def admin_login_page(request: Request, error: str = ""):
         {
             "request": request,
             "error": error,
-            "page_title": "Login - Admin",
+            "page_title": "Login - usebusao.com",
             "admin_prefix": ADMIN_PREFIX
         }
     )
@@ -203,6 +203,7 @@ async def admin_dashboard(
     estatisticas_acessos = await estatisticas_service.get_estatisticas_gerais()
     top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=30)
     acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
+    visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
 
     # Get last 10 executions
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)
@@ -265,11 +266,12 @@ async def admin_dashboard(
             "acessos": estatisticas_acessos,
             "top_rotas": top_rotas,
             "acessos_por_dia": acessos_por_dia,
+            "visitantes_por_dia": visitantes_por_dia,
             "next_scraping": next_scraping,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
             "sync_logs": sync_logs,
-            "page_title": "Dashboard - Admin",
+            "page_title": "Dashboard - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
         }
     )
@@ -320,7 +322,7 @@ async def admin_problemas(
             "page": page,
             "total_pages": total_pages,
             "status": status,
-            "page_title": "Reportes de Erros - Admin",
+            "page_title": "Reportes de Erros - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
         }
     )
@@ -547,7 +549,7 @@ async def admin_horarios_page(
         "admin/horarios.html",
         {
             "request": request,
-            "page_title": "Editor de Horarios - Admin",
+            "page_title": "Editor de Horarios - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
             "empresas_json": empresas_json,
             "horarios_json": horarios_json,
