@@ -93,20 +93,40 @@ def _agrupar_horarios_tabela(horarios, rota=None):
         "dir2": {"nome": "Saída Alto das Águas", "uteis": [...], "sabado": [...], "domingo": [...]}
     }
     """
-    # First, collect all unique direction names from observacao
+    # Collect all unique direction names from observacao
     direcoes_encontradas = set()
     for h in horarios:
         if h.observacao:
             direcoes_encontradas.add(h.observacao.strip())
 
-    # Convert to sorted list
-    direcoes_lista = sorted(list(direcoes_encontradas))
+    # Order directions: origem=dir1, destino=dir2 (matching PDF left/right sides)
+    direcoes_lista = []
+    if rota and rota.origem and rota.destino:
+        dir1_name = None
+        dir2_name = None
+        for d in direcoes_encontradas:
+            d_upper = d.upper()
+            if rota.origem.upper() in d_upper:
+                dir1_name = d
+            elif rota.destino.upper() in d_upper:
+                dir2_name = d
+        if dir1_name and dir2_name:
+            direcoes_lista = [dir1_name, dir2_name]
+        elif dir1_name:
+            # Only origem found, put remaining as dir2
+            others = [d for d in direcoes_encontradas if d != dir1_name]
+            direcoes_lista = [dir1_name, others[0] if others else ""]
+        elif dir2_name:
+            others = [d for d in direcoes_encontradas if d != dir2_name]
+            direcoes_lista = [others[0] if others else "", dir2_name]
+
+    if not direcoes_lista:
+        direcoes_lista = list(direcoes_encontradas)[:2] if direcoes_encontradas else []
 
     # If no directions found, use defaults
     if not direcoes_lista:
         direcoes_lista = ["Saída da Cidade", "Saída do Trevo"]
     elif len(direcoes_lista) == 1:
-        # Only one direction found
         direcoes_lista.append("")
 
     # Ensure we have at most 2 directions
@@ -117,19 +137,11 @@ def _agrupar_horarios_tabela(horarios, rota=None):
     nome_visual_dir2 = direcoes_lista[1] if len(direcoes_lista) > 1 else ""
 
     # Override generic names if we have route info
+    genericos = ["Saída da Cidade", "Saída do Trevo", "Direção 1", "Direção 2"]
     if rota and rota.origem and rota.destino:
-        genericos = ["Saída da Cidade", "Saída do Trevo", "Direção 1", "Direção 2"]
-        
-        # Mapping assumption: 
-        # dir1 (usually Saída da Cidade/Alphabetical first) -> Saída Origem
-        # dir2 (usually Saída do Trevo/Alphabetical second) -> Saída Destino
-        
-        should_override_1 = not nome_visual_dir1 or any(g in nome_visual_dir1 for g in genericos)
-        if should_override_1:
+        if not nome_visual_dir1 or any(g in nome_visual_dir1 for g in genericos):
             nome_visual_dir1 = f"Saída {rota.origem}"
-
-        should_override_2 = not nome_visual_dir2 or any(g in nome_visual_dir2 for g in genericos)
-        if should_override_2:
+        if not nome_visual_dir2 or any(g in nome_visual_dir2 for g in genericos):
             nome_visual_dir2 = f"Saída {rota.destino}"
 
     resultado = {
@@ -163,8 +175,8 @@ def _agrupar_horarios_tabela(horarios, rota=None):
 
         entry = {"hora": hora_str, "nota": nota}
 
-        # Avoid duplicates (check by hora)
-        if not any(e["hora"] == hora_str for e in resultado[direcao][periodo]):
+        # Avoid duplicates (check by hora + nota to keep entries with different notes)
+        if not any(e["hora"] == hora_str and e["nota"] == nota for e in resultado[direcao][periodo]):
             resultado[direcao][periodo].append(entry)
 
     # Sort each list by hora

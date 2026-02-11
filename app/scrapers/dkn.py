@@ -273,6 +273,10 @@ class DKNScraper(PlaywrightBaseScraper):
                 sabado = [5]
                 domingo_feriado = [6]
 
+                # Calculate max Y of schedule times to exclude legend region
+                schedule_ys = [p['top'] for p in todas_palavras if re.match(r'^\d{2}:\d{2}$', p['text'])]
+                max_schedule_y = max(schedule_ys) if schedule_ys else float('inf')
+
                 for p in todas_palavras:
                     if not re.match(r'^\d{2}:\d{2}$', p['text']):
                         continue
@@ -293,7 +297,7 @@ class DKNScraper(PlaywrightBaseScraper):
                         dias = domingo_feriado
 
                     # Check for annotation adjacent to this time
-                    nota = self._encontrar_nota_adjacente(p, todas_palavras)
+                    nota = self._encontrar_nota_adjacente(p, todas_palavras, divisao_x, coluna['lado'], max_schedule_y)
 
                     for dia in dias:
                         horario: HorarioScrapedData = {
@@ -313,15 +317,35 @@ class DKNScraper(PlaywrightBaseScraper):
 
     # --- Helper methods copied from DelReiScraper ---
 
-    def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
+    def _encontrar_nota_adjacente(
+        self, palavra_hora: dict, todas_palavras: list,
+        divisao_x: float | None = None, lado: str | None = None,
+        max_schedule_y: float | None = None
+    ) -> str | None:
         """
         Find annotation text adjacent to a time word in the PDF.
 
         Looks for non-time, non-header words to the right of the time word
-        on the same Y line.
+        on the same Y line, bounded by the next time entry and the PDF side division.
         """
         hora_x1 = palavra_hora['x1']
         hora_top = palavra_hora['top']
+
+        # Find the nearest time to the right on the same line (same side)
+        next_time_x = float('inf')
+        for p in todas_palavras:
+            if p is palavra_hora:
+                continue
+            if abs(p['top'] - hora_top) > PDF_NOTE_Y_TOLERANCE:
+                continue
+            if not re.match(r'^\d{2}:\d{2}$', p['text']):
+                continue
+            if p['x0'] <= hora_x1:
+                continue
+            if divisao_x and lado == 'esquerdo' and p['x0'] > divisao_x:
+                continue
+            if p['x0'] < next_time_x:
+                next_time_x = p['x0']
 
         candidatos = []
         for p in todas_palavras:
@@ -329,8 +353,19 @@ class DKNScraper(PlaywrightBaseScraper):
                 continue
             if abs(p['top'] - hora_top) > PDF_NOTE_Y_TOLERANCE:
                 continue
+            # Reject candidates below the schedule area (legend region)
+            if max_schedule_y and p['top'] > max_schedule_y + 10:
+                continue
             gap = p['x0'] - hora_x1
             if gap < 0 or gap > PDF_NOTE_X_MAX_DISTANCE:
+                continue
+            # Stop before the next time entry on the same line
+            if p['x0'] >= next_time_x:
+                continue
+            # Reject candidates from the other side of the PDF
+            if divisao_x and lado == 'esquerdo' and p['x0'] > divisao_x:
+                continue
+            if divisao_x and lado == 'direito' and p['x1'] < divisao_x:
                 continue
             if re.match(r'^\d{2}:\d{2}$', p['text']):
                 continue

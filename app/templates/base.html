@@ -380,6 +380,31 @@
         </div>
     </nav>
 
+    <!-- Launch Banner v1.0 -->
+    <div id="banner-v1" class="d-none">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between py-2 px-3"
+                 style="background-color: var(--brutal-cyan); border-bottom: var(--border-width) solid var(--brutal-black); font-weight: 700;">
+                <span>
+                    <i class="bi bi-megaphone-fill me-2"></i>
+                    Saimos do beta! Horarios verificados e atualizados diariamente. Obrigado por usar o usebusao.com!
+                </span>
+                <button type="button" class="btn-close ms-3" aria-label="Fechar" onclick="dismissBannerV1()" style="filter: none;"></button>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function() {
+            if (!localStorage.getItem('usebusao_banner_v1_dismissed')) {
+                document.getElementById('banner-v1').classList.remove('d-none');
+            }
+        })();
+        function dismissBannerV1() {
+            document.getElementById('banner-v1').classList.add('d-none');
+            localStorage.setItem('usebusao_banner_v1_dismissed', '1');
+        }
+    </script>
+
     <!-- Breadcrumb -->
     {% block breadcrumb %}{% endblock %}
 
@@ -408,8 +433,7 @@
     <footer class="footer mt-auto py-3 mb-0" style="margin-bottom: 0 !important;">
         <div class="container text-center text-white">
             <span>
-                UseBusao 2025 |
-                <small>Dados atualizados automaticamente</small>
+                usebusao.com 2026
             </span>
         </div>
     </footer>

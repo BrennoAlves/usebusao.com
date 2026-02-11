@@ -233,6 +233,10 @@ class DelReiScraper(PlaywrightBaseScraper):
                 sabado = [5]
                 domingo_feriado = [6]
 
+                # Calculate max Y of schedule times to exclude legend region
+                schedule_ys = [p['top'] for p in todas_palavras if re.match(r'^\d{2}:\d{2}$', p['text'])]
+                max_schedule_y = max(schedule_ys) if schedule_ys else float('inf')
+
                 for p in todas_palavras:
                     if not re.match(r'^\d{2}:\d{2}$', p['text']):
                         continue
@@ -251,7 +255,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                     else:
                         dias = domingo_feriado
 
-                    nota = self._encontrar_nota_adjacente(p, todas_palavras)
+                    nota = self._encontrar_nota_adjacente(p, todas_palavras, divisao_x, coluna['lado'], max_schedule_y)
 
                     for dia in dias:
                         horario: HorarioScrapedData = {
@@ -270,8 +274,20 @@ class DelReiScraper(PlaywrightBaseScraper):
         self._validar_horarios(horarios, rota_data)
         return horarios
 
-    def _encontrar_nota_adjacente(self, palavra_hora: dict, todas_palavras: list) -> str | None:
-        """Find annotation text adjacent to a time word in the PDF."""
+    def _encontrar_nota_adjacente(
+        self, palavra_hora: dict, todas_palavras: list,
+        divisao_x: float | None = None, lado: str | None = None,
+        max_schedule_y: float | None = None
+    ) -> str | None:
+        """Find annotation text adjacent to a time word in the PDF.
+
+        Args:
+            palavra_hora: The time word dict with x0, x1, top coordinates
+            todas_palavras: All words extracted from the PDF page
+            divisao_x: X coordinate dividing left/right sides of the PDF
+            lado: Which side this time belongs to ('esquerdo' or 'direito')
+            max_schedule_y: Maximum Y coordinate of schedule times (legend starts below)
+        """
         hora_x1 = palavra_hora['x1']
         hora_top = palavra_hora['top']
         ignore_words = set(
@@ -283,14 +299,42 @@ class DelReiScraper(PlaywrightBaseScraper):
              'LEGENDAS:', 'LEGENDA:', 'LEGENDA', 'LEGENDAS']
         )
 
+        # Find the X position of the nearest time to the right (same line, same side)
+        # to use as a boundary - notes past this point belong to that other time
+        next_time_x = float('inf')
+        for p in todas_palavras:
+            if p is palavra_hora:
+                continue
+            if abs(p['top'] - hora_top) > 5:
+                continue
+            if not re.match(r'^\d{2}:\d{2}$', p['text']):
+                continue
+            if p['x0'] <= hora_x1:
+                continue
+            if divisao_x and lado == 'esquerdo' and p['x0'] > divisao_x:
+                continue
+            if p['x0'] < next_time_x:
+                next_time_x = p['x0']
+
         candidatos = []
         for p in todas_palavras:
             if p is palavra_hora:
                 continue
             if abs(p['top'] - hora_top) > 5:
                 continue
+            # Reject candidates below the schedule area (legend region)
+            if max_schedule_y and p['top'] > max_schedule_y + 10:
+                continue
             gap = p['x0'] - hora_x1
             if gap < 0 or gap > 80:
+                continue
+            # Stop before the next time entry on the same line
+            if p['x0'] >= next_time_x:
+                continue
+            # Reject candidates from the other side of the PDF
+            if divisao_x and lado == 'esquerdo' and p['x0'] > divisao_x:
+                continue
+            if divisao_x and lado == 'direito' and p['x1'] < divisao_x:
                 continue
             if re.match(r'^\d{2}:\d{2}$', p['text']):
                 continue

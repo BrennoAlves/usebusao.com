@@ -31,3 +31,23 @@
     max-width: 80vw;
     margin-right: 0;
 }
+
+/* Direction Switch - Active State */
+.direcao-switch .btn-check:checked + .btn-outline-primary {
+    background-color: var(--brutal-purple);
+    border-color: var(--brutal-black);
+    color: #fff;
+    box-shadow: var(--brutal-shadow-offset) var(--brutal-shadow-offset) 0 0 var(--brutal-black);
+}
+
+.direcao-switch .btn-check:checked + .btn-outline-warning {
+    background-color: var(--brutal-yellow);
+    border-color: var(--brutal-black);
+    color: var(--brutal-black);
+    box-shadow: var(--brutal-shadow-offset) var(--brutal-shadow-offset) 0 0 var(--brutal-black);
+}
+
+.direcao-switch .btn-check:not(:checked) + .btn {
+    opacity: 0.55;
+    box-shadow: none;
+}
