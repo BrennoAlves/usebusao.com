@@ -117,17 +117,111 @@ pytest tests/unit/
 ## 📂 Estrutura do Projeto
 
 ```
-usebusao/
+horariobus/
 ├── app/
-│   ├── models/       # Tabelas do Banco (SQLAlchemy)
-│   ├── routers/      # Rotas da API e Páginas
-│   ├── services/     # Regras de Negócio (Scraping, Diff, Stats)
-│   ├── scrapers/     # Drivers de Coleta (DelRei, DKN)
-│   ├── templates/    # HTML (Jinja2)
-│   └── static/       # Assets (CSS, JS, Imagens)
-├── alembic/          # Migrações de Banco
-├── scripts/          # Ferramentas de Manutenção CLI
-└── tests/            # Testes Automatizados
+│   ├── main.py                  # Entrypoint FastAPI (ASGI)
+│   ├── config.py                # Configurações via .env (Pydantic Settings)
+│   ├── constants.py             # Enums e constantes globais
+│   ├── custom_types.py          # Tipos customizados (SQLAlchemy)
+│   ├── database.py              # Engine async e SessionLocal
+│   │
+│   ├── models/                  # Tabelas do Banco (SQLAlchemy 2.0)
+│   │   ├── acesso.py            #   Acessos de usuários (analytics)
+│   │   ├── empresa.py           #   Empresa de ônibus
+│   │   ├── horario.py           #   Horário individual de uma rota
+│   │   ├── log_execucao.py      #   Logs de scraping/operações
+│   │   ├── mudanca_horario.py   #   Histórico de mudanças detectadas
+│   │   ├── problema_rota.py     #   Problemas reportados por usuários
+│   │   ├── recado.py            #   Mensagens do formulário de contato
+│   │   ├── rota.py              #   Rota de ônibus (linha)
+│   │   └── system.py            #   Metadados do sistema (SyncLog)
+│   │
+│   ├── routers/                 # Rotas HTTP
+│   │   ├── pages.py             #   Páginas públicas (index, rota, empresa)
+│   │   ├── rotas.py             #   API REST de rotas e horários
+│   │   ├── empresas.py          #   API REST de empresas
+│   │   ├── health.py            #   Healthcheck (/health)
+│   │   └── admin/               #   Painel administrativo
+│   │       ├── auth.py          #     Login/logout/sessões
+│   │       ├── dashboard.py     #     Dashboard principal + problemas
+│   │       ├── horarios.py      #     Editor de horários + import/export
+│   │       ├── logs.py          #     Visualização de logs do sistema
+│   │       ├── recados.py       #     Gerenciamento de recados
+│   │       ├── acoes.py         #     Toggle empresa/rota, scraping, export
+│   │       ├── cartaz.py        #     Geração de cartaz promocional
+│   │       └── dependencias.py  #     Auth, session, templates compartilhados
+│   │
+│   ├── schemas/                 # Schemas Pydantic (validação/serialização)
+│   │   ├── empresa.py
+│   │   ├── horario.py
+│   │   ├── log_execucao.py
+│   │   ├── mudanca_horario.py
+│   │   └── rota.py
+│   │
+│   ├── scrapers/                # Drivers de coleta por empresa
+│   │   ├── base.py              #   Classe base abstrata
+│   │   ├── playwright_base.py   #   Base para scrapers com Playwright
+│   │   ├── delrei.py            #   Viação Del Rei (PDF)
+│   │   ├── edilson.py           #   Viação Edilson (Web + Gemini AI)
+│   │   ├── dkn.py               #   DKN Transporte (PDF)
+│   │   ├── pdf_utils.py         #   Utilitários de parsing de PDF
+│   │   └── constants.py         #   Constantes dos scrapers
+│   │
+│   ├── services/                # Regras de negócio
+│   │   ├── scraper_service.py   #   Orquestração de scraping
+│   │   ├── update_manager.py    #   Detecção e aplicação de mudanças
+│   │   ├── diff.py              #   Diff de horários (antes/depois)
+│   │   ├── estatisticas.py      #   Métricas de acesso e analytics
+│   │   ├── scheduler.py         #   APScheduler (jobs diários)
+│   │   ├── gemini_service.py    #   Integração com Google Gemini AI
+│   │   └── excel_service.py     #   Import/export de planilhas XLSX
+│   │
+│   ├── utils/
+│   │   └── cache.py             # Cache em memória com TTL
+│   │
+│   ├── templates/               # HTML (Jinja2 SSR)
+│   │   ├── base.html            #   Layout base público
+│   │   ├── index.html           #   Página inicial (busca + favoritos)
+│   │   ├── rota.html            #   Detalhe de uma rota
+│   │   ├── empresa.html         #   Rotas de uma empresa
+│   │   ├── todas_rotas.html     #   Listagem completa de rotas
+│   │   ├── contato.html         #   Formulário de contato
+│   │   ├── errors/              #   Páginas de erro (404, 500)
+│   │   └── admin/               #   Templates do painel admin
+│   │       ├── base_admin.html  #     Layout base com sidebar
+│   │       ├── login.html       #     Tela de login
+│   │       ├── dashboard.html   #     Dashboard com gráficos
+│   │       ├── horarios.html    #     Editor de horários
+│   │       ├── logs.html        #     Logs de execução
+│   │       ├── problemas.html   #     Problemas reportados
+│   │       ├── recados.html     #     Mensagens recebidas
+│   │       ├── controles.html   #     Controles de empresa/rota
+│   │       └── cartaz.html      #     Gerador de cartaz
+│   │
+│   └── static/                  # Assets estáticos
+│       ├── css/                 #   Bootstrap 5 + style.css customizado
+│       ├── js/                  #   Bootstrap Bundle + favoritos.js
+│       ├── img/                 #   Ícones e imagens
+│       ├── manifest.json        #   PWA manifest
+│       └── sw.js                #   Service Worker
+│
+├── alembic/                     # Migrações de banco de dados
+│   └── versions/                #   Arquivos de migração
+│
+├── scripts/                     # Ferramentas CLI
+│   ├── seeding/                 #   Popular banco (seed_delrei, seed_dkn, seed_edilson)
+│   ├── manual_scrapers/         #   Executar scrapers manualmente
+│   ├── maintenance/             #   Limpeza e reprocessamento
+│   ├── ops/                     #   Deploy, scraping produção, systemd
+│   └── verification/            #   Verificação de dados e rotas
+│
+├── tests/                       # Testes automatizados
+│   ├── unit/                    #   Testes unitários (models, scrapers, types)
+│   └── integration/             #   Testes de integração (API, scrapers)
+│
+├── requirements.txt             # Dependências Python
+├── alembic.ini                  # Configuração do Alembic
+└── README.md
 ```
 
 ## 🔒 Segurança

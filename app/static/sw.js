@@ -1,4 +1,4 @@
-const CACHE_NAME = 'usebusao-v1';
+const CACHE_NAME = 'usebusao-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/static/css/bootstrap.min.css',
@@ -35,23 +35,50 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch event - Stale-While-Revalidate strategy
+// Verifica se a requisição é de uma página HTML (navegação)
+function isNavigationRequest(request) {
+  return (
+    request.mode === 'navigate' ||
+    (request.method === 'GET' &&
+      request.headers.get('accept')?.includes('text/html'))
+  );
+}
+
+// Fetch event
 self.addEventListener('fetch', (event) => {
-  // Skip cross-origin requests
+  // Ignorar requisições cross-origin
   if (!event.request.url.startsWith(self.location.origin)) {
     return;
   }
 
-  // Skip POST requests or API calls (unless we want to cache specific API calls later)
+  // Ignorar POST e chamadas de API
   if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
     return;
   }
 
+  // Páginas HTML → Network-First (sempre busca do servidor, cache só offline)
+  if (isNavigationRequest(event.request)) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.match(event.request).then((cached) => cached || caches.match('/'));
+        })
+    );
+    return;
+  }
+
+  // Assets estáticos → Stale-While-Revalidate (rápido + atualiza em background)
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.match(event.request).then((cachedResponse) => {
         const fetchPromise = fetch(event.request).then((networkResponse) => {
-          // Check if we received a valid response
           if (
             networkResponse &&
             networkResponse.status === 200 &&
@@ -60,15 +87,11 @@ self.addEventListener('fetch', (event) => {
             cache.put(event.request, networkResponse.clone());
           }
           return networkResponse;
-        }).catch(() => {
-            // If offline and request is for a page, return the cached home if available
-            // or just let it fail if not in cache.
-            // PWA "Network First" for HTML could be better, but Stale-While-Revalidate is faster.
-            // Let's stick to what we matched or generic fallback
-        });
+        }).catch(() => {});
 
         return cachedResponse || fetchPromise;
       });
     })
   );
 });
+
