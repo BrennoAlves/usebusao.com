@@ -18,32 +18,14 @@
 
 @media (min-width: 768px) {
     .related-routes-container {
-        flex-direction: row;
-        overflow-x: auto;
-        gap: 1rem;
-        padding: 0.5rem 0.2rem 1rem 0.2rem;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: thin;
-    }
-
-    .related-routes-container::-webkit-scrollbar {
-        height: 8px;
-    }
-
-    .related-routes-container::-webkit-scrollbar-track {
-        background: var(--brutal-gray-100, #f5f5f5);
-        border-radius: 4px;
-    }
-
-    .related-routes-container::-webkit-scrollbar-thumb {
-        background-color: var(--brutal-black, #1A1A1A);
-        border: 2px solid #fff;
-        border-radius: 4px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 0.75rem;
+        padding: 0.5rem 0;
     }
 
     .related-route-card {
-        flex: 0 0 260px;
-        width: 260px;
+        width: 100%;
     }
 }
 
@@ -84,6 +66,16 @@
     line-height: 1.2;
 }
 
+@media (min-width: 768px) {
+    .direcao-tab-dest {
+        font-size: 0.9rem;
+    }
+
+    .direcao-tab {
+        padding: 0.65rem 0.8rem;
+    }
+}
+
 .direcao-tab.active {
     background: var(--brutal-pink, #FF6B9D);
     color: #fff;
@@ -111,6 +103,13 @@
     padding: 0.4rem 0.6rem;
     border-bottom: 2px solid var(--brutal-black, #1A1A1A);
     letter-spacing: -0.3px;
+}
+
+@media (min-width: 768px) {
+    .horarios-header {
+        font-size: 0.95rem;
+        padding: 0.55rem 0.85rem;
+    }
 }
 
 .horarios-header-dir1 {
@@ -216,6 +215,17 @@
     white-space: nowrap;
     line-height: 1;
     letter-spacing: -0.3px;
+}
+
+@media (min-width: 768px) {
+    .nota-sup {
+        position: relative;
+        top: auto;
+        left: auto;
+        font-size: 0.7rem;
+        margin-left: 0.25rem;
+        vertical-align: middle;
+    }
 }
 
 .horarios-counter {
@@ -360,6 +370,13 @@
     background: var(--brutal-gray-100, #F5F5F5);
     font-weight: 600;
     font-size: 0.85rem;
+}
+
+@media (min-width: 768px) {
+    .journey-strip {
+        font-size: 1.1rem;
+        padding: 0.6rem 1rem;
+    }
 }
 
 .journey-strip i {

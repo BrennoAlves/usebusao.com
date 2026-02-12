@@ -6,6 +6,7 @@ from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError, Play
 from .delrei import DelReiScraper
 from .dkn import DKNScraper
 from .edilson import EdilsonScraper
+from .presidente import PresidenteScraper
 
 __all__ = [
     "BaseScraper",
@@ -18,6 +19,7 @@ __all__ = [
     "DelReiScraper",
     "DKNScraper",
     "EdilsonScraper",
+    "PresidenteScraper",
 ]
 
 # Registry of scrapers by empresa slug
@@ -29,6 +31,8 @@ SCRAPER_REGISTRY = {
     "dkn-transporte": DKNScraper,
     "viacao-edilson": EdilsonScraper,
     "edilson": EdilsonScraper,
+    "viacao-presidente": PresidenteScraper,
+    "presidente": PresidenteScraper,
 }
 
 
