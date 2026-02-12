@@ -1,4 +1,4 @@
-# UseBusao — Contexto para Agentes
+# usebusao.com — Contexto para Agentes
 
 > Leia este arquivo inteiro antes de alterar qualquer coisa no projeto.
 > Toda documentação e comentários devem ser escritos em **português brasileiro**.

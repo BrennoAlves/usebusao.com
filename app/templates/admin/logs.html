@@ -14,8 +14,8 @@
                 <i class="bi bi-download me-1"></i>Exportar Dados
             </button>
             <ul class="dropdown-menu shadow-lg border-2 border-dark rounded-0 p-0">
-                <li><a class="dropdown-item fw-bold p-2 border-bottom border-dark" href="/admin/api/logs/export?format=json&days=30">JSON (30 dias)</a></li>
-                <li><a class="dropdown-item fw-bold p-2" href="/admin/api/logs/export?format=csv&days=30">CSV (30 dias)</a></li>
+                <li><a class="dropdown-item fw-bold p-2 border-bottom border-dark" href="{{ admin_prefix }}/api/logs/export?format=json&days=30">JSON (30 dias)</a></li>
+                <li><a class="dropdown-item fw-bold p-2" href="{{ admin_prefix }}/api/logs/export?format=csv&days=30">CSV (30 dias)</a></li>
             </ul>
         </div>
     </div>
@@ -45,7 +45,7 @@
             <button type="submit" class="btn btn-brutal">
                 <i class="bi bi-filter me-1"></i>Filtrar
             </button>
-            <a href="/admin/logs" class="btn btn-brutal-outline">Limpar</a>
+            <a href="{{ admin_prefix }}/logs" class="btn btn-brutal-outline">Limpar</a>
         </div>
     </form>
 </div>
@@ -71,7 +71,7 @@
                 <tr>
                     <td class="text-center fw-bold align-middle">{{ log.id }}</td>
                     <td class="align-middle font-monospace">{{ log.timestamp.strftime('%d/%m %H:%M') }}</td>
-                    <td class="align-middle fw-bold">{{ log.empresa_nome or 'Sistema' }}</td>
+                    <td class="align-middle fw-bold">{{ log.empresa.nome if log.empresa else 'Sistema' }}</td>
                     <td class="align-middle"><span class="badge bg-light text-dark border border-dark rounded-0">{{ log.operacao }}</span></td>
                     <td class="align-middle">
                         <span class="badge rounded-0 border border-dark {% if log.status == 'success' %}bg-success text-white{% elif log.status == 'error' %}bg-danger text-white{% else %}bg-warning text-dark{% endif %}">

@@ -37,14 +37,14 @@
                 <td class="text-end">
                     <div class="d-flex gap-2 justify-content-end align-items-center" id="actions-{{ recado.id }}">
                         {% if not recado.lido %}
-                        <button onclick="markAsRead({{ recado.id }})" class="btn btn-sm btn-outline-success" title="Marcar Lido">
+                        <button data-action="mark-read" data-id="{{ recado.id }}" class="btn btn-sm btn-outline-success" title="Marcar Lido">
                             <i class="bi bi-check-lg"></i> <span class="d-none d-lg-inline">Lido</span>
                         </button>
                         {% else %}
                         <span class="text-success small fw-bold me-2"><i class="bi bi-check-all"></i> Lido</span>
                         {% endif %}
                         
-                        <button onclick="deleteRecado({{ recado.id }})" class="btn btn-sm btn-outline-danger" title="Excluir Recado">
+                        <button data-action="delete" data-id="{{ recado.id }}" class="btn btn-sm btn-outline-danger" title="Excluir Recado">
                             <i class="bi bi-trash"></i>
                         </button>
                     </div>
@@ -87,4 +87,82 @@
 </div>
 {% endif %}
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+    /**
+     * Marca um recado como lido via AJAX.
+     * Atualiza a linha da tabela sem recarregar a página.
+     */
+    async function markAsRead(id) {
+        try {
+            const res = await fetch(`{{ admin_prefix }}/recados/${id}/ler`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!res.ok) throw new Error('Erro ao marcar como lido');
+
+            // Atualizar visual da linha
+            const row = document.getElementById(`recado-${id}`);
+            if (row) {
+                row.classList.remove('table-warning');
+                row.style.opacity = '0.7';
+                setTimeout(() => { row.style.opacity = '1'; }, 300);
+            }
+
+            // Trocar botão por badge "Lido"
+            const actions = document.getElementById(`actions-${id}`);
+            if (actions) {
+                const btn = actions.querySelector('.btn-outline-success');
+                if (btn) {
+                    btn.outerHTML = '<span class="text-success small fw-bold me-2"><i class="bi bi-check-all"></i> Lido</span>';
+                }
+            }
+
+            showToast('Recado marcado como lido!');
+        } catch (e) {
+            showToast('Erro ao marcar recado como lido', 'error');
+        }
+    }
+
+    /**
+     * Exclui um recado permanentemente via AJAX.
+     * Remove a linha da tabela com animação.
+     */
+    async function deleteRecado(id) {
+        if (!confirm('Tem certeza que deseja excluir este recado permanentemente?')) return;
+
+        try {
+            const res = await fetch(`{{ admin_prefix }}/recados/${id}/excluir`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!res.ok) throw new Error('Erro ao excluir recado');
+
+            // Remover linha com animação
+            const row = document.getElementById(`recado-${id}`);
+            if (row) {
+                row.style.opacity = '0';
+                row.style.transform = 'translateX(50px)';
+                setTimeout(() => row.remove(), 300);
+            }
+
+            showToast('Recado excluído com sucesso!');
+        } catch (e) {
+            showToast('Erro ao excluir recado', 'error');
+        }
+    }
+
+    // Event listeners via delegação — evita Jinja2 dentro de onclick
+    document.getElementById('recados-body')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        if (btn.dataset.action === 'mark-read') markAsRead(id);
+        if (btn.dataset.action === 'delete') deleteRecado(id);
+    });
+</script>
 {% endblock %}
