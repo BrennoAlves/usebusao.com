@@ -407,23 +407,38 @@ class DelReiScraper(PlaywrightBaseScraper):
         return info
 
     def _agrupar_palavras_em_linhas(self, palavras: list) -> list[str]:
-        """Sort worlds and group them into lines of text."""
-        palavras_sorted = sorted(palavras, key=lambda w: (w['top'], w['x0']))
+        """Group words into lines of text based on Y position.
+
+        Groups words that are within 8 pixels vertically, then sorts
+        each group by X position to ensure correct left-to-right order.
+        """
+        if not palavras:
+            return []
+
+        # Sort primarily by Y position
+        palavras_sorted = sorted(palavras, key=lambda w: w['top'])
+
         linhas = []
-        linha_atual = []
-        ultimo_top = None
+        grupo_atual: list[dict] = []
+        grupo_top = None
 
         for p in palavras_sorted:
-            if ultimo_top is None or abs(p['top'] - ultimo_top) < 8:
-                linha_atual.append(p['text'])
+            if grupo_top is None or abs(p['top'] - grupo_top) < 8:
+                grupo_atual.append(p)
+                if grupo_top is None:
+                    grupo_top = p['top']
             else:
-                if linha_atual:
-                    linhas.append(" ".join(linha_atual))
-                linha_atual = [p['text']]
-            ultimo_top = p['top']
+                if grupo_atual:
+                    # Sort words in line by X position (left to right)
+                    grupo_atual.sort(key=lambda w: w['x0'])
+                    linhas.append(" ".join(w['text'] for w in grupo_atual))
+                grupo_atual = [p]
+                grupo_top = p['top']
 
-        if linha_atual:
-            linhas.append(" ".join(linha_atual))
+        if grupo_atual:
+            grupo_atual.sort(key=lambda w: w['x0'])
+            linhas.append(" ".join(w['text'] for w in grupo_atual))
+
         return linhas
 
     def _extrair_dados_rota(self, linhas: list[str], numero: str) -> dict[str, str | None]:
@@ -525,11 +540,16 @@ class DelReiScraper(PlaywrightBaseScraper):
         Uses a two-phase approach:
         1. Keyword-triggered legends BEFORE schedule times (OBS, LEGENDA, etc.)
         2. Region-based: ALL lines AFTER the last schedule time until footer markers
+
+        Handles multi-line legends by joining lines that end with hyphen.
         """
         schedule_terms = [
             'SEG A SEX', 'SEGUNDA', 'SÁBADO', 'SABADO', 'DOMINGO',
             'SAÍDA DA', 'SAIDA DA', 'SAÍDA DO', 'SAIDA DO', 'FERIADO'
         ]
+
+        # Keywords that are just labels (skip if standalone)
+        keyword_labels = {'LEGENDA', 'LEGENDAS', 'OBS', 'NOTA', 'OBSERVAÇÃO', 'OBSERVACAO', 'ATENÇÃO', 'ATENCAO'}
 
         # Phase 1: Find the last line containing a time (HH:MM)
         last_time_idx = -1
@@ -605,10 +625,25 @@ class DelReiScraper(PlaywrightBaseScraper):
                     continue
 
                 conteudo = linha_clean.lstrip(' :.;-').strip()
+
+                # Skip standalone keyword labels like "LEGENDA:" or "OBS:"
+                conteudo_check = re.sub(r'[:\.\s]+$', '', conteudo).upper()
+                if conteudo_check in keyword_labels:
+                    continue
+
                 if len(conteudo) > 3:
                     observacoes.append(conteudo)
 
-        return " | ".join(observacoes) if observacoes else None
+        # Join hyphenated continuations: "VICE-" + "VERSO" -> "VICE-VERSO"
+        joined = []
+        for obs in observacoes:
+            if joined and joined[-1].endswith('-'):
+                # Previous line ended with hyphen, join without separator
+                joined[-1] = joined[-1] + obs
+            else:
+                joined.append(obs)
+
+        return " | ".join(joined) if joined else None
 
     def _extract_nome_from_words(self, palavras: list, numero: str) -> str | None:
         """Try to extract route name from PDF words (legacy method)."""
