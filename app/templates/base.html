@@ -698,44 +698,17 @@
     <!-- AdSense Lazy Loader -->
     {% block ads %}
     {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903"
+     crossorigin="anonymous"></script>
     <script>
-        window.adsLoaded = false;
-
-        function loadAds() {
-            if (window.adsLoaded) return;
-            window.adsLoaded = true;
-
-            const script = document.createElement('script');
-            script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903";
-            script.crossOrigin = "anonymous";
-            script.async = true;
-            script.onload = function() {
-                document.querySelectorAll('ins.adsbygoogle').forEach(function() {
-                    try { (adsbygoogle = window.adsbygoogle || []).push({}); } catch(e) {}
-                });
-            };
-            document.head.appendChild(script);
-
-            document.querySelectorAll('.ad-container').forEach(el => {
-                 el.style.display = 'flex';
-            });
-        }
-
-        ['scroll', 'mousemove', 'touchstart', 'click'].forEach(event => {
-            window.addEventListener(event, loadAds, { once: true, passive: true });
-        });
-
-        setTimeout(loadAds, 5000);
-
-        // Hide empty ad containers after ads have had time to load
-        setTimeout(function() {
-            document.querySelectorAll('.ad-container').forEach(function(el) {
-                var ins = el.querySelector('ins.adsbygoogle');
-                if (!ins || ins.offsetHeight < 10 || !ins.hasChildNodes()) {
-                    el.style.display = 'none';
+        document.addEventListener("DOMContentLoaded", function() {
+            // Auto-initialize all ad slots found on the page
+            document.querySelectorAll('ins.adsbygoogle').forEach(function(ad) {
+                if (!ad.hasAttribute('data-adsbygoogle-status')) {
+                    (adsbygoogle = window.adsbygoogle || []).push({});
                 }
             });
-        }, 8000);
+        });
     </script>
     {% endif %}
     {% endblock %}
