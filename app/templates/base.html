@@ -243,6 +243,9 @@
             font-size: 1rem;
             padding: 0.75rem 1rem;
             transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.3s ease;
+            background-color: #fff !important; /* Fix ghosting issues */
+            position: relative;
+            z-index: 10;
         }
 
         .form-control:focus {
@@ -250,6 +253,7 @@
             border-color: var(--brutal-black);
             transform: translate(-2px, -2px);
             outline: none;
+            z-index: 11; /* Bring to front on focus */
         }
 
         /* ---- Color Utilities ---- */
@@ -461,6 +465,7 @@
             font-family: var(--font-body);
             font-weight: 500;
             padding: 1.5rem 0;
+            text-align: center;
         }
 
         .footer a {
@@ -468,6 +473,7 @@
             text-decoration: none;
             font-weight: 600;
             transition: color 0.15s ease;
+            margin: 0 10px;
         }
 
         .footer a:hover {
@@ -669,6 +675,15 @@
             .navbar-toggler { display: none !important; }
         }
 
+        /* Hide bottom nav when keyboard is open (input focus) */
+        body.keyboard-open .bottom-nav {
+            display: none !important;
+        }
+
+        @media (min-width: 992px) {
+            .bottom-nav { display: none !important; }
+        }
+
         @media (max-width: 576px) {
             .hero-search-box .form-control {
                 font-size: 1rem;
@@ -867,8 +882,9 @@
                 el.classList.remove('active');
                 const i = el.querySelector('i');
                 if (i) {
-                    i.classList.remove('bi-house-door-fill', 'bi-star-fill', 'bi-building-fill');
-                    i.classList.add(i.className.replace('-fill', ''));
+                    if (i.classList.contains('bi-house-door-fill')) { i.classList.replace('bi-house-door-fill', 'bi-house-door'); }
+                    if (i.classList.contains('bi-star-fill')) { i.classList.replace('bi-star-fill', 'bi-star'); }
+                    if (i.classList.contains('bi-building-fill')) { i.classList.replace('bi-building-fill', 'bi-building'); }
                 }
             });
 
@@ -932,6 +948,19 @@
                     });
             });
         }
+
+        // Keyboard detection for mobile
+        const inputs = document.querySelectorAll('input, textarea, select');
+        inputs.forEach(input => {
+            input.addEventListener('focus', () => document.body.classList.add('keyboard-open'));
+            input.addEventListener('blur', () => {
+                setTimeout(() => {
+                    if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+                        document.body.classList.remove('keyboard-open');
+                    }
+                }, 100);
+            });
+        });
     </script>
 
     <!-- Inline Favoritos JS -->

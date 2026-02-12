@@ -9,5 +9,6 @@ from .mudanca_horario import MudancaHorario
 from .acesso import Acesso
 from .problema_rota import ProblemaRota
 from .system import SyncLog, LogLevel
+from .recado import Recado
 
-__all__ = ["Empresa", "Rota", "Horario", "LogExecucao", "MudancaHorario", "Acesso", "ProblemaRota", "SyncLog", "LogLevel"]
+__all__ = ["Empresa", "Rota", "Horario", "LogExecucao", "MudancaHorario", "Acesso", "ProblemaRota", "SyncLog", "LogLevel", "Recado"]

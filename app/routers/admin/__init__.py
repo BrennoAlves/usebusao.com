@@ -15,9 +15,12 @@ from .acoes import router as acoes_router
 from .horarios import router as horarios_router
 from .cartaz import router as cartaz_router
 
+from .recados import router as recados_router
+
 router = APIRouter()
 router.include_router(auth_router)
 router.include_router(dashboard_router)
 router.include_router(acoes_router)
 router.include_router(horarios_router)
 router.include_router(cartaz_router)
+router.include_router(recados_router)

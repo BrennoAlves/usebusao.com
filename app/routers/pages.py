@@ -479,3 +479,128 @@ async def busca_redirect(q: str = ""):
     """Redirect old search page to home. Search is now inline in the hero."""
     from fastapi.responses import RedirectResponse
     return RedirectResponse(url="/", status_code=301)
+
+
+# --- Sistema de Recados / Contato ---
+import random
+from fastapi import Form
+from ..models import Recado
+
+# Rate limiting específico para contato (em memória)
+# {ip: [timestamps]}
+_contact_attempts: dict[str, list[float]] = {}
+CONTACT_MAX_ATTEMPTS = 1
+CONTACT_WINDOW_SECONDS = 600  # 10 minutos entre mensagens
+
+
+def _check_contact_rate_limit(ip: str) -> bool:
+    """Verifica se o IP pode enviar mensagem (1 a cada 10 min)."""
+    current_time = time.time()
+    
+    # Limpa tentativas antigas
+    if ip in _contact_attempts:
+        _contact_attempts[ip] = [
+            t for t in _contact_attempts[ip]
+            if current_time - t < CONTACT_WINDOW_SECONDS
+        ]
+    
+    # Verifica limite
+    if ip in _contact_attempts and len(_contact_attempts[ip]) >= CONTACT_MAX_ATTEMPTS:
+        return False
+        
+    return True
+
+
+def _record_contact_attempt(ip: str):
+    """Registra envio de mensagem."""
+    if ip not in _contact_attempts:
+        _contact_attempts[ip] = []
+    _contact_attempts[ip].append(time.time())
+
+
+@router.get("/contato", response_class=HTMLResponse)
+async def contato_page(request: Request):
+    """Renderiza formulário de contato com desafio anti-spam."""
+    return templates.TemplateResponse(
+        "contato.html",
+        {
+            "request": request,
+            "page_title": "Fale Conosco - usebusao.com",
+        }
+    )
+
+
+@router.post("/contato", response_class=HTMLResponse)
+async def contato_post(
+    request: Request,
+    nome: str = Form(...),
+    email: str | None = Form(None),
+    mensagem: str = Form(...),
+    # Campos de segurança
+    honeypot_field: str | None = Form(None), # Deve vir vazio
+    is_human: str | None = Form(None),
+    db: AsyncSession = Depends(get_db)
+):
+    """Processa envio do formulário de contato."""
+    # 1. Verificar Honeypot (se preenchido, é bot)
+    if honeypot_field:
+        # Finge sucesso mas não salva nada
+        return templates.TemplateResponse(
+            "contato.html",
+            {
+                "request": request,
+                "page_title": "Fale Conosco - usebusao.com",
+                "sucesso": True,
+                "mensagem_feedback": "Mensagem enviada com sucesso! (H)"
+            }
+        )
+
+    # 2. Verificar Rate Limit
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_contact_rate_limit(client_ip):
+        return templates.TemplateResponse(
+            "contato.html",
+            {
+                "request": request,
+                "page_title": "Fale Conosco - usebusao.com",
+                "erro": "Você já enviou uma mensagem recentemente. Aguarde alguns minutos.",
+                "form_data": {"nome": nome, "email": email, "mensagem": mensagem, "is_human": "true"},
+            }
+        )
+
+    # 3. Verificar Checkbox "Sou Humano"
+    if is_human != "true":
+        return templates.TemplateResponse(
+            "contato.html",
+            {
+                "request": request,
+                "page_title": "Fale Conosco - usebusao.com",
+                "erro": "Por favor, confirme que você é humano marcando a caixa.",
+                "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
+            }
+        )
+
+    # 4. Salvar recado
+    novo_recado = Recado(
+        nome=nome,
+        email=email,
+        mensagem=mensagem,
+        ip_origem=client_ip,
+        user_agent=request.headers.get("user-agent"),
+        lido=False
+    )
+    db.add(novo_recado)
+    await db.commit()
+    
+    # Registrar tentativa para rate limit
+    _record_contact_attempt(client_ip)
+
+    return templates.TemplateResponse(
+        "contato.html",
+        {
+            "request": request,
+            "page_title": "Fale Conosco - usebusao.com",
+            "sucesso": True,
+            "mensagem_feedback": "Mensagem enviada! Obrigado pelo contato."
+        }
+    )

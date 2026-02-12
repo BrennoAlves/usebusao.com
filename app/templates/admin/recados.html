@@ -1,0 +1,90 @@
+{% extends "admin/base_admin.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">Recados Recebidos</h1>
+</div>
+
+{% if recados %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th scope="col">Remetente</th>
+                <th scope="col">Mensagem</th>
+                <th scope="col" class="text-nowrap">Data/Hora</th>
+                <th scope="col" class="text-end">Ações</th>
+            </tr>
+        </thead>
+        <tbody id="recados-body">
+            {% for recado in recados %}
+            <tr id="recado-{{ recado.id }}" class="align-middle {% if not recado.lido %}table-warning{% endif %}" style="transition: all 0.3s ease;">
+                <td>
+                    <span class="fw-bold">{{ recado.nome }}</span>
+                    {% if recado.email %}
+                    <br><small class="text-muted">{{ recado.email }}</small>
+                    {% endif %}
+                </td>
+                <td>
+                    <div style="max-height: 80px; overflow-y: auto;">
+                        {{ recado.mensagem }}
+                    </div>
+                </td>
+                <td>
+                    <small class="text-muted d-block">{{ recado.created_at.strftime('%d/%m/%Y') }}</small>
+                    <small class="text-muted">{{ recado.created_at.strftime('%H:%M') }}</small>
+                </td>
+                <td class="text-end">
+                    <div class="d-flex gap-2 justify-content-end align-items-center" id="actions-{{ recado.id }}">
+                        {% if not recado.lido %}
+                        <button onclick="markAsRead({{ recado.id }})" class="btn btn-sm btn-outline-success" title="Marcar Lido">
+                            <i class="bi bi-check-lg"></i> <span class="d-none d-lg-inline">Lido</span>
+                        </button>
+                        {% else %}
+                        <span class="text-success small fw-bold me-2"><i class="bi bi-check-all"></i> Lido</span>
+                        {% endif %}
+                        
+                        <button onclick="deleteRecado({{ recado.id }})" class="btn btn-sm btn-outline-danger" title="Excluir Recado">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" class="text-center py-5 text-muted">
+                    <i class="bi bi-mailbox fs-1 d-block mb-3"></i>
+                    Nenhum recado encontrado.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="mt-4 d-flex justify-content-center">
+    <ul class="pagination">
+        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page - 1 }}">Anterior</a>
+        </li>
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page + 1 }}">Próxima</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="alert alert-info text-center" role="alert">
+    <i class="bi bi-inbox me-2"></i> Nenhum recado recebido ainda.
+</div>
+{% endif %}
+
+{% endblock %}

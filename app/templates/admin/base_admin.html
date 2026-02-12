@@ -246,6 +246,9 @@
                             <span class="badge bg-danger border border-dark text-white float-end">{{ problemas_pendentes_count }}</span>
                             {% endif %}
                         </a>
+                        <a href="{{ admin_prefix }}/recados" class="nav-link-brutal {% if 'recados' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-envelope-fill"></i>Recados
+                        </a>
                         <a href="{{ admin_prefix }}/logs" class="nav-link-brutal {% if 'logs' in request.url.path %}active{% endif %}">
                             <i class="bi bi-terminal-fill"></i>Logs do Sistema
                         </a>
