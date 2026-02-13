@@ -14,17 +14,24 @@
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="usebusao.com">
+    <meta property="og:locale" content="pt_BR">
     <meta property="og:url" content="https://usebusao.com{{ request.url.path }}">
     <meta property="og:title" content="{% block og_title %}{{ page_title | default('usebusao.com - O Melhor App de Horários de Ônibus') }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Encontre horários de ônibus, rotas e itinerários atualizados de São João del Rei e região. Simples, rápido e gratuito.{% endblock %}">
-    <meta property="og:image" content="https://usebusao.com/static/img/og-image.jpg">
+    <meta property="og:image" content="https://usebusao.com/static/img/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="https://usebusao.com{{ request.url.path }}">
     <meta property="twitter:title" content="{% block twitter_title %}{{ page_title | default('usebusao.com - Horários de Ônibus') }}{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Consulte horários de ônibus atualizados, rotas e itinerários.{% endblock %}">
-    <meta property="twitter:image" content="https://usebusao.com/static/img/og-image.jpg">
+    <meta property="twitter:image" content="https://usebusao.com/static/img/og-image.png">
+
+    <meta name="application-name" content="usebusao.com">
+    <meta name="apple-mobile-web-app-title" content="usebusao.com">
 
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -762,12 +769,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/img/icon-192.png">
     <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
 
     <!-- PWA Manifest & Meta Tags -->
     <link rel="manifest" href="/static/manifest.json">
     <meta name="theme-color" content="#FF6B9D">
-    <link rel="apple-touch-icon" href="/static/img/icon.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/static/img/icon-192.png">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "usebusao.com",
+      "alternateName": "USEBUSAO",
+      "url": "https://usebusao.com/"
+    }
+    </script>
 
     {% block extra_head %}{% endblock %}
 </head>

@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -172,6 +172,16 @@ _app = app.app if hasattr(app, 'app') else app
 app_path = Path(__file__).parent
 _app.mount("/static", StaticFiles(directory=app_path / "static"), name="static")
 
+# Redirect host www -> apex to consolidate SEO signals
+@_app.middleware("http")
+async def redirect_www_to_apex(request: Request, call_next):
+    """Canonical redirect from www.usebusao.com to usebusao.com."""
+    host = (request.url.hostname or "").lower()
+    if host == "www.usebusao.com":
+        target = request.url.replace(netloc="usebusao.com")
+        return RedirectResponse(url=str(target), status_code=301)
+    return await call_next(request)
+
 # Middleware for Cache-Control
 @_app.middleware("http")
 async def add_cache_control_header(request: Request, call_next):
@@ -216,7 +226,7 @@ async def robots_txt():
     """Return robots.txt file."""
     content = """User-agent: *
 Allow: /
-Disallow: /admin/
+Disallow: /adoado/
 Disallow: /api/
 Sitemap: https://usebusao.com/sitemap.xml
 """
@@ -233,6 +243,12 @@ async def ads_txt():
 async def service_worker():
     """Serve service worker from root."""
     return FileResponse(app_path / "static/sw.js", media_type="application/javascript")
+
+
+@_app.get("/favicon.ico", include_in_schema=False)
+async def favicon_ico():
+    """Serve favicon path expected by crawlers and browsers."""
+    return FileResponse(app_path / "static/img/icon-192.png", media_type="image/png")
 
 
 @_app.get("/sitemap.xml", response_class=Response)
