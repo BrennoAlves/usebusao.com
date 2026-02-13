@@ -451,7 +451,18 @@
         .ad-container ins.adsbygoogle {
             display: block !important;
             width: 100% !important;
+            height: 90px !important;
+            max-height: 90px !important;
             min-height: 90px;
+            overflow: hidden !important;
+        }
+
+        @media (max-width: 768px) {
+            .ad-container ins.adsbygoogle {
+                height: 50px !important;
+                max-height: 50px !important;
+                min-height: 50px;
+            }
         }
 
         .ad-text-placeholder {
@@ -819,8 +830,8 @@
                  style="display:block"
                  data-ad-client="ca-pub-8618336741097903"
                  data-ad-slot="6025740184"
-                 data-ad-format="auto"
-                 data-full-width-responsive="true"></ins>
+                 data-ad-format="horizontal"
+                 data-full-width-responsive="false"></ins>
         </div>
     </div>
 
