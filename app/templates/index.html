@@ -179,9 +179,15 @@
             <span>OBRIGADO PELO APOIO NOS TESTES</span>
         </div>
         <div class="home-evento-alerta-body">
+            {% if item.pre_evento %}
+            O evento <strong>{{ evento.nome }}</strong> começa em
+            <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> e vai até
+            <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
+            {% else %}
             Estamos com <strong>{{ evento.nome }}</strong> ativo de
             <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> a
             <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
+            {% endif %}
             <span class="home-evento-alerta-rotas">
                 Rotas impactadas: <strong>{{ item.rotas_resumo_texto }}</strong>
                 ({{ item.total_rotas_impactadas }} no total).
@@ -205,7 +211,7 @@
 {% if eventos_especiais_home %}
 <section class="mb-5 animate-on-scroll">
     <h2 class="section-label section-label--yellow">
-        <i class="bi bi-calendar-event-fill me-2"></i>Horários Especiais Ativos
+        <i class="bi bi-calendar-event-fill me-2"></i>Horários Especiais (Ativos e Próximos 24h)
     </h2>
 
     {% for item in eventos_especiais_home %}
@@ -217,6 +223,9 @@
                 {{ evento.nome }}
             </div>
             <small class="fw-bold text-muted">
+                {% if item.pre_evento %}
+                <span class="badge bg-warning border border-dark text-dark me-1">COMEÇA AMANHÃ</span>
+                {% endif %}
                 {{ evento.data_inicio.strftime('%d/%m/%Y') }} até {{ evento.data_fim.strftime('%d/%m/%Y') }}
             </small>
         </div>

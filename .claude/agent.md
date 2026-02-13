@@ -19,7 +19,7 @@ Sistema web de consulta de horários de ônibus com scraping automático. Atende
 | Camada | Tecnologia | Notas |
 |---|---|---|
 | Backend | **FastAPI** (Python 3.14+) | Async, uvicorn |
-| Banco | **SQLite** (dev) / **PostgreSQL** (prod) | SQLAlchemy 2.0 async |
+| Banco | **SQLite** (dev e produção atual) / **PostgreSQL** (suportado) | SQLAlchemy 2.0 async |
 | Migrations | **Alembic** | `alembic/` na raiz |
 | Frontend | **Jinja2** + **Bootstrap 5** | Templates server-side |
 | Design | **Neobrutalism** | Bordas grossas, sombras sólidas, cores vibrantes |
@@ -254,3 +254,7 @@ As mais importantes (ver `.env.example` para todas):
 | `GEMINI_API_KEY` | Não | Para edição de horários via AI |
 | `SCHEDULER_ENABLED` | Não | Habilita scraping automático (default: true) |
 | `DEBUG` | Não | Habilita docs da API em /docs (default: false) |
+
+> **Ambiente de produção atual (confirmado em 13/02/2026):**
+> `DATABASE_URL=sqlite+aiosqlite:///./usebusao.db`
+> Portanto, rotinas de backup/deploy devem considerar SQLite (não `pg_dump`).

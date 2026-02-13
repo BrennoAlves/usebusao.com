@@ -181,6 +181,21 @@ python scripts/ops/deploy.py
 
 **Pré-requisito:** Ter o SSH host `usebusao` configurado em `~/.ssh/config`.
 
+### Backup do banco antes do deploy (produção atual)
+
+> Em produção (confirmado em 13/02/2026), o projeto está com SQLite:
+> `DATABASE_URL=sqlite+aiosqlite:///./usebusao.db`
+
+```bash
+# Backup rápido por cópia
+cp /home/ubuntu/horariobus/usebusao.db /tmp/usebusao_pre_deploy_$(date +%F_%H%M).db
+
+# Backup consistente via sqlite3
+sqlite3 /home/ubuntu/horariobus/usebusao.db ".backup '/tmp/usebusao_pre_deploy_$(date +%F_%H%M).db'"
+```
+
+> Não usar `pg_dump` enquanto a produção estiver em SQLite.
+
 ---
 
 ## 📦 Setup do Ambiente

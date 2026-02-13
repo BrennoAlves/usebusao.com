@@ -40,11 +40,15 @@ O **UseBusão** é uma plataforma mobile-first para consulta de horários de tra
 
 - **Linguagem**: Python 3.14
 - **Framework Web**: FastAPI (ASGI)
-- **Banco de Dados**: SQLite (Dev) / PostgreSQL (Prod) via `aiosqlite`/`asyncpg`.
+- **Banco de Dados**: SQLite (Dev e produção atual) / PostgreSQL (suportado) via `aiosqlite`/`asyncpg`.
 - **Templating**: Jinja2 (Renderização Server-Side para SEO).
 - **Scraping**: Playwright, pdfplumber, httpx.
 - **Agendamento**: APScheduler (Jobs assíncronos não-bloqueantes).
 - **Testes**: Pytest, Pytest-Asyncio.
+
+> **Nota operacional (produção atual):** confirmado em 13/02/2026 com
+> `DATABASE_URL=sqlite+aiosqlite:///./usebusao.db`.
+> Para backup pré-deploy/migration, use comandos de SQLite (não `pg_dump`).
 
 ---
 
@@ -229,5 +233,4 @@ horariobus/
 - **Rate Limiting**: Proteção contra DDOS (limite por IP).
 - **Privacidade**: IPs de acesso são armazenados como **Hash com Salt** (LGPD Friendly).
 - **Auth**: Painel Admin protegido por autenticação via Cookie Seguro.
-
 

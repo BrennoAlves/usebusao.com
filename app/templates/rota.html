@@ -332,6 +332,9 @@
                 <h3 class="evento-nome">{{ evento_ativo.nome }}</h3>
                 <div class="evento-datas-badge mt-1">
                     <i class="bi bi-calendar-range me-1"></i>
+                    {% if evento_pre_inicio %}
+                    Começa amanhã:
+                    {% endif %}
                     {{ evento_ativo.data_inicio.strftime('%d/%m') }} a {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}
                 </div>
             </div>
@@ -341,12 +344,115 @@
 {% endif %}
 
 <!-- Painel Horário Especial -->
-{% if evento_ativo and horarios_especiais_tabela %}
-{% set esp = horarios_especiais_tabela %}
-{% set tem_esp_dir1 = esp.dir1.todos %}
-{% set tem_esp_dir2 = esp.dir2.todos %}
-{% set nome_esp_dir1 = (esp.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set nome_esp_dir2 = (esp.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+<!-- Painel Horário Regular -->
+{% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
+{% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
+{% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+{% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+{% set esp = horarios_especiais_tabela if horarios_especiais_tabela else None %}
+{% set tem_esp_dir1 = esp.dir1.todos if esp else [] %}
+{% set tem_esp_dir2 = esp.dir2.todos if esp else [] %}
+{% set nome_esp_dir1 = ((esp.dir1.nome if esp else "Direção 1") or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+{% set nome_esp_dir2 = ((esp.dir2.nome if esp else "Direção 2") or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+{% set exibir_especial_antes = evento_ativo and not evento_pre_inicio %}
+
+{% if exibir_especial_antes and evento_ativo and horarios_especiais_tabela %}
+<section id="panel-especial" class="mb-4">
+<h2 class="section-label section-label--pink mb-3">
+    <i class="bi bi-star-fill me-2"></i>Horário Especial
+</h2>
+{% if tem_esp_dir1 or tem_esp_dir2 %}
+<div class="horarios-container">
+    {% if tem_esp_dir1 and tem_esp_dir2 %}
+    <div class="direcao-tabs mb-3">
+        <button class="direcao-tab active" id="tab-esp-dir1" aria-label="Ver horários sentido {{ nome_esp_dir1 }}">
+            <i class="bi bi-geo-alt-fill"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir1 }}</span>
+        </button>
+        <button class="direcao-tab" id="tab-esp-dir2" aria-label="Ver horários sentido {{ nome_esp_dir2 }}">
+            <i class="bi bi-geo-alt"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir2 }}</span>
+        </button>
+    </div>
+    {% endif %}
+
+    {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
+    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2') }}
+</div>
+{% else %}
+<div class="brutal-box p-4 text-center">
+    <i class="bi bi-info-circle me-2"></i>
+    Nenhum horário especial cadastrado para esta rota.
+</div>
+{% endif %}
+
+{% if evento_ativo.tema == 'carnaval' %}
+<details class="evento-audio-details mt-2" open>
+    <summary><i class="bi bi-music-note-beamed me-1"></i> Trilha de carnaval</summary>
+    <div class="evento-audio mt-2" id="carnaval-audio-player">
+        <iframe
+            title="Marchinhas de carnaval no SoundCloud"
+            width="100%"
+            height="110"
+            scrolling="no"
+            frameborder="no"
+            allow="autoplay"
+            loading="lazy"
+            src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/imoreirasalles/sets/marchinhas-de-carnaval&color=%23ff6b9d&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false"
+        ></iframe>
+    </div>
+</details>
+{% endif %}
+</section>
+
+<div class="especial-regular-divider mb-4">
+    <div class="divider-text">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        Abaixo: horário regular da rota.
+        O quadro acima vale para o evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
+    </div>
+</div>
+{% endif %}
+
+<section id="panel-regular">
+<h2 class="section-label section-label--white mb-3">
+    <i class="bi bi-clock me-2"></i>Horário Regular
+</h2>
+{% if horarios_tabela and (tem_dir1 or tem_dir2) %}
+<div class="horarios-container">
+    <!-- Direction Switch -->
+    {% if tem_dir1 and tem_dir2 %}
+    <div class="direcao-tabs mb-3">
+        <button class="direcao-tab active" id="tab-dir1" aria-label="Ver horários sentido {{ nome_dir1 }}">
+            <i class="bi bi-geo-alt-fill"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_dir1 }}</span>
+        </button>
+        <button class="direcao-tab" id="tab-dir2" aria-label="Ver horários sentido {{ nome_dir2 }}">
+            <i class="bi bi-geo-alt"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_dir2 }}</span>
+        </button>
+    </div>
+    {% endif %}
+
+    {{ render_horarios_direcao(horarios_tabela, 'dir1', nome_dir1, 'geo-alt-fill', max_linhas, legendas, header_class='horarios-header-dir1') }}
+    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2') }}
+</div>
+{% else %}
+<div class="brutal-box p-4 text-center">
+    <i class="bi bi-info-circle me-2"></i>
+    Nenhum horário cadastrado para esta rota.
+</div>
+{% endif %}
+</section>
+
+{% if (not exibir_especial_antes) and evento_ativo and horarios_especiais_tabela %}
+<div class="especial-regular-divider mb-4 mt-4">
+    <div class="divider-text">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        Abaixo: prévia do horário especial.
+        Esse quadro passa a valer no evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
+    </div>
+</div>
 
 <section id="panel-especial" class="mb-4">
 <h2 class="section-label section-label--pink mb-3">
@@ -396,53 +502,6 @@
 {% endif %}
 </section>
 {% endif %}
-
-{% if evento_ativo %}
-<div class="especial-regular-divider mb-4">
-    <div class="divider-text">
-        <i class="bi bi-info-circle-fill me-1"></i>
-        Abaixo: horário regular da rota.
-        O quadro acima vale para o evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
-    </div>
-</div>
-{% endif %}
-
-<!-- Painel Horário Regular -->
-{% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
-{% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
-{% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-
-<section id="panel-regular">
-<h2 class="section-label section-label--white mb-3">
-    <i class="bi bi-clock me-2"></i>Horário Regular
-</h2>
-{% if horarios_tabela and (tem_dir1 or tem_dir2) %}
-<div class="horarios-container">
-    <!-- Direction Switch -->
-    {% if tem_dir1 and tem_dir2 %}
-    <div class="direcao-tabs mb-3">
-        <button class="direcao-tab active" id="tab-dir1" aria-label="Ver horários sentido {{ nome_dir1 }}">
-            <i class="bi bi-geo-alt-fill"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_dir1 }}</span>
-        </button>
-        <button class="direcao-tab" id="tab-dir2" aria-label="Ver horários sentido {{ nome_dir2 }}">
-            <i class="bi bi-geo-alt"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_dir2 }}</span>
-        </button>
-    </div>
-    {% endif %}
-
-    {{ render_horarios_direcao(horarios_tabela, 'dir1', nome_dir1, 'geo-alt-fill', max_linhas, legendas, header_class='horarios-header-dir1') }}
-    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2') }}
-</div>
-{% else %}
-<div class="brutal-box p-4 text-center">
-    <i class="bi bi-info-circle me-2"></i>
-    Nenhum horário cadastrado para esta rota.
-</div>
-{% endif %}
-</section>
 
 {% if rotas_relacionadas %}
 <div class="mt-4 mb-4">

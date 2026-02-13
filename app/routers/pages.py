@@ -275,13 +275,14 @@ async def home(
     rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
 
     # Eventos especiais ativos para destaque na home
-    from datetime import date as date_cls
+    from datetime import date as date_cls, timedelta
     hoje = date_cls.today()
+    amanha = hoje + timedelta(days=1)
     eventos_ativos = (await db.execute(
         select(EventoEspecial)
         .where(
             EventoEspecial.ativo == True,
-            EventoEspecial.data_inicio <= hoje,
+            EventoEspecial.data_inicio <= amanha,
             EventoEspecial.data_fim >= hoje,
         )
         .order_by(EventoEspecial.data_inicio.asc())
@@ -320,6 +321,8 @@ async def home(
         if not rotas_evento_rows:
             continue
 
+        pre_evento = hoje < evento.data_inicio
+
         rotas_resumo = [numero for _, numero, *_ in rotas_evento_rows[:8]]
         rotas_resumo_texto = ", ".join(rotas_resumo)
         rotas_restantes = max(total_rotas_impactadas - len(rotas_resumo), 0)
@@ -328,6 +331,7 @@ async def home(
 
         eventos_especiais_home.append({
             "evento": evento,
+            "pre_evento": pre_evento,
             "total_rotas_impactadas": total_rotas_impactadas,
             "rotas_resumo_texto": rotas_resumo_texto,
             "rotas": [
@@ -505,21 +509,23 @@ async def rota_page(
     legendas = _build_legendas(observacoes_lista, horarios_tabela)
 
     # Verificar evento especial ativo para esta rota
-    from datetime import date as date_cls
+    from datetime import date as date_cls, timedelta
     hoje = date_cls.today()
+    amanha = hoje + timedelta(days=1)
     evento_query = (
         select(EventoEspecial)
         .join(HorarioEspecial, HorarioEspecial.evento_id == EventoEspecial.id)
         .where(
             HorarioEspecial.rota_id == rota_id,
             EventoEspecial.ativo == True,
-            EventoEspecial.data_inicio <= hoje,
+            EventoEspecial.data_inicio <= amanha,
             EventoEspecial.data_fim >= hoje,
         )
         .limit(1)
     )
     evento_result = await db.execute(evento_query)
     evento_ativo = evento_result.scalar_one_or_none()
+    evento_pre_inicio = bool(evento_ativo and hoje < evento_ativo.data_inicio)
 
     horarios_especiais_tabela = None
     max_linhas_especial = 1
@@ -552,6 +558,7 @@ async def rota_page(
             "observacoes_lista": observacoes_lista,
             "legendas": legendas,
             "evento_ativo": evento_ativo,
+            "evento_pre_inicio": evento_pre_inicio,
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
