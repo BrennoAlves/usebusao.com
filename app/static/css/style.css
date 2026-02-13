@@ -206,25 +206,23 @@
 }
 
 .nota-sup {
-    font-size: 0.45rem;
+    font-size: 0.62rem;
     color: var(--brutal-purple, #9B5DE5);
     font-weight: 700;
-    position: absolute;
-    top: 0;
-    left: 100%;
+    position: relative;
+    top: auto;
+    left: auto;
+    margin-left: 0.2rem;
     white-space: nowrap;
     line-height: 1;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.15px;
+    vertical-align: middle;
 }
 
 @media (min-width: 768px) {
     .nota-sup {
-        position: relative;
-        top: auto;
-        left: auto;
         font-size: 0.7rem;
         margin-left: 0.25rem;
-        vertical-align: middle;
     }
 }
 
@@ -415,4 +413,314 @@
 @keyframes tourFadeIn {
     from { opacity: 0; transform: translateY(-4px); }
     to { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================
+   EVENTO ESPECIAL — Banner, Toggle & Temas
+   ============================================ */
+
+.evento-banner {
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 5px 5px 0 0 var(--brutal-black, #1A1A1A);
+}
+
+.evento-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    position: relative;
+    z-index: 1;
+}
+
+.evento-icon {
+    font-size: 1.8rem;
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.evento-nome {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.evento-datas {
+    font-weight: 600;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+.evento-datas-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.6rem;
+    border: 2px solid rgba(255, 255, 255, 0.75);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.22);
+    color: #fff;
+    font-weight: 900;
+    font-size: 1.02rem;
+    letter-spacing: 0.2px;
+    line-height: 1.2;
+}
+
+.evento-desc {
+    position: relative;
+    z-index: 1;
+    opacity: 0.9;
+}
+
+.evento-audio {
+    position: relative;
+    z-index: 1;
+}
+
+.evento-audio .audio-label {
+    display: none;
+}
+
+.evento-audio iframe {
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.especial-regular-divider {
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    padding: 0.65rem 0.9rem;
+    background: var(--brutal-cream, #FFF8E7);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+}
+
+.especial-regular-divider .divider-text {
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-align: center;
+    color: var(--brutal-black, #1A1A1A);
+}
+
+.horarios-header-evento {
+    position: relative;
+    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 40%, #9B5DE5 100%);
+    color: #fff;
+}
+
+.horarios-header-evento::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle 2px, rgba(255,255,255,0.4) 100%, transparent 100%),
+        radial-gradient(circle 2px, rgba(255,225,86,0.45) 100%, transparent 100%);
+    background-size: 32px 32px, 42px 28px;
+    background-position: 0 0, 12px 10px;
+}
+
+.evento-audio-details {
+    border: 2px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.65);
+    padding: 0.4rem 0.55rem;
+}
+
+.evento-audio-details summary {
+    cursor: pointer;
+    font-weight: 700;
+    list-style: none;
+}
+
+.evento-audio-details summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Toggle Especial/Regular */
+.schedule-type-tabs {
+    display: flex;
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+}
+
+.schedule-type-tab {
+    flex: 1;
+    padding: 0.65rem 1rem;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: #f0f0f0;
+    color: #666;
+    letter-spacing: 0.3px;
+}
+
+.schedule-type-tab:first-child {
+    border-right: 3px solid var(--brutal-black, #1A1A1A);
+}
+
+.schedule-type-tab:hover:not(.active) {
+    background: #e0e0e0;
+}
+
+.schedule-type-tab.active {
+    background: var(--brutal-pink, #FF6B9D);
+    color: #fff;
+}
+
+/* --- Tema: Carnaval --- */
+.tema-carnaval .evento-banner {
+    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 40%, #9B5DE5 100%);
+    color: #fff;
+}
+
+.tema-carnaval .evento-icon {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.5);
+    color: #fff;
+}
+
+.tema-carnaval .evento-banner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+        radial-gradient(circle 3px, rgba(255,255,255,0.3) 100%, transparent 100%),
+        radial-gradient(circle 2px, rgba(255,225,86,0.4) 100%, transparent 100%),
+        radial-gradient(circle 2.5px, rgba(155,93,229,0.3) 100%, transparent 100%);
+    background-size: 40px 40px, 30px 35px, 50px 45px;
+    background-position: 0 0, 15px 20px, 25px 10px;
+    pointer-events: none;
+    animation: confettiFloat 3s ease-in-out infinite alternate;
+}
+
+@keyframes confettiFloat {
+    from { background-position: 0 0, 15px 20px, 25px 10px; }
+    to { background-position: 5px 5px, 10px 15px, 30px 15px; }
+}
+
+.tema-carnaval .schedule-type-tab.active {
+    background: linear-gradient(135deg, #FF6B9D, #9B5DE5);
+    color: #fff;
+}
+
+/* --- Tema: Natal --- */
+.tema-natal .evento-banner {
+    background: linear-gradient(135deg, #c41e3a 0%, #8b1a2b 50%, #2d5016 100%);
+    color: #fff;
+}
+
+.tema-natal .evento-icon {
+    background: #2d5016;
+    border-color: rgba(255,255,255,0.4);
+    color: #FFE156;
+}
+
+.tema-natal .schedule-type-tab.active {
+    background: #c41e3a;
+    color: #fff;
+}
+
+/* --- Tema: Semana Santa --- */
+.tema-semana_santa .evento-banner {
+    background: linear-gradient(135deg, #9B5DE5 0%, #7B2D8E 100%);
+    color: #fff;
+}
+
+.tema-semana_santa .evento-icon {
+    background: rgba(255,255,255,0.2);
+    border-color: rgba(255,255,255,0.4);
+    color: #fff;
+}
+
+.tema-semana_santa .schedule-type-tab.active {
+    background: #9B5DE5;
+    color: #fff;
+}
+
+/* --- Tema: Default --- */
+.tema-default .evento-banner {
+    background: var(--brutal-cyan, #4ECDC4);
+    color: var(--brutal-black, #1A1A1A);
+}
+
+.tema-default .evento-icon {
+    background: var(--brutal-yellow, #FFE156);
+    border-color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #1A1A1A);
+}
+
+/* Responsivo */
+@media (max-width: 480px) {
+    .evento-banner-content {
+        gap: 0.75rem;
+    }
+    .evento-icon {
+        width: 42px;
+        height: 42px;
+        font-size: 1.4rem;
+    }
+    .evento-nome {
+        font-size: 1rem;
+    }
+    .schedule-type-tab {
+        font-size: 0.75rem;
+        padding: 0.5rem 0.5rem;
+    }
+}
+
+/* ============================================
+   HOME — Aviso de Evento Ativo
+   ============================================ */
+
+.home-evento-alerta {
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+    background: #fff;
+    margin-bottom: 0.8rem;
+}
+
+.home-evento-alerta-header {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.8rem;
+    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+    color: #fff;
+    font-family: var(--font-display, 'Space Grotesk', sans-serif);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+}
+
+.home-evento-alerta-body {
+    padding: 0.75rem 0.9rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--brutal-black, #1A1A1A);
+}
+
+.home-evento-alerta-rotas {
+    display: block;
+    margin-top: 0.3rem;
 }

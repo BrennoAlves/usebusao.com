@@ -170,12 +170,253 @@
          data-full-width-responsive="true"></ins>
 </div>
 
-<!-- Schedule Table with Direction Switch -->
+<!-- Macro: Renderiza tabela de horários para uma direção -->
+{% macro render_horarios_direcao(tabela, dir_key, dir_nome, dir_icon, max_rows, legendas_map, id_suffix="", header_class="") %}
+{% set dir_data = tabela[dir_key] %}
+{% set tem_dados = dir_data.uteis or dir_data.sabado or dir_data.domingo %}
+{% if tem_dados %}
+<div class="direcao-panel{% if dir_key == 'dir2' %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
+    <div class="horarios-header {{ header_class }}">
+        <i class="bi bi-{{ dir_icon }} me-2"></i>
+        <strong>SAÍDA {{ dir_nome|upper }}</strong>
+    </div>
+
+    {% set notas_list = [] %}
+    {% for entry in dir_data.uteis + dir_data.sabado + dir_data.domingo %}
+        {% if entry.nota and entry.nota not in notas_list %}
+            {% if notas_list.append(entry.nota) %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="horarios-layout{% if notas_list %} has-legendas{% endif %}">
+        <div class="horarios-table-wrap">
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 horarios-table">
+                    <thead>
+                        <tr>
+                            <th>Seg-Sex</th>
+                            <th>Sábado</th>
+                            <th>Dom/Feriado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for i in range(max_rows) %}
+                        {% if i < dir_data.uteis|length or i < dir_data.sabado|length or i < dir_data.domingo|length %}
+                        <tr>
+                            <td>
+                                {% if i < dir_data.uteis|length %}
+                                {% set entry = dir_data.uteis[i] %}
+                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if i < dir_data.sabado|length %}
+                                {% set entry = dir_data.sabado[i] %}
+                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if i < dir_data.domingo|length %}
+                                {% set entry = dir_data.domingo[i] %}
+                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="horarios-counter">
+                {{ dir_data.uteis|length }} úteis &middot;
+                {{ dir_data.sabado|length }} sáb &middot;
+                {{ dir_data.domingo|length }} dom
+            </div>
+        </div>
+
+        {% if notas_list %}
+        <div class="horarios-legendas">
+            <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
+            {% for nota in notas_list %}
+            <div class="legenda-item">
+                <span class="legenda-sigla">{{ nota }}</span>
+                {% if legendas_map.get(nota) %}
+                <span class="legenda-desc">{{ legendas_map[nota] }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro render_horarios_evento_direcao(tabela, dir_key, dir_nome, dir_icon, legendas_map, id_suffix="-esp", header_class="") %}
+{% set dir_data = tabela[dir_key] %}
+{% set tem_dados = dir_data.todos %}
+{% if tem_dados %}
+<div class="direcao-panel{% if dir_key == 'dir2' %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
+    <div class="horarios-header {{ header_class }}">
+        <i class="bi bi-{{ dir_icon }} me-2"></i>
+        <strong>SAÍDA {{ dir_nome|upper }}</strong>
+    </div>
+
+    {% set notas_list = [] %}
+    {% for entry in dir_data.todos %}
+        {% if entry.nota and entry.nota not in notas_list %}
+            {% if notas_list.append(entry.nota) %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="horarios-layout{% if notas_list %} has-legendas{% endif %}">
+        <div class="horarios-table-wrap">
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 horarios-table">
+                    <thead>
+                        <tr>
+                            <th>Todos os dias do evento</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in dir_data.todos %}
+                        <tr>
+                            <td>
+                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="horarios-counter">
+                {{ dir_data.todos|length }} horários válidos durante o evento
+            </div>
+        </div>
+
+        {% if notas_list %}
+        <div class="horarios-legendas">
+            <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
+            {% for nota in notas_list %}
+            <div class="legenda-item">
+                <span class="legenda-sigla">{{ nota }}</span>
+                {% if legendas_map.get(nota) %}
+                <span class="legenda-desc">{{ legendas_map[nota] }}</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+<!-- Evento Especial Banner -->
+{% if evento_ativo %}
+<div class="evento-especial-wrapper tema-{{ evento_ativo.tema }}" id="evento-wrapper">
+    <div class="evento-banner mb-3">
+        <div class="evento-banner-content">
+            <div class="evento-icon">
+                {% if evento_ativo.tema == 'carnaval' %}
+                <i class="bi bi-music-note-beamed"></i>
+                {% elif evento_ativo.tema == 'natal' %}
+                <i class="bi bi-tree-fill"></i>
+                {% elif evento_ativo.tema == 'semana_santa' %}
+                <i class="bi bi-flower1"></i>
+                {% else %}
+                <i class="bi bi-calendar-event-fill"></i>
+                {% endif %}
+            </div>
+            <div>
+                <h3 class="evento-nome">{{ evento_ativo.nome }}</h3>
+                <div class="evento-datas-badge mt-1">
+                    <i class="bi bi-calendar-range me-1"></i>
+                    {{ evento_ativo.data_inicio.strftime('%d/%m') }} a {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Painel Horário Especial -->
+{% if evento_ativo and horarios_especiais_tabela %}
+{% set esp = horarios_especiais_tabela %}
+{% set tem_esp_dir1 = esp.dir1.todos %}
+{% set tem_esp_dir2 = esp.dir2.todos %}
+{% set nome_esp_dir1 = (esp.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+{% set nome_esp_dir2 = (esp.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
+
+<section id="panel-especial" class="mb-4">
+<h2 class="section-label section-label--pink mb-3">
+    <i class="bi bi-star-fill me-2"></i>Horário Especial
+</h2>
+{% if tem_esp_dir1 or tem_esp_dir2 %}
+<div class="horarios-container">
+    {% if tem_esp_dir1 and tem_esp_dir2 %}
+    <div class="direcao-tabs mb-3">
+        <button class="direcao-tab active" id="tab-esp-dir1" aria-label="Ver horários sentido {{ nome_esp_dir1 }}">
+            <i class="bi bi-geo-alt-fill"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir1 }}</span>
+        </button>
+        <button class="direcao-tab" id="tab-esp-dir2" aria-label="Ver horários sentido {{ nome_esp_dir2 }}">
+            <i class="bi bi-geo-alt"></i>
+            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir2 }}</span>
+        </button>
+    </div>
+    {% endif %}
+
+    {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
+    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2') }}
+</div>
+{% else %}
+<div class="brutal-box p-4 text-center">
+    <i class="bi bi-info-circle me-2"></i>
+    Nenhum horário especial cadastrado para esta rota.
+</div>
+{% endif %}
+
+{% if evento_ativo.tema == 'carnaval' %}
+<details class="evento-audio-details mt-2" open>
+    <summary><i class="bi bi-music-note-beamed me-1"></i> Trilha de carnaval</summary>
+    <div class="evento-audio mt-2" id="carnaval-audio-player">
+        <iframe
+            title="Marchinhas de carnaval no SoundCloud"
+            width="100%"
+            height="110"
+            scrolling="no"
+            frameborder="no"
+            allow="autoplay"
+            loading="lazy"
+            src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/imoreirasalles/sets/marchinhas-de-carnaval&color=%23ff6b9d&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false"
+        ></iframe>
+    </div>
+</details>
+{% endif %}
+</section>
+{% endif %}
+
+{% if evento_ativo %}
+<div class="especial-regular-divider mb-4">
+    <div class="divider-text">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        Abaixo: horário regular da rota.
+        O quadro acima vale para o evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
+    </div>
+</div>
+{% endif %}
+
+<!-- Painel Horário Regular -->
 {% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
 {% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
 {% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
 {% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
 
+<section id="panel-regular">
+<h2 class="section-label section-label--white mb-3">
+    <i class="bi bi-clock me-2"></i>Horário Regular
+</h2>
 {% if horarios_tabela and (tem_dir1 or tem_dir2) %}
 <div class="horarios-container">
     <!-- Direction Switch -->
@@ -192,161 +433,8 @@
     </div>
     {% endif %}
 
-    <!-- Direction 1 Section -->
-    {% if tem_dir1 %}
-    <div class="direcao-panel" id="panel-dir1">
-        <div class="horarios-header horarios-header-dir1">
-            <i class="bi bi-geo-alt-fill me-2"></i>
-            <strong>SAÍDA {{ nome_dir1|upper }}</strong>
-        </div>
-
-        {% set notas_dir1 = [] %}
-        {% for entry in horarios_tabela.dir1.uteis + horarios_tabela.dir1.sabado + horarios_tabela.dir1.domingo %}
-            {% if entry.nota and entry.nota not in notas_dir1 %}
-                {% if notas_dir1.append(entry.nota) %}{% endif %}
-            {% endif %}
-        {% endfor %}
-
-        <div class="horarios-layout{% if notas_dir1 %} has-legendas{% endif %}">
-            <div class="horarios-table-wrap">
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0 horarios-table">
-                        <thead>
-                            <tr>
-                                <th>Seg-Sex</th>
-                                <th>Sábado</th>
-                                <th>Dom/Feriado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for i in range(max_linhas) %}
-                            {% if i < horarios_tabela.dir1.uteis|length or i < horarios_tabela.dir1.sabado|length or i < horarios_tabela.dir1.domingo|length %}
-                            <tr>
-                                <td>
-                                    {% if i < horarios_tabela.dir1.uteis|length %}
-                                    {% set entry = horarios_tabela.dir1.uteis[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if i < horarios_tabela.dir1.sabado|length %}
-                                    {% set entry = horarios_tabela.dir1.sabado[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if i < horarios_tabela.dir1.domingo|length %}
-                                    {% set entry = horarios_tabela.dir1.domingo[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="horarios-counter">
-                    {{ horarios_tabela.dir1.uteis|length }} úteis &middot;
-                    {{ horarios_tabela.dir1.sabado|length }} sáb &middot;
-                    {{ horarios_tabela.dir1.domingo|length }} dom
-                </div>
-            </div>
-
-            {% if notas_dir1 %}
-            <div class="horarios-legendas">
-                <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
-                {% for nota in notas_dir1 %}
-                <div class="legenda-item">
-                    <span class="legenda-sigla">{{ nota }}</span>
-                    {% if legendas.get(nota) %}
-                    <span class="legenda-desc">{{ legendas[nota] }}</span>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- Direction 2 Section -->
-    {% if tem_dir2 %}
-    <div class="direcao-panel d-none" id="panel-dir2">
-        <div class="horarios-header horarios-header-dir2">
-            <i class="bi bi-geo-alt me-2"></i>
-            <strong>SAÍDA {{ nome_dir2|upper }}</strong>
-        </div>
-
-        {% set notas_dir2 = [] %}
-        {% for entry in horarios_tabela.dir2.uteis + horarios_tabela.dir2.sabado + horarios_tabela.dir2.domingo %}
-            {% if entry.nota and entry.nota not in notas_dir2 %}
-                {% if notas_dir2.append(entry.nota) %}{% endif %}
-            {% endif %}
-        {% endfor %}
-
-        <div class="horarios-layout{% if notas_dir2 %} has-legendas{% endif %}">
-            <div class="horarios-table-wrap">
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0 horarios-table">
-                        <thead>
-                            <tr>
-                                <th>Seg-Sex</th>
-                                <th>Sábado</th>
-                                <th>Dom/Feriado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for i in range(max_linhas) %}
-                            {% if i < horarios_tabela.dir2.uteis|length or i < horarios_tabela.dir2.sabado|length or i < horarios_tabela.dir2.domingo|length %}
-                            <tr>
-                                <td>
-                                    {% if i < horarios_tabela.dir2.uteis|length %}
-                                    {% set entry = horarios_tabela.dir2.uteis[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if i < horarios_tabela.dir2.sabado|length %}
-                                    {% set entry = horarios_tabela.dir2.sabado[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if i < horarios_tabela.dir2.domingo|length %}
-                                    {% set entry = horarios_tabela.dir2.domingo[i] %}
-                                    <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="horarios-counter">
-                    {{ horarios_tabela.dir2.uteis|length }} úteis &middot;
-                    {{ horarios_tabela.dir2.sabado|length }} sáb &middot;
-                    {{ horarios_tabela.dir2.domingo|length }} dom
-                </div>
-            </div>
-
-            {% if notas_dir2 %}
-            <div class="horarios-legendas">
-                <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
-                {% for nota in notas_dir2 %}
-                <div class="legenda-item">
-                    <span class="legenda-sigla">{{ nota }}</span>
-                    {% if legendas.get(nota) %}
-                    <span class="legenda-desc">{{ legendas[nota] }}</span>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </div>
-    </div>
-    {% endif %}
+    {{ render_horarios_direcao(horarios_tabela, 'dir1', nome_dir1, 'geo-alt-fill', max_linhas, legendas, header_class='horarios-header-dir1') }}
+    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2') }}
 </div>
 {% else %}
 <div class="brutal-box p-4 text-center">
@@ -354,6 +442,7 @@
     Nenhum horário cadastrado para esta rota.
 </div>
 {% endif %}
+</section>
 
 {% if rotas_relacionadas %}
 <div class="mt-4 mb-4">
@@ -548,6 +637,27 @@
                     obsToggle.setAttribute('aria-expanded', 'true');
                     obsToggle.querySelector('.obs-chevron').style.transform = 'rotate(180deg)';
                 }
+            });
+        }
+
+        // Special schedule direction tabs
+        const tabEspDir1 = document.getElementById('tab-esp-dir1');
+        const tabEspDir2 = document.getElementById('tab-esp-dir2');
+        const panelEspDir1 = document.getElementById('panel-dir1-esp');
+        const panelEspDir2 = document.getElementById('panel-dir2-esp');
+
+        if (tabEspDir1 && tabEspDir2 && panelEspDir1 && panelEspDir2) {
+            tabEspDir1.addEventListener('click', function() {
+                tabEspDir1.classList.add('active');
+                tabEspDir2.classList.remove('active');
+                panelEspDir1.classList.remove('d-none');
+                panelEspDir2.classList.add('d-none');
+            });
+            tabEspDir2.addEventListener('click', function() {
+                tabEspDir2.classList.add('active');
+                tabEspDir1.classList.remove('active');
+                panelEspDir2.classList.remove('d-none');
+                panelEspDir1.classList.add('d-none');
             });
         }
 

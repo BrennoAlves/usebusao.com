@@ -1,0 +1,116 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Horários Especiais - Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="page-header mb-0">
+        <i class="bi bi-calendar-event-fill" style="color: var(--brutal-purple);"></i>
+        Horários Especiais
+    </h1>
+    <a href="{{ admin_prefix }}/eventos/novo" class="btn btn-brutal-yellow">
+        <i class="bi bi-plus-circle-fill me-1"></i> Novo Evento
+    </a>
+</div>
+
+{% if eventos %}
+<div class="content-card p-0" style="overflow-x: auto;">
+    <table class="table-brutal mb-0">
+        <thead>
+            <tr>
+                <th>Evento</th>
+                <th>Tema</th>
+                <th>Período</th>
+                <th>Status</th>
+                <th>Rotas</th>
+                <th>Horários</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in eventos %}
+            {% set evento = item.evento %}
+            {% set status = evento.status %}
+            <tr>
+                <td>
+                    <a href="{{ admin_prefix }}/eventos/{{ evento.id }}" class="fw-bold text-decoration-none" style="color: var(--brutal-black);">
+                        {{ evento.nome }}
+                    </a>
+                </td>
+                <td>
+                    {% if evento.tema == 'carnaval' %}
+                    <span class="badge" style="background: linear-gradient(135deg, #FFE156, #FF6B9D, #9B5DE5); color: #fff; border: 2px solid #000;">Carnaval</span>
+                    {% elif evento.tema == 'natal' %}
+                    <span class="badge" style="background: linear-gradient(135deg, #c41e3a, #2d5016); color: #fff; border: 2px solid #000;">Natal</span>
+                    {% elif evento.tema == 'semana_santa' %}
+                    <span class="badge" style="background: #9B5DE5; color: #fff; border: 2px solid #000;">Semana Santa</span>
+                    {% else %}
+                    <span class="badge" style="background: var(--brutal-cyan); color: #000; border: 2px solid #000;">Padrão</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <small class="fw-bold">
+                        {{ evento.data_inicio.strftime('%d/%m/%Y') }} → {{ evento.data_fim.strftime('%d/%m/%Y') }}
+                    </small>
+                </td>
+                <td>
+                    {% if status == 'ativo' %}
+                    <span class="badge bg-success border border-dark fw-bold">ATIVO</span>
+                    {% elif status == 'futuro' %}
+                    <span class="badge bg-info border border-dark fw-bold text-dark">FUTURO</span>
+                    {% elif status == 'expirado' %}
+                    <span class="badge bg-secondary border border-dark fw-bold">EXPIRADO</span>
+                    {% else %}
+                    <span class="badge bg-dark border border-dark fw-bold">INATIVO</span>
+                    {% endif %}
+                </td>
+                <td class="text-center fw-bold">{{ item.rotas_count }}</td>
+                <td class="text-center fw-bold">{{ item.horarios_count }}</td>
+                <td>
+                    <div class="d-flex gap-1">
+                        <a href="{{ admin_prefix }}/eventos/{{ evento.id }}" class="btn-action" style="background: var(--brutal-cyan);" title="Gerenciar">
+                            <i class="bi bi-gear-fill"></i>
+                        </a>
+                        <a href="{{ admin_prefix }}/eventos/{{ evento.id }}/editar" class="btn-action" style="background: var(--brutal-yellow);" title="Editar">
+                            <i class="bi bi-pencil-fill"></i>
+                        </a>
+                        <button class="btn-action" style="background: #ff6b6b;" title="Excluir" onclick="excluirEvento({{ evento.id }}, '{{ evento.nome }}')">
+                            <i class="bi bi-trash-fill"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="content-card text-center py-5">
+    <i class="bi bi-calendar-x" style="font-size: 3rem; color: var(--brutal-purple);"></i>
+    <h3 class="mt-3" style="font-family: var(--font-display);">Nenhum evento cadastrado</h3>
+    <p class="text-muted">Crie um evento especial para adicionar horários diferenciados.</p>
+    <a href="{{ admin_prefix }}/eventos/novo" class="btn btn-brutal-yellow">
+        <i class="bi bi-plus-circle-fill me-1"></i> Criar Primeiro Evento
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function excluirEvento(eventoId, nome) {
+    if (!confirm(`Excluir o evento "${nome}" e todos os horários associados?`)) return;
+
+    try {
+        const res = await fetch(`{{ admin_prefix }}/api/eventos/${eventoId}`, { method: 'DELETE' });
+        if (res.ok) {
+            showToast(`Evento "${nome}" excluído!`);
+            setTimeout(() => location.reload(), 800);
+        } else {
+            showToast('Erro ao excluir evento', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao excluir evento', 'error');
+    }
+}
+</script>
+{% endblock %}

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..database import get_db
-from ..models import Empresa, Rota, Horario, MudancaHorario
+from ..models import Empresa, Rota, Horario, MudancaHorario, EventoEspecial, HorarioEspecial
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
 
@@ -194,6 +194,30 @@ def _agrupar_horarios_tabela(horarios, rota=None):
     return resultado
 
 
+def _agrupar_horarios_evento_tabela(horarios, rota=None):
+    """
+    Agrupa horários especiais por direção em lista única (todos os dias do evento).
+    """
+    base = _agrupar_horarios_tabela(horarios, rota)
+    resultado = {
+        "direcoes": base["direcoes"],
+        "dir1": {"nome": base["dir1"]["nome"], "todos": []},
+        "dir2": {"nome": base["dir2"]["nome"], "todos": []},
+    }
+
+    for direcao in ("dir1", "dir2"):
+        seen: set[str] = set()
+        for periodo in ("uteis", "sabado", "domingo"):
+            for entry in base[direcao][periodo]:
+                key = f"{entry['hora']}|{entry.get('nota') or ''}"
+                if key in seen:
+                    continue
+                seen.add(key)
+                resultado[direcao]["todos"].append(entry)
+
+    return resultado
+
+
 router = APIRouter()
 
 # Setup templates (templates/ is inside app/)
@@ -250,6 +274,74 @@ async def home(
     estatisticas = EstatisticasService(db)
     rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
 
+    # Eventos especiais ativos para destaque na home
+    from datetime import date as date_cls
+    hoje = date_cls.today()
+    eventos_ativos = (await db.execute(
+        select(EventoEspecial)
+        .where(
+            EventoEspecial.ativo == True,
+            EventoEspecial.data_inicio <= hoje,
+            EventoEspecial.data_fim >= hoje,
+        )
+        .order_by(EventoEspecial.data_inicio.asc())
+    )).scalars().all()
+
+    eventos_especiais_home = []
+    for evento in eventos_ativos:
+        total_rotas_impactadas = (await db.execute(
+            select(func.count(func.distinct(HorarioEspecial.rota_id)))
+            .join(Rota, HorarioEspecial.rota_id == Rota.id)
+            .where(
+                HorarioEspecial.evento_id == evento.id,
+                Rota.ativa == True,
+            )
+        )).scalar() or 0
+
+        rotas_evento_rows = (await db.execute(
+            select(
+                Rota.id,
+                Rota.numero,
+                Rota.nome,
+                Empresa.nome.label("empresa_nome"),
+                func.count(HorarioEspecial.id).label("horarios_count"),
+            )
+            .join(HorarioEspecial, HorarioEspecial.rota_id == Rota.id)
+            .join(Empresa, Rota.empresa_id == Empresa.id)
+            .where(
+                HorarioEspecial.evento_id == evento.id,
+                Rota.ativa == True,
+            )
+            .group_by(Rota.id, Rota.numero, Rota.nome, Empresa.nome)
+            .order_by(Rota.numero, Rota.nome)
+            .limit(12)
+        )).all()
+
+        if not rotas_evento_rows:
+            continue
+
+        rotas_resumo = [numero for _, numero, *_ in rotas_evento_rows[:8]]
+        rotas_resumo_texto = ", ".join(rotas_resumo)
+        rotas_restantes = max(total_rotas_impactadas - len(rotas_resumo), 0)
+        if rotas_restantes:
+            rotas_resumo_texto += f" e mais {rotas_restantes}"
+
+        eventos_especiais_home.append({
+            "evento": evento,
+            "total_rotas_impactadas": total_rotas_impactadas,
+            "rotas_resumo_texto": rotas_resumo_texto,
+            "rotas": [
+                {
+                    "id": rota_id,
+                    "numero": numero,
+                    "nome": nome,
+                    "empresa_nome": empresa_nome,
+                    "horarios_count": horarios_count,
+                }
+                for rota_id, numero, nome, empresa_nome, horarios_count in rotas_evento_rows
+            ],
+        })
+
     # Get recent changes
     diff_service = DiffService(db)
     mudancas_recentes = await diff_service.get_recent_changes(days=7, limit=5)
@@ -260,6 +352,7 @@ async def home(
             "request": request,
             "empresas": empresas_data,
             "rotas_populares": rotas_populares,
+            "eventos_especiais_home": eventos_especiais_home,
             "mudancas_recentes": mudancas_recentes,
             "page_title": "usebusao.com - Horários de Ônibus",
         }
@@ -411,6 +504,41 @@ async def rota_page(
     observacoes_lista = _parse_observacoes(rota.observacoes)
     legendas = _build_legendas(observacoes_lista, horarios_tabela)
 
+    # Verificar evento especial ativo para esta rota
+    from datetime import date as date_cls
+    hoje = date_cls.today()
+    evento_query = (
+        select(EventoEspecial)
+        .join(HorarioEspecial, HorarioEspecial.evento_id == EventoEspecial.id)
+        .where(
+            HorarioEspecial.rota_id == rota_id,
+            EventoEspecial.ativo == True,
+            EventoEspecial.data_inicio <= hoje,
+            EventoEspecial.data_fim >= hoje,
+        )
+        .limit(1)
+    )
+    evento_result = await db.execute(evento_query)
+    evento_ativo = evento_result.scalar_one_or_none()
+
+    horarios_especiais_tabela = None
+    max_linhas_especial = 1
+    if evento_ativo:
+        especiais_query = (
+            select(HorarioEspecial).where(
+                HorarioEspecial.evento_id == evento_ativo.id,
+                HorarioEspecial.rota_id == rota_id,
+            )
+        )
+        especiais_result = await db.execute(especiais_query)
+        especiais = especiais_result.scalars().all()
+        horarios_especiais_tabela = _agrupar_horarios_evento_tabela(especiais, rota)
+        max_linhas_especial = max(
+            len(horarios_especiais_tabela["dir1"]["todos"]),
+            len(horarios_especiais_tabela["dir2"]["todos"]),
+            1,
+        )
+
     return templates.TemplateResponse(
         "rota.html",
         {
@@ -423,6 +551,9 @@ async def rota_page(
             "rotas_relacionadas": rotas_relacionadas,
             "observacoes_lista": observacoes_lista,
             "legendas": legendas,
+            "evento_ativo": evento_ativo,
+            "horarios_especiais_tabela": horarios_especiais_tabela,
+            "max_linhas_especial": max_linhas_especial,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
         }
     )

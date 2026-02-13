@@ -1,0 +1,449 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ evento.nome }} - Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .horario-input-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.25rem;
+        align-items: center;
+    }
+    .horario-input-row input {
+        border: 2px solid #000;
+        font-weight: 600;
+        font-family: var(--font-body);
+    }
+    .horario-input-row input.hora-input {
+        width: 96px;
+        min-width: 96px;
+        text-align: center;
+    }
+    .horario-input-row input.obs-input {
+        flex: 1 1 220px;
+        min-width: 180px;
+        font-size: 0.85rem;
+    }
+    .horario-input-row input.nota-input {
+        width: 130px;
+        min-width: 110px;
+        font-size: 0.85rem;
+    }
+    .remove-horario-btn {
+        flex: 0 0 auto;
+    }
+    .periodo-col {
+        border: 3px solid #000;
+        border-radius: var(--radius-md);
+        overflow: hidden;
+    }
+    .periodo-header {
+        background: #000;
+        color: #fff;
+        padding: 0.6rem 1rem;
+        font-family: var(--font-display);
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+    }
+    .periodo-body {
+        padding: 0.75rem;
+        background: #fff;
+        min-height: 120px;
+    }
+    .rota-associada-card {
+        border: 3px solid #000;
+        border-radius: var(--radius-md);
+        box-shadow: 4px 4px 0 0 #000;
+        background: #fff;
+        overflow: hidden;
+        margin-bottom: 1rem;
+    }
+    .rota-associada-header {
+        background: var(--brutal-cream);
+        border-bottom: 3px solid #000;
+        padding: 0.75rem 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Cabeçalho do Evento -->
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h1 class="page-header mb-1">
+            <i class="bi bi-calendar-event-fill" style="color: var(--brutal-purple);"></i>
+            {{ evento.nome }}
+        </h1>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="fw-bold">{{ evento.data_inicio.strftime('%d/%m/%Y') }} → {{ evento.data_fim.strftime('%d/%m/%Y') }}</span>
+            {% set status = evento.status %}
+            {% if status == 'ativo' %}
+            <span class="badge bg-success border border-dark fw-bold">ATIVO</span>
+            {% elif status == 'futuro' %}
+            <span class="badge bg-info border border-dark fw-bold text-dark">FUTURO</span>
+            {% elif status == 'expirado' %}
+            <span class="badge bg-secondary border border-dark fw-bold">EXPIRADO</span>
+            {% else %}
+            <span class="badge bg-dark border border-dark fw-bold">INATIVO</span>
+            {% endif %}
+        </div>
+        {% if evento.descricao %}
+        <p class="text-muted small mt-1 mb-0">{{ evento.descricao }}</p>
+        {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ admin_prefix }}/eventos/{{ evento.id }}/editar" class="btn btn-brutal-yellow btn-sm">
+            <i class="bi bi-pencil-fill me-1"></i> Editar
+        </a>
+        <a href="{{ admin_prefix }}/eventos" class="btn btn-brutal-outline btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Voltar
+        </a>
+    </div>
+</div>
+
+<!-- Adicionar Rota -->
+<div class="content-card">
+    <h5 style="font-family: var(--font-display); font-weight: 700; text-transform: uppercase;">
+        <i class="bi bi-plus-circle-fill me-1" style="color: var(--brutal-purple);"></i>
+        Adicionar Rota ao Evento
+    </h5>
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label fw-bold small text-uppercase">Empresa</label>
+            <select class="form-select border-2 border-dark fw-bold" id="select-empresa">
+                <option value="">Selecione...</option>
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label fw-bold small text-uppercase">Rota</label>
+            <select class="form-select border-2 border-dark fw-bold" id="select-rota" disabled>
+                <option value="">Selecione a empresa primeiro</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-brutal-yellow w-100" id="btn-adicionar-rota" disabled>
+                <i class="bi bi-plus-circle-fill me-1"></i> Adicionar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Rotas Associadas -->
+<h4 class="mt-4 mb-3" style="font-family: var(--font-display); font-weight: 700; text-transform: uppercase;">
+    <i class="bi bi-list-check me-1"></i>
+    Rotas com Horários Especiais ({{ rotas_associadas|length }})
+</h4>
+
+{% if rotas_associadas %}
+{% for item in rotas_associadas %}
+{% set dir1 = ("Saída " ~ item.rota.origem) if item.rota.origem else "Direção 1" %}
+{% set dir2 = ("Saída " ~ item.rota.destino) if item.rota.destino else "Direção 2" %}
+<div class="rota-associada-card" id="rota-card-{{ item.rota.id }}">
+    <div class="rota-associada-header">
+        <div>
+            <span class="badge bg-dark border border-dark me-1" style="font-size: 0.9rem;">{{ item.rota.numero }}</span>
+            <strong>{{ item.rota.nome }}</strong>
+            <small class="text-muted ms-2">{{ item.empresa_nome }}</small>
+            <span class="badge bg-info border border-dark text-dark ms-2">{{ item.horarios_count }} horários</span>
+        </div>
+        <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-brutal-yellow" onclick="toggleEditor({{ item.rota.id }})">
+                <i class="bi bi-pencil-fill me-1"></i> Editar
+            </button>
+            <button class="btn btn-sm btn-danger border-2 border-dark fw-bold" onclick="removerRota({{ item.rota.id }}, '{{ item.rota.numero }}')">
+                <i class="bi bi-trash-fill"></i>
+            </button>
+        </div>
+    </div>
+    <!-- Editor inline (escondido por padrão) -->
+    <div class="p-3 d-none" id="editor-{{ item.rota.id }}" data-dir1="{{ dir1 }}" data-dir2="{{ dir2 }}">
+        <div class="row g-3">
+            <div class="col-12">
+                <div class="periodo-col">
+                    <div class="periodo-header" style="background: linear-gradient(135deg, #FFE156, #FF6B9D, #9B5DE5); color: #fff;">
+                        Todos os dias do evento
+                    </div>
+                    <div class="periodo-body" id="todos-{{ item.rota.id }}">
+                        <div class="text-center text-muted small py-2">Carregando...</div>
+                    </div>
+                    <div class="p-2 text-center" style="border-top: 2px solid #000;">
+                        <button class="btn btn-sm btn-dark" onclick="addRow({{ item.rota.id }}, 'todos')">
+                            <i class="bi bi-plus"></i> Horário
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-3 d-flex gap-2">
+            <button class="btn btn-brutal-yellow" onclick="salvarHorarios({{ item.rota.id }})">
+                <i class="bi bi-check-circle-fill me-1"></i> Salvar Horários
+            </button>
+            <button class="btn btn-brutal-outline" onclick="toggleEditor({{ item.rota.id }})">
+                Fechar
+            </button>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="content-card text-center py-4">
+    <i class="bi bi-bus-front" style="font-size: 2rem; color: var(--brutal-purple);"></i>
+    <p class="mt-2 mb-0 fw-bold">Nenhuma rota associada. Adicione rotas acima.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ADMIN = '{{ admin_prefix }}';
+const EVENTO_ID = {{ evento.id }};
+const empresas = {{ empresas_json|safe }};
+
+// Popula dropdown de empresas
+const selEmpresa = document.getElementById('select-empresa');
+const selRota = document.getElementById('select-rota');
+const btnAdd = document.getElementById('btn-adicionar-rota');
+
+empresas.forEach(e => {
+    const opt = document.createElement('option');
+    opt.value = e.id;
+    opt.textContent = e.nome;
+    selEmpresa.appendChild(opt);
+});
+
+selEmpresa.addEventListener('change', async () => {
+    const empId = selEmpresa.value;
+    selRota.innerHTML = '<option value="">Carregando...</option>';
+    selRota.disabled = true;
+    btnAdd.disabled = true;
+
+    if (!empId) {
+        selRota.innerHTML = '<option value="">Selecione a empresa primeiro</option>';
+        return;
+    }
+
+    try {
+        const res = await fetch(`${ADMIN}/api/rotas-by-empresa/${empId}`);
+        const rotas = await res.json();
+        selRota.innerHTML = '<option value="">Selecione a rota...</option>';
+        rotas.forEach(r => {
+            const opt = document.createElement('option');
+            opt.value = r.id;
+            opt.textContent = `${r.numero} - ${r.nome}`;
+            selRota.appendChild(opt);
+        });
+        selRota.disabled = false;
+    } catch (e) {
+        selRota.innerHTML = '<option value="">Erro ao carregar rotas</option>';
+    }
+});
+
+selRota.addEventListener('change', () => {
+    btnAdd.disabled = !selRota.value;
+});
+
+    btnAdd.addEventListener('click', async () => {
+        const rotaId = selRota.value;
+        if (!rotaId) return;
+
+        try {
+            const res = await fetch(`${ADMIN}/api/eventos/${EVENTO_ID}/rotas`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rota_id: rotaId }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                if (data.msg) {
+                    showToast(data.msg, 'info');
+                } else {
+                    showToast('Rota adicionada com sucesso!');
+                    setTimeout(() => location.reload(), 500);
+                }
+            } else {
+                showToast('Erro ao adicionar rota', 'error');
+            }
+        } catch (e) {
+            showToast('Erro ao adicionar rota', 'error');
+        }
+    });
+
+// Editor de horários por rota
+function createRowHTML(rotaId, hora = '', obs = '', nota = '') {
+    const directions = getDirectionsForRota(rotaId);
+    const options = directions
+        .map((dir) => `<option value="${escapeHtml(dir)}" ${obs === dir ? 'selected' : ''}>${escapeHtml(dir)}</option>`)
+        .join('');
+
+    return `<div class="horario-input-row">
+        <input type="text" class="form-control form-control-sm hora-input" placeholder="HH:MM" value="${hora}" maxlength="5">
+        <select class="form-select form-select-sm obs-input dir-input">
+            <option value="">Selecione a direção...</option>
+            ${options}
+        </select>
+        <input type="text" class="form-control form-control-sm nota-input" placeholder="Nota" value="${nota}">
+        <button class="btn btn-sm btn-outline-danger border-2 remove-horario-btn" onclick="this.parentElement.remove()" title="Remover">
+            <i class="bi bi-x"></i>
+        </button>
+    </div>`;
+}
+
+function addRow(rotaId, periodo) {
+    const container = document.getElementById(`${periodo}-${rotaId}`);
+    if (!container.querySelector('.horario-input-row')) {
+        container.innerHTML = '';
+    }
+    container.insertAdjacentHTML('beforeend', createRowHTML(rotaId));
+    // Foca no novo input de hora
+    const inputs = container.querySelectorAll('.hora-input');
+    inputs[inputs.length - 1].focus();
+}
+
+function getDirectionsForRota(rotaId) {
+    const editor = document.getElementById(`editor-${rotaId}`);
+    const dir1 = editor?.dataset?.dir1 || 'Direção 1';
+    const dir2 = editor?.dataset?.dir2 || 'Direção 2';
+    return [dir1, dir2];
+}
+
+function escapeHtml(text) {
+    return String(text)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+}
+
+async function toggleEditor(rotaId) {
+    const editor = document.getElementById(`editor-${rotaId}`);
+    const isHidden = editor.classList.contains('d-none');
+
+    if (isHidden) {
+        editor.classList.remove('d-none');
+        // Carrega horários existentes
+        try {
+            const res = await fetch(`${ADMIN}/api/eventos/${EVENTO_ID}/rotas/${rotaId}/horarios`);
+            const data = await res.json();
+
+            const container = document.getElementById(`todos-${rotaId}`);
+            container.innerHTML = '';
+            (data.todos || []).forEach(h => {
+                container.insertAdjacentHTML('beforeend', createRowHTML(rotaId, h.hora, h.observacao, h.nota));
+            });
+            if (!data.todos || data.todos.length === 0) {
+                container.innerHTML = '<div class="text-center text-muted small py-1">Nenhum horário</div>';
+            }
+        } catch (e) {
+            showToast('Erro ao carregar horários', 'error');
+        }
+    } else {
+        editor.classList.add('d-none');
+    }
+}
+
+function collectHorarios(rotaId, periodo) {
+    const container = document.getElementById(`${periodo}-${rotaId}`);
+    const rows = container.querySelectorAll('.horario-input-row');
+    const result = [];
+    let hasError = false;
+
+    rows.forEach(row => {
+        const horaInput = row.querySelector('.hora-input');
+        const dirInput = row.querySelector('.dir-input');
+        const notaInput = row.querySelector('.nota-input');
+        const hora = horaInput?.value.trim() || '';
+
+        if (!hora) return;
+
+        if (!isValidHour(hora)) {
+            horaInput?.classList.add('is-invalid');
+            hasError = true;
+            return;
+        }
+        horaInput?.classList.remove('is-invalid');
+
+        const direcao = dirInput?.value.trim() || '';
+        if (!direcao) {
+            dirInput?.classList.add('is-invalid');
+            hasError = true;
+            return;
+        }
+        dirInput?.classList.remove('is-invalid');
+
+        result.push({
+            hora: hora,
+            observacao: direcao,
+            nota: notaInput?.value.trim() || '',
+        });
+    });
+    
+    if (hasError) return null; // Indica erro de validação
+    return result;
+}
+
+function isValidHour(hora) {
+    const match = hora.match(/^(\d{2}):(\d{2})$/);
+    if (!match) return false;
+    const hh = Number(match[1]);
+    const mm = Number(match[2]);
+    return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+}
+
+    async function salvarHorarios(rotaId) {
+        const data = {
+            todos: collectHorarios(rotaId, 'todos'),
+        };
+
+        if (data.todos === null) {
+            showToast('Corrija os horários inválidos antes de salvar.', 'error');
+            return;
+        }
+
+        try {
+            const res = await fetch(`${ADMIN}/api/eventos/${EVENTO_ID}/rotas/${rotaId}/horarios`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+
+            if (res.ok) {
+                const result = await res.json();
+                showToast(`Salvos ${result.horarios_count} horários!`);
+                window.location.reload();
+            } else {
+                let errorDetail = 'Erro ao salvar horários';
+                try {
+                    const err = await res.json();
+                    if (err?.detail) errorDetail = err.detail;
+                } catch (_) {}
+                showToast(errorDetail, 'error');
+            }
+        } catch (e) {
+            showToast('Erro ao salvar horários', 'error');
+        }
+    }
+
+async function removerRota(rotaId, rotaNumero) {
+    if (!confirm(`Remover a rota ${rotaNumero} deste evento?`)) return;
+
+    try {
+        const res = await fetch(`${ADMIN}/api/eventos/${EVENTO_ID}/rotas/${rotaId}`, { method: 'DELETE' });
+        if (res.ok) {
+            showToast(`Rota ${rotaNumero} removida!`);
+            document.getElementById(`rota-card-${rotaId}`).remove();
+        } else {
+            showToast('Erro ao remover rota', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao remover rota', 'error');
+    }
+}
+</script>
+{% endblock %}

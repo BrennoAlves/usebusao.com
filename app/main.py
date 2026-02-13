@@ -181,6 +181,11 @@ async def add_cache_control_header(request: Request, call_next):
     # Static files: Cache for 7 days (as they have version hashes or change rarely)
     if request.url.path.startswith("/static"):
         response.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    # Admin pages and APIs: never cache (avoid stale state in panel navigation)
+    elif request.url.path.startswith("/adoado"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
     # Dynamic content (Public Pages): Cache for 5 minutes (300s)
     # Good balance: reduces DB load vs data freshness
     elif request.method == "GET" and (
@@ -189,17 +194,11 @@ async def add_cache_control_header(request: Request, call_next):
         request.url.path.startswith("/empresa") or
         request.url.path.startswith("/api")
     ):
-        # Exception: Admin API should never cache
-        if request.url.path.startswith("/api/admin") or request.url.path.startswith("/adoado"):
-            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-            response.headers["Pragma"] = "no-cache"
-            response.headers["Expires"] = "0"
-        else:
-            # Enable caching for public routes (5 minutes)
-            response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
-            # response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-            # response.headers["Pragma"] = "no-cache"
-            # del response.headers["Expires"]
+        # Enable caching for public routes (5 minutes)
+        response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
+        # response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        # response.headers["Pragma"] = "no-cache"
+        # del response.headers["Expires"]
         
     return response
 

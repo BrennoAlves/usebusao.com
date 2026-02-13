@@ -237,8 +237,11 @@
                         <a href="{{ admin_prefix }}/" class="nav-link-brutal {% if request.url.path == admin_prefix + '/' %}active{% endif %}">
                             <i class="bi bi-speedometer2"></i>Dashboard
                         </a>
-                        <a href="{{ admin_prefix }}/horarios" class="nav-link-brutal {% if 'horarios' in request.url.path %}active{% endif %}">
+                        <a href="{{ admin_prefix }}/horarios" class="nav-link-brutal {% if 'horarios' in request.url.path and 'eventos' not in request.url.path %}active{% endif %}">
                             <i class="bi bi-pencil-square"></i>Editor de Horários
+                        </a>
+                        <a href="{{ admin_prefix }}/eventos" class="nav-link-brutal {% if 'eventos' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-calendar-event-fill"></i>Horários Especiais
                         </a>
                         <a href="{{ admin_prefix }}/problemas" class="nav-link-brutal {% if 'problemas' in request.url.path %}active{% endif %}">
                             <i class="bi bi-exclamation-triangle-fill"></i>Reportes

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from .mudanca_horario import MudancaHorario
     from .acesso import Acesso
     from .problema_rota import ProblemaRota
+    from .horario_especial import HorarioEspecial
 
 
 class Rota(Base):
@@ -49,6 +50,9 @@ class Rota(Base):
     )
     problemas: Mapped[list[ProblemaRota]] = relationship(
         "ProblemaRota", back_populates="rota", cascade="all, delete-orphan"
+    )
+    horarios_especiais: Mapped[list[HorarioEspecial]] = relationship(
+        "HorarioEspecial", back_populates="rota", cascade="all, delete-orphan"
     )
 
     def __repr__(self) -> str:

@@ -1,0 +1,129 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ "Editar" if evento else "Novo" }} Evento Especial - Admin{% endblock %}
+
+{% block content %}
+<h1 class="page-header">
+    <i class="bi bi-calendar-event-fill" style="color: var(--brutal-purple);"></i>
+    {{ "Editar Evento" if evento else "Novo Evento Especial" }}
+</h1>
+
+<div class="content-card" style="max-width: 700px;">
+    <form id="eventoForm">
+        <div class="mb-3">
+            <label class="form-label fw-bold text-uppercase small">Nome do Evento</label>
+            <input type="text" class="form-control border-2 border-dark fw-bold" id="nome"
+                   placeholder="Ex: Carnaval 2026" required
+                   value="{{ evento.nome if evento else '' }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-bold text-uppercase small">Tema Visual</label>
+            <select class="form-select border-2 border-dark fw-bold" id="tema">
+                <option value="carnaval" {{ 'selected' if evento and evento.tema == 'carnaval' }}>🎭 Carnaval</option>
+                <option value="natal" {{ 'selected' if evento and evento.tema == 'natal' }}>🎄 Natal</option>
+                <option value="semana_santa" {{ 'selected' if evento and evento.tema == 'semana_santa' }}>✝️ Semana Santa</option>
+                <option value="default" {{ 'selected' if (not evento) or (evento and evento.tema == 'default') }}>📅 Padrão</option>
+            </select>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-6">
+                <label class="form-label fw-bold text-uppercase small">Data Início</label>
+                <input type="date" class="form-control border-2 border-dark fw-bold" id="data_inicio" required
+                       value="{{ evento.data_inicio.isoformat() if evento else '' }}">
+            </div>
+            <div class="col-6">
+                <label class="form-label fw-bold text-uppercase small">Data Fim</label>
+                <input type="date" class="form-control border-2 border-dark fw-bold" id="data_fim" required
+                       value="{{ evento.data_fim.isoformat() if evento else '' }}">
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-bold text-uppercase small">Descrição (opcional)</label>
+            <textarea class="form-control border-2 border-dark" id="descricao" rows="3"
+                      placeholder="Informações adicionais sobre o evento...">{{ evento.descricao if evento and evento.descricao else '' }}</textarea>
+        </div>
+
+        {% if evento %}
+        <div class="mb-3">
+            <div class="form-check">
+                <input class="form-check-input border-2 border-dark" type="checkbox" id="ativo" {{ 'checked' if evento.ativo }}>
+                <label class="form-check-label fw-bold" for="ativo">Evento ativo</label>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-brutal-yellow">
+                <i class="bi bi-check-circle-fill me-1"></i>
+                {{ "Salvar Alterações" if evento else "Criar Evento" }}
+            </button>
+            <a href="{{ admin_prefix }}/eventos{{ ('/' + evento.id|string) if evento else '' }}" class="btn btn-brutal-outline">
+                Cancelar
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('eventoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const data = {
+        nome: document.getElementById('nome').value.trim(),
+        tema: document.getElementById('tema').value,
+        data_inicio: document.getElementById('data_inicio').value,
+        data_fim: document.getElementById('data_fim').value,
+        descricao: document.getElementById('descricao').value.trim(),
+    };
+
+    if (!data.nome || !data.data_inicio || !data.data_fim) {
+        showToast('Preencha todos os campos obrigatórios', 'error');
+        return;
+    }
+
+    if (data.data_fim < data.data_inicio) {
+        showToast('Data fim deve ser posterior à data início', 'error');
+        return;
+    }
+
+    {% if evento %}
+    data.ativo = document.getElementById('ativo').checked;
+    {% endif %}
+
+    try {
+        {% if evento %}
+        const res = await fetch('{{ admin_prefix }}/api/eventos/{{ evento.id }}', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        {% else %}
+        const res = await fetch('{{ admin_prefix }}/api/eventos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        {% endif %}
+
+        if (res.ok) {
+            const result = await res.json();
+            {% if evento %}
+            showToast('Evento atualizado!');
+            setTimeout(() => location.href = '{{ admin_prefix }}/eventos/{{ evento.id }}', 800);
+            {% else %}
+            showToast('Evento criado!');
+            setTimeout(() => location.href = '{{ admin_prefix }}/eventos/' + result.id, 800);
+            {% endif %}
+        } else {
+            showToast('Erro ao salvar evento', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao salvar evento', 'error');
+    }
+});
+</script>
+{% endblock %}
