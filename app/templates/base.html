@@ -443,11 +443,15 @@
             text-align: center;
             background-color: transparent;
             border: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
             overflow: hidden;
             min-height: 0;
+        }
+
+        .ad-container ins.adsbygoogle {
+            display: block !important;
+            width: 100% !important;
+            min-height: 90px;
         }
 
         .ad-text-placeholder {
@@ -702,12 +706,38 @@
      crossorigin="anonymous"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            // Auto-initialize all ad slots found on the page
-            document.querySelectorAll('ins.adsbygoogle').forEach(function(ad) {
-                if (!ad.hasAttribute('data-adsbygoogle-status')) {
-                    (adsbygoogle = window.adsbygoogle || []).push({});
+            // Inicializa anúncios apenas quando o slot tiver largura renderizada (>0)
+            function tryInitAd(ad) {
+                if (!ad || ad.hasAttribute('data-adsbygoogle-status') || ad.dataset.adInitAttempted === '1') {
+                    return;
                 }
-            });
+
+                var width = ad.offsetWidth || ad.clientWidth || 0;
+                if (width <= 0) {
+                    return;
+                }
+
+                ad.dataset.adInitAttempted = '1';
+                try {
+                    (adsbygoogle = window.adsbygoogle || []).push({});
+                } catch (e) {
+                    ad.dataset.adInitAttempted = '0';
+                    console.warn('AdSense init adiado:', e);
+                }
+            }
+
+            function initVisibleAds() {
+                document.querySelectorAll('ins.adsbygoogle').forEach(tryInitAd);
+            }
+
+            // Primeira tentativa + segunda após layout estabilizar
+            initVisibleAds();
+            window.requestAnimationFrame(initVisibleAds);
+            window.setTimeout(initVisibleAds, 600);
+
+            // Re-tenta em resize/orientation (quando largura muda de 0 para >0)
+            window.addEventListener('resize', initVisibleAds, { passive: true });
+            window.addEventListener('orientationchange', initVisibleAds, { passive: true });
         });
     </script>
     {% endif %}
