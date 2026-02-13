@@ -184,6 +184,28 @@ async def redirect_www_to_apex(request: Request, call_next):
 
 # Middleware for Cache-Control
 @_app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Set conservative security headers on all responses."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()"
+    )
+
+    # HSTS only when request is served over HTTPS.
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if proto == "https":
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains"
+        )
+    return response
+
+
+@_app.middleware("http")
 async def add_cache_control_header(request: Request, call_next):
     """Add Cache-Control headers to responses."""
     response = await call_next(request)

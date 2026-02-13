@@ -5,6 +5,7 @@ Registra acessos às rotas, calcula estatísticas gerais,
 rotas mais populares, acessos por dia e visitantes únicos.
 """
 import hashlib
+import re
 from datetime import datetime, timedelta
 
 from sqlalchemy import select, func, desc
@@ -28,6 +29,59 @@ class EstatisticasService:
         salted_ip = f"{settings.ip_hash_salt}{ip}"
         return hashlib.sha256(salted_ip.encode()).hexdigest()[:16]
 
+    @staticmethod
+    def normalizar_origem(origem: str | None) -> str | None:
+        """
+        Normaliza origem de tráfego para formato seguro.
+
+        Regras:
+        - Aceita apenas slug simples: letras minúsculas, números, "_" e "-".
+        - Bloqueia URLs/paths e padrões suspeitos (ex.: metadata cloud).
+        - Retorna None quando a origem for inválida.
+        """
+        if not origem:
+            return None
+
+        valor = origem.strip().lower()
+        if not valor:
+            return None
+
+        # Evita payloads de URL/path e padrões comuns de SSRF probing.
+        suspeitos = (
+            "://",
+            "/",
+            "\\",
+            "?",
+            "&",
+            "=",
+            "%",
+            "@",
+            ":",
+            "169.254.169.254",
+            "latest/meta-data",
+            "metadata.google.internal",
+            "metadata/instance",
+            "localhost",
+            "127.",
+            "::1",
+        )
+        if any(token in valor for token in suspeitos):
+            return None
+
+        # Mantém apenas caracteres de slug.
+        valor = re.sub(r"[^a-z0-9_-]+", "_", valor)
+        valor = valor.strip("_-")
+
+        if not valor:
+            return None
+        if len(valor) > 50:
+            valor = valor[:50]
+
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,49}", valor):
+            return None
+
+        return valor
+
 
 
     async def registrar_acesso(
@@ -48,11 +102,13 @@ class EstatisticasService:
             if any(bot in ua_lower for bot in bots):
                 return None
 
+        origem_sanitizada = self.normalizar_origem(origem)
+
         acesso = Acesso(
             rota_id=rota_id,
             ip_hash=self.hash_ip(ip) if ip else None,
             user_agent=user_agent[:255] if user_agent else None,
-            origem=origem[:50] if origem else None
+            origem=origem_sanitizada
         )
         self.db.add(acesso)
         await self.db.flush()
@@ -76,7 +132,19 @@ class EstatisticasService:
         )
         
         result = await self.db.execute(query)
-        return [{"origem": row.origem, "total": row.total} for row in result.all()]
+
+        # Filtra lixo histórico e consolida por origem normalizada.
+        acumulado: dict[str, int] = {}
+        for row in result.all():
+            origem = self.normalizar_origem(row.origem)
+            if not origem:
+                continue
+            acumulado[origem] = acumulado.get(origem, 0) + int(row.total or 0)
+
+        return [
+            {"origem": origem, "total": total}
+            for origem, total in sorted(acumulado.items(), key=lambda item: item[1], reverse=True)
+        ]
 
     @cache_1h
     async def get_rotas_populares(self, limit: int = 6, days: int = 30) -> list[dict]:
