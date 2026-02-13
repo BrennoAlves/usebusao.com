@@ -724,3 +724,75 @@
     display: block;
     margin-top: 0.3rem;
 }
+
+/* ============================================
+   HOME — Card de Apoio
+   ============================================ */
+
+.home-apoio-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.home-apoio-shell {
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.home-apoio-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+}
+
+.home-apoio-link {
+    white-space: nowrap;
+    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+    color: #fff;
+    border-color: var(--brutal-black, #1A1A1A);
+}
+
+.home-apoio-link:hover,
+.home-apoio-link:focus {
+    color: #fff;
+}
+
+.home-apoio-qr-wrap {
+    border: 3px solid var(--brutal-black, #1A1A1A);
+    border-radius: 8px;
+    background: #fff;
+    overflow: visible;
+    width: 100%;
+    max-width: 240px;
+    margin-left: auto;
+    padding: 0.45rem;
+}
+
+.home-apoio-qr-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+@media (max-width: 900px) {
+    .home-apoio-shell {
+        max-width: 100%;
+    }
+
+    .home-apoio-qr-wrap {
+        max-width: 180px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .home-apoio-link {
+        width: 100%;
+    }
+}
