@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.services.estatisticas import EstatisticasService
 
 
@@ -28,3 +30,43 @@ def test_should_ignore_user_agent_mantem_webviews_reais():
 def test_should_ignore_user_agent_bloqueia_crawlers():
     assert EstatisticasService.should_ignore_user_agent("Googlebot/2.1 (+http://www.google.com/bot.html)") is True
     assert EstatisticasService.should_ignore_user_agent("facebookexternalhit/1.1") is True
+
+
+def test_calcular_reincidencia_por_janela_em_dias_distintos():
+    dias_por_visitante = {
+        "a": {date(2026, 2, 17), date(2026, 2, 16), date(2026, 2, 15)},
+        "b": {date(2026, 2, 17)},
+        "c": {date(2026, 2, 16), date(2026, 2, 14)},
+        "d": {date(2026, 2, 10), date(2026, 1, 25)},
+    }
+    hoje = date(2026, 2, 17)
+
+    stats = EstatisticasService._calcular_reincidencia_por_janela(
+        dias_por_visitante=dias_por_visitante,
+        hoje=hoje,
+        janelas=(2, 7, 30),
+    )
+
+    assert stats["r2"]["visitantes_unicos"] == 3
+    assert stats["r2"]["reincidentes"] == 1
+    assert stats["r2"]["taxa_reincidencia"] == 33.3
+
+    assert stats["r7"]["visitantes_unicos"] == 3
+    assert stats["r7"]["reincidentes"] == 2
+    assert stats["r7"]["taxa_reincidencia"] == 66.7
+
+    assert stats["r30"]["visitantes_unicos"] == 4
+    assert stats["r30"]["reincidentes"] == 3
+    assert stats["r30"]["taxa_reincidencia"] == 75.0
+
+
+def test_calcular_reincidencia_por_janela_sem_visitantes():
+    stats = EstatisticasService._calcular_reincidencia_por_janela(
+        dias_por_visitante={},
+        hoje=date(2026, 2, 17),
+        janelas=(2,),
+    )
+
+    assert stats["r2"]["visitantes_unicos"] == 0
+    assert stats["r2"]["reincidentes"] == 0
+    assert stats["r2"]["taxa_reincidencia"] == 0.0

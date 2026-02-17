@@ -44,6 +44,7 @@ async def admin_dashboard(
     acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
     visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
     acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=30)
+    reincidencia_visitantes = await estatisticas_service.get_reincidencia_visitantes(janelas=(2, 7, 30))
 
     # Últimas 10 execuções de scraping
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)
@@ -105,6 +106,7 @@ async def admin_dashboard(
             "acessos_por_dia": acessos_por_dia,
             "visitantes_por_dia": visitantes_por_dia,
             "acessos_por_origem": acessos_por_origem,
+            "reincidencia_visitantes": reincidencia_visitantes,
             "next_scraping": next_scraping,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
@@ -164,4 +166,3 @@ async def admin_problemas(
             "admin_prefix": ADMIN_PREFIX,
         }
     )
-

@@ -6,7 +6,7 @@ rotas mais populares, acessos por dia e visitantes únicos.
 """
 import hashlib
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, func, desc
@@ -47,10 +47,14 @@ class EstatisticasService:
     @classmethod
     def _to_data_sp(cls, timestamp: datetime) -> str:
         """Converte timestamp UTC (naive/aware) para data local SP (YYYY-MM-DD)."""
+        return cls._to_date_sp(timestamp).isoformat()
+
+    @classmethod
+    def _to_date_sp(cls, timestamp: datetime) -> date:
+        """Converte timestamp UTC (naive/aware) para data local SP."""
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=cls.TZ_UTC)
-        data_sp = timestamp.astimezone(cls.TZ_SAO_PAULO).date()
-        return data_sp.isoformat()
+        return timestamp.astimezone(cls.TZ_SAO_PAULO).date()
 
     @staticmethod
     def hash_ip(ip: str) -> str:
@@ -335,6 +339,84 @@ class EstatisticasService:
             {"data": data, "visitantes": len(ips)}
             for data, ips in sorted(visitantes_por_data.items(), key=lambda item: item[0])
         ]
+
+    @staticmethod
+    def _calcular_reincidencia_por_janela(
+        dias_por_visitante: dict[str, set[date]],
+        hoje: date,
+        janelas: tuple[int, ...],
+    ) -> dict[str, dict]:
+        """Calcula reincidência por janelas (em dias distintos)."""
+        resultado: dict[str, dict] = {}
+
+        for janela in sorted(set(janelas)):
+            if janela <= 0:
+                continue
+
+            inicio = hoje - timedelta(days=janela - 1)
+            visitantes_unicos = 0
+            reincidentes = 0
+
+            for dias in dias_por_visitante.values():
+                dias_na_janela = sum(1 for dia in dias if inicio <= dia <= hoje)
+                if dias_na_janela >= 1:
+                    visitantes_unicos += 1
+                if dias_na_janela >= 2:
+                    reincidentes += 1
+
+            taxa = round((reincidentes / visitantes_unicos) * 100, 1) if visitantes_unicos > 0 else 0.0
+            resultado[f"r{janela}"] = {
+                "janela_dias": janela,
+                "visitantes_unicos": visitantes_unicos,
+                "reincidentes": reincidentes,
+                "taxa_reincidencia": taxa,
+            }
+
+        return resultado
+
+    async def get_reincidencia_visitantes(self, janelas: tuple[int, ...] = (2, 7, 30)) -> dict[str, dict]:
+        """
+        Retorna métricas de reincidência por visitante (ip_hash), em dias distintos.
+
+        Reincidente = visitante que acessou em pelo menos 2 dias diferentes
+        dentro da janela analisada.
+        """
+        janelas_validas = tuple(sorted({janela for janela in janelas if janela > 0}))
+        if not janelas_validas:
+            return {}
+
+        hoje_sp = self._now_sp().date()
+        maior_janela = max(janelas_validas)
+        inicio_sp = datetime(
+            year=(hoje_sp - timedelta(days=maior_janela - 1)).year,
+            month=(hoje_sp - timedelta(days=maior_janela - 1)).month,
+            day=(hoje_sp - timedelta(days=maior_janela - 1)).day,
+            hour=0,
+            minute=0,
+            second=0,
+            microsecond=0,
+            tzinfo=self.TZ_SAO_PAULO,
+        )
+        since = self._to_utc_naive(inicio_sp)
+
+        query = (
+            select(Acesso.timestamp, Acesso.ip_hash)
+            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+        )
+        result = await self.db.execute(query)
+
+        dias_por_visitante: dict[str, set[date]] = {}
+        for timestamp, ip_hash in result.all():
+            if not timestamp or not ip_hash:
+                continue
+            dia_sp = self._to_date_sp(timestamp)
+            dias_por_visitante.setdefault(ip_hash, set()).add(dia_sp)
+
+        return self._calcular_reincidencia_por_janela(
+            dias_por_visitante=dias_por_visitante,
+            hoje=hoje_sp,
+            janelas=janelas_validas,
+        )
 
     async def get_top_rotas(self, limit: int = 10, days: int = 30) -> list[dict]:
         """Get top routes with access count for admin."""

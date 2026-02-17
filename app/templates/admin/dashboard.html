@@ -31,6 +31,40 @@
         </div>
     </div>
 
+    {% set r2 = reincidencia_visitantes.get('r2', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
+    {% set r7 = reincidencia_visitantes.get('r7', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
+    {% set r30 = reincidencia_visitantes.get('r30', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
+
+    <!-- Reincidência -->
+    <div class="row g-4 mb-4">
+        <div class="col-12">
+            <h3 class="h6 fw-bold text-uppercase mb-3">
+                <i class="bi bi-arrow-repeat me-2"></i>Reincidência (Dias Diferentes)
+            </h3>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="stat-box" style="background: var(--brutal-cyan);">
+                <div class="stat-value">{{ r2.reincidentes }}</div>
+                <div class="stat-label text-dark">Reincidentes 2d</div>
+                <div class="small fw-bold mt-2 text-dark">{{ r2.taxa_reincidencia }}% de {{ r2.visitantes_unicos }} visitantes</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="stat-box" style="background: var(--brutal-yellow);">
+                <div class="stat-value">{{ r7.reincidentes }}</div>
+                <div class="stat-label text-dark">Reincidentes 7d</div>
+                <div class="small fw-bold mt-2 text-dark">{{ r7.taxa_reincidencia }}% de {{ r7.visitantes_unicos }} visitantes</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="stat-box" style="background: var(--brutal-pink);">
+                <div class="stat-value text-white">{{ r30.reincidentes }}</div>
+                <div class="stat-label text-white">Reincidentes 30d</div>
+                <div class="small fw-bold mt-2 text-white">{{ r30.taxa_reincidencia }}% de {{ r30.visitantes_unicos }} visitantes</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Data Stats (Mini) -->
     <div class="row g-3 mb-5">
         <div class="col-6 col-md-2">
