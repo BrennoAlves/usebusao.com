@@ -7,6 +7,7 @@ rotas mais populares, acessos por dia e visitantes únicos.
 import hashlib
 import re
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,9 +19,38 @@ from ..utils.cache import cache_1h
 
 class EstatisticasService:
     """Service for managing access statistics."""
+    TZ_UTC = ZoneInfo("UTC")
+    TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    @classmethod
+    def _to_utc_naive(cls, dt: datetime) -> datetime:
+        """Converte datetime para UTC sem tzinfo (compatível com coluna naive)."""
+        if dt.tzinfo is None:
+            return dt
+        return dt.astimezone(cls.TZ_UTC).replace(tzinfo=None)
+
+    @classmethod
+    def _now_sp(cls) -> datetime:
+        """Retorna o horário atual em São Paulo."""
+        return datetime.now(cls.TZ_UTC).astimezone(cls.TZ_SAO_PAULO)
+
+    @classmethod
+    def _inicio_dia_sp_em_utc_naive(cls, referencia_sp: datetime | None = None) -> datetime:
+        """Retorna início do dia local (SP) convertido para UTC naive."""
+        ref = referencia_sp or cls._now_sp()
+        inicio_sp = ref.replace(hour=0, minute=0, second=0, microsecond=0)
+        return cls._to_utc_naive(inicio_sp)
+
+    @classmethod
+    def _to_data_sp(cls, timestamp: datetime) -> str:
+        """Converte timestamp UTC (naive/aware) para data local SP (YYYY-MM-DD)."""
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=cls.TZ_UTC)
+        data_sp = timestamp.astimezone(cls.TZ_SAO_PAULO).date()
+        return data_sp.isoformat()
 
     @staticmethod
     def hash_ip(ip: str) -> str:
@@ -28,6 +58,28 @@ class EstatisticasService:
         settings = get_settings()
         salted_ip = f"{settings.ip_hash_salt}{ip}"
         return hashlib.sha256(salted_ip.encode()).hexdigest()[:16]
+
+    @staticmethod
+    def should_ignore_user_agent(user_agent: str | None) -> bool:
+        """
+        Decide se um user-agent deve ser ignorado na contagem.
+
+        Mantém bloqueio para crawlers/bots clássicos, mas NÃO bloqueia
+        apps/webviews de usuários reais (ex.: WhatsApp/Telegram).
+        """
+        if not user_agent:
+            return False
+
+        ua_lower = user_agent.lower()
+        bots = (
+            "bot",
+            "spider",
+            "crawl",
+            "slurp",
+            "mediapartners",
+            "facebookexternalhit",
+        )
+        return any(bot in ua_lower for bot in bots)
 
     @staticmethod
     def normalizar_origem(origem: str | None) -> str | None:
@@ -93,14 +145,8 @@ class EstatisticasService:
     ) -> Acesso | None:
         """Register a route or page access."""
         # Bot filtering
-        if user_agent:
-            ua_lower = user_agent.lower()
-            bots = [
-                'bot', 'spider', 'crawl', 'slurp', 'mediapartners',
-                'facebookexternalhit', 'whatsapp', 'telegram'
-            ]
-            if any(bot in ua_lower for bot in bots):
-                return None
+        if self.should_ignore_user_agent(user_agent):
+            return None
 
         origem_sanitizada = self.normalizar_origem(origem)
 
@@ -204,10 +250,10 @@ class EstatisticasService:
 
     async def get_estatisticas_gerais(self) -> dict:
         """Get general statistics for admin dashboard."""
-        now = datetime.utcnow()
-        hoje = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        semana = now - timedelta(days=7)
-        mes = now - timedelta(days=30)
+        now_sp = self._now_sp()
+        hoje = self._inicio_dia_sp_em_utc_naive(now_sp)
+        semana = self._to_utc_naive(now_sp - timedelta(days=7))
+        mes = self._to_utc_naive(now_sp - timedelta(days=30))
 
         # Total de acessos
         total_acessos = (await self.db.execute(
@@ -253,42 +299,42 @@ class EstatisticasService:
 
     async def get_acessos_por_dia(self, days: int = 7) -> list[dict]:
         """Get access count per day for chart."""
-        since = datetime.utcnow() - timedelta(days=days)
-
-        # SQLite date function
-        query = (
-            select(
-                func.date(Acesso.timestamp).label("data"),
-                func.count(Acesso.id).label("acessos")
-            )
-            .where(Acesso.timestamp >= since)
-            .group_by(func.date(Acesso.timestamp))
-            .order_by(func.date(Acesso.timestamp))
-        )
-
+        since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
+        query = select(Acesso.timestamp).where(Acesso.timestamp >= since)
         result = await self.db.execute(query)
-        rows = result.all()
 
-        return [{"data": str(data), "acessos": acessos} for data, acessos in rows]
+        acumulado: dict[str, int] = {}
+        for (timestamp,) in result.all():
+            if not timestamp:
+                continue
+            data_sp = self._to_data_sp(timestamp)
+            acumulado[data_sp] = acumulado.get(data_sp, 0) + 1
+
+        return [
+            {"data": data, "acessos": acessos}
+            for data, acessos in sorted(acumulado.items(), key=lambda item: item[0])
+        ]
 
     async def get_visitantes_por_dia(self, days: int = 7) -> list[dict]:
         """Retorna visitantes únicos por dia (por ip_hash distinto)."""
-        since = datetime.utcnow() - timedelta(days=days)
-
+        since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
         query = (
-            select(
-                func.date(Acesso.timestamp).label("data"),
-                func.count(func.distinct(Acesso.ip_hash)).label("visitantes")
-            )
+            select(Acesso.timestamp, Acesso.ip_hash)
             .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
-            .group_by(func.date(Acesso.timestamp))
-            .order_by(func.date(Acesso.timestamp))
         )
-
         result = await self.db.execute(query)
-        rows = result.all()
 
-        return [{"data": str(data), "visitantes": visitantes} for data, visitantes in rows]
+        visitantes_por_data: dict[str, set[str]] = {}
+        for timestamp, ip_hash in result.all():
+            if not timestamp or not ip_hash:
+                continue
+            data_sp = self._to_data_sp(timestamp)
+            visitantes_por_data.setdefault(data_sp, set()).add(ip_hash)
+
+        return [
+            {"data": data, "visitantes": len(ips)}
+            for data, ips in sorted(visitantes_por_data.items(), key=lambda item: item[0])
+        ]
 
     async def get_top_rotas(self, limit: int = 10, days: int = 30) -> list[dict]:
         """Get top routes with access count for admin."""

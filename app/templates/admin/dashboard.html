@@ -281,8 +281,13 @@
 
     function parseLabels(data) {
         return data.map(d => {
-            const dt = new Date(d.data);
-            return dt.toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
+            // Evita timezone shift do Date() com string YYYY-MM-DD (UTC).
+            if (!d.data || typeof d.data !== 'string') return '';
+            const parts = d.data.split('-');
+            if (parts.length !== 3) return d.data;
+            const [year, month, day] = parts;
+            if (!year || !month || !day) return d.data;
+            return `${day}/${month}`;
         });
     }
 

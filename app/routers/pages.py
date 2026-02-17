@@ -240,11 +240,10 @@ async def home(
     """Home page with search, favorites, popular routes and companies."""
     # Tracking
     tracking_source = source or origem or ref or utm_source
-    if tracking_source:
-        client_ip = request.client.host if request.client else None
-        user_agent = request.headers.get("user-agent")
-        estatisticas = EstatisticasService(db)
-        await estatisticas.registrar_acesso(rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source)
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    estatisticas = EstatisticasService(db)
+    await estatisticas.registrar_acesso(rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source)
 
     # Get companies with route count efficiently
     query = (
@@ -271,7 +270,6 @@ async def home(
         })
 
     # Get popular routes (based on real access count)
-    estatisticas = EstatisticasService(db)
     rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
 
     # Eventos especiais ativos para destaque na home

@@ -17,3 +17,14 @@ def test_normalizar_origem_limita_tamanho():
     normalizada = EstatisticasService.normalizar_origem(origem)
     assert normalizada is not None
     assert len(normalizada) == 50
+
+
+def test_should_ignore_user_agent_mantem_webviews_reais():
+    assert EstatisticasService.should_ignore_user_agent("WhatsApp/2.23.20.0") is False
+    assert EstatisticasService.should_ignore_user_agent("TelegramBot (like TwitterBot)") is True
+    assert EstatisticasService.should_ignore_user_agent("Mozilla/5.0 (Linux; Android 11; wv)") is False
+
+
+def test_should_ignore_user_agent_bloqueia_crawlers():
+    assert EstatisticasService.should_ignore_user_agent("Googlebot/2.1 (+http://www.google.com/bot.html)") is True
+    assert EstatisticasService.should_ignore_user_agent("facebookexternalhit/1.1") is True
