@@ -44,7 +44,10 @@ async def admin_dashboard(
     acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
     visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
     acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=30)
-    reincidencia_visitantes = await estatisticas_service.get_reincidencia_visitantes(janelas=(2, 7, 30))
+    reincidencia_visitantes = await estatisticas_service.get_reincidencia_visitantes(
+        patamares=(2, 7, 14, 30),
+        periodo_dias=30,
+    )
 
     # Últimas 10 execuções de scraping
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)

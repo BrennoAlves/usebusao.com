@@ -43,45 +43,57 @@
         </div>
     </div>
 
-    {% set r2 = reincidencia_visitantes.get('r2', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
-    {% set r7 = reincidencia_visitantes.get('r7', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
-    {% set r30 = reincidencia_visitantes.get('r30', {'reincidentes': 0, 'visitantes_unicos': 0, 'taxa_reincidencia': 0.0}) %}
+    {% set base_30d = reincidencia_visitantes.get('visitantes_base', 0) %}
+    {% set d2 = reincidencia_visitantes.get('d2', {'visitantes': 0, 'taxa': 0.0}) %}
+    {% set d7 = reincidencia_visitantes.get('d7', {'visitantes': 0, 'taxa': 0.0}) %}
+    {% set d14 = reincidencia_visitantes.get('d14', {'visitantes': 0, 'taxa': 0.0}) %}
+    {% set d30 = reincidencia_visitantes.get('d30', {'visitantes': 0, 'taxa': 0.0}) %}
 
-    <!-- Reincidência -->
+    <!-- Frequência de retorno -->
     <div class="row g-4 mb-4">
         <div class="col-12">
             <h3 class="h6 fw-bold text-uppercase mb-3">
-                <i class="bi bi-arrow-repeat me-2"></i>Reincidência (Dias Diferentes)
+                <i class="bi bi-arrow-repeat me-2"></i>Frequência de Retorno (Últimos 30 Dias)
             </h3>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6 col-xl-3">
             <div class="stat-box" style="background: var(--brutal-cyan);">
-                <div class="stat-value">{{ r2.reincidentes }}</div>
+                <div class="stat-value">{{ d2.visitantes }}</div>
                 <div class="stat-label text-dark">
-                    Reincidentes 2d
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 2 dias."></i>
+                    >= 2 Dias
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes nos últimos 30 dias."></i>
                 </div>
-                <div class="small fw-bold mt-2 text-dark">{{ r2.taxa_reincidencia }}% de {{ r2.visitantes_unicos }} visitantes</div>
+                <div class="small fw-bold mt-2 text-dark">{{ d2.taxa }}% da base de {{ base_30d }}</div>
             </div>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-6 col-xl-3">
             <div class="stat-box" style="background: var(--brutal-yellow);">
-                <div class="stat-value">{{ r7.reincidentes }}</div>
+                <div class="stat-value">{{ d7.visitantes }}</div>
                 <div class="stat-label text-dark">
-                    Reincidentes 7d
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 7 dias."></i>
+                    >= 7 Dias
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 7 dias diferentes nos últimos 30 dias."></i>
                 </div>
-                <div class="small fw-bold mt-2 text-dark">{{ r7.taxa_reincidencia }}% de {{ r7.visitantes_unicos }} visitantes</div>
+                <div class="small fw-bold mt-2 text-dark">{{ d7.taxa }}% da base de {{ base_30d }}</div>
             </div>
         </div>
-        <div class="col-12 col-md-4">
-            <div class="stat-box" style="background: var(--brutal-pink);">
-                <div class="stat-value text-white">{{ r30.reincidentes }}</div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="stat-box" style="background: var(--brutal-purple);">
+                <div class="stat-value text-white">{{ d14.visitantes }}</div>
                 <div class="stat-label text-white">
-                    Reincidentes 30d
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 30 dias."></i>
+                    >= 14 Dias
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 14 dias diferentes nos últimos 30 dias."></i>
                 </div>
-                <div class="small fw-bold mt-2 text-white">{{ r30.taxa_reincidencia }}% de {{ r30.visitantes_unicos }} visitantes</div>
+                <div class="small fw-bold mt-2 text-white">{{ d14.taxa }}% da base de {{ base_30d }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <div class="stat-box" style="background: var(--brutal-pink);">
+                <div class="stat-value text-white">{{ d30.visitantes }}</div>
+                <div class="stat-label text-white">
+                    >= 30 Dias
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 30 dias diferentes nos últimos 30 dias."></i>
+                </div>
+                <div class="small fw-bold mt-2 text-white">{{ d30.taxa }}% da base de {{ base_30d }}</div>
             </div>
         </div>
     </div>
