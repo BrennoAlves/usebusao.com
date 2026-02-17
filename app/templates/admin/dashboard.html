@@ -8,25 +8,37 @@
         <div class="col-6 col-md-3">
             <div class="stat-box" style="background: var(--brutal-yellow);">
                 <div class="stat-value">{{ acessos.acessos_hoje }}</div>
-                <div class="stat-label text-dark">Acessos Hoje</div>
+                <div class="stat-label text-dark">
+                    Acessos Hoje
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Contagem de registros na tabela de acessos (home + rota) desde 00:00 no fuso America/Sao_Paulo."></i>
+                </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="stat-box">
                 <div class="stat-value">{{ acessos.acessos_semana }}</div>
-                <div class="stat-label">Semana</div>
+                <div class="stat-label">
+                    Semana
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Contagem de registros na tabela de acessos nos últimos 7 dias corridos (janela móvel)."></i>
+                </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="stat-box">
                 <div class="stat-value">{{ acessos.acessos_mes }}</div>
-                <div class="stat-label">Mês</div>
+                <div class="stat-label">
+                    Mês
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Contagem de registros na tabela de acessos nos últimos 30 dias corridos (janela móvel)."></i>
+                </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
             <div class="stat-box">
                 <div class="stat-value">{{ acessos.visitantes_unicos_hoje }}</div>
-                <div class="stat-label">Visitantes Hoje</div>
+                <div class="stat-label">
+                    Visitantes Hoje
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Quantidade de ip_hash distintos com acesso hoje (00:00-23:59, America/Sao_Paulo)."></i>
+                </div>
             </div>
         </div>
     </div>
@@ -45,21 +57,30 @@
         <div class="col-12 col-md-4">
             <div class="stat-box" style="background: var(--brutal-cyan);">
                 <div class="stat-value">{{ r2.reincidentes }}</div>
-                <div class="stat-label text-dark">Reincidentes 2d</div>
+                <div class="stat-label text-dark">
+                    Reincidentes 2d
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 2 dias."></i>
+                </div>
                 <div class="small fw-bold mt-2 text-dark">{{ r2.taxa_reincidencia }}% de {{ r2.visitantes_unicos }} visitantes</div>
             </div>
         </div>
         <div class="col-12 col-md-4">
             <div class="stat-box" style="background: var(--brutal-yellow);">
                 <div class="stat-value">{{ r7.reincidentes }}</div>
-                <div class="stat-label text-dark">Reincidentes 7d</div>
+                <div class="stat-label text-dark">
+                    Reincidentes 7d
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 7 dias."></i>
+                </div>
                 <div class="small fw-bold mt-2 text-dark">{{ r7.taxa_reincidencia }}% de {{ r7.visitantes_unicos }} visitantes</div>
             </div>
         </div>
         <div class="col-12 col-md-4">
             <div class="stat-box" style="background: var(--brutal-pink);">
                 <div class="stat-value text-white">{{ r30.reincidentes }}</div>
-                <div class="stat-label text-white">Reincidentes 30d</div>
+                <div class="stat-label text-white">
+                    Reincidentes 30d
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes dentro dos últimos 30 dias."></i>
+                </div>
                 <div class="small fw-bold mt-2 text-white">{{ r30.taxa_reincidencia }}% de {{ r30.visitantes_unicos }} visitantes</div>
             </div>
         </div>
@@ -70,31 +91,46 @@
         <div class="col-6 col-md-2">
             <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.empresas }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Empresas</small>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Empresas
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de empresas cadastradas na base (tabela empresas)."></i>
+                </small>
             </div>
         </div>
         <div class="col-6 col-md-2">
             <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.rotas }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Rotas</small>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Rotas
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de rotas cadastradas (ativas e inativas) na tabela rotas."></i>
+                </small>
             </div>
         </div>
         <div class="col-6 col-md-2">
             <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.horarios }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">Horários</small>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Horários
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de registros de horários na tabela horarios."></i>
+                </small>
             </div>
         </div>
          <div class="col-6 col-md-3">
             <div class="p-3 border-2 border-dark border bg-success text-white text-center shadow-sm">
                  <div class="h3 fw-bold mb-0 font-monospace">{{ stats.success_7d }}</div>
-                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">Sucessos (7d)</small>
+                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">
+                    Sucessos (7d)
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Execuções de scraping com status success nos últimos 7 dias."></i>
+                </small>
             </div>
         </div>
         <div class="col-12 col-md-3">
              <div class="p-3 border-2 border-dark border {% if stats.errors_7d > 0 %}bg-danger text-white{% else %}bg-light text-muted{% endif %} text-center shadow-sm">
                  <div class="h3 fw-bold mb-0 font-monospace">{{ stats.errors_7d }}</div>
-                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">Erros (7d)</small>
+                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">
+                    Erros (7d)
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Execuções de scraping com status error nos últimos 7 dias."></i>
+                </small>
             </div>
         </div>
     </div>
@@ -373,5 +409,11 @@
             options: brutalChartOptions
         });
     }
+
+    // Tooltips de explicação técnica das métricas
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.forEach(function (tooltipTriggerEl) {
+        new bootstrap.Tooltip(tooltipTriggerEl);
+    });
 </script>
 {% endblock %}
