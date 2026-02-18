@@ -108,6 +108,13 @@
         }
         
         .nav-link-brutal i { width: 24px; text-align: center; margin-right: 8px; }
+        .menu-indicator-badge {
+            min-width: 26px;
+            text-align: center;
+            font-weight: 800;
+            border: 2px solid #000;
+            box-shadow: 2px 2px 0 #000;
+        }
 
         .content-card {
             background: #fff;
@@ -240,17 +247,21 @@
                         <a href="{{ admin_prefix }}/horarios" class="nav-link-brutal {% if 'horarios' in request.url.path and 'eventos' not in request.url.path %}active{% endif %}">
                             <i class="bi bi-pencil-square"></i>Editor de Horários
                         </a>
+                        <a href="{{ admin_prefix }}/mudancas" class="nav-link-brutal {% if 'mudancas' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-journal-check"></i>Revisão de Mudanças
+                        </a>
                         <a href="{{ admin_prefix }}/eventos" class="nav-link-brutal {% if 'eventos' in request.url.path %}active{% endif %}">
                             <i class="bi bi-calendar-event-fill"></i>Horários Especiais
                         </a>
                         <a href="{{ admin_prefix }}/problemas" class="nav-link-brutal {% if 'problemas' in request.url.path %}active{% endif %}">
-                            <i class="bi bi-exclamation-triangle-fill"></i>Reportes
-                            {% if problemas_pendentes_count|default(0) > 0 %}
-                            <span class="badge bg-danger border border-dark text-white float-end">{{ problemas_pendentes_count }}</span>
-                            {% endif %}
+                            <i class="bi bi-exclamation-triangle-fill"></i>Avisos
+                            {% set _avisos = problemas_pendentes_count|default(0) %}
+                            <span id="menu-badge-avisos" class="badge bg-danger text-white float-end menu-indicator-badge" {% if _avisos <= 0 %}style="display:none"{% endif %}>{{ _avisos }}</span>
                         </a>
                         <a href="{{ admin_prefix }}/recados" class="nav-link-brutal {% if 'recados' in request.url.path %}active{% endif %}">
                             <i class="bi bi-envelope-fill"></i>Recados
+                            {% set _recados = recados_nao_lidos_count|default(0) %}
+                            <span id="menu-badge-recados" class="badge bg-warning text-dark float-end menu-indicator-badge" {% if _recados <= 0 %}style="display:none"{% endif %}>{{ _recados }}</span>
                         </a>
                         <a href="{{ admin_prefix }}/logs" class="nav-link-brutal {% if 'logs' in request.url.path %}active{% endif %}">
                             <i class="bi bi-terminal-fill"></i>Logs do Sistema
@@ -263,12 +274,24 @@
                         <i class="bi bi-lightning-charge-fill me-2"></i>Ações Rápidas
                     </div>
                     <div class="p-3">
-                        <button class="btn btn-brutal-yellow w-100 mb-2 text-start" onclick="triggerScraping()">
+                        <button class="btn btn-brutal-yellow w-100 mb-2 text-start" id="btn-trigger-scraping" onclick="triggerScraping()">
                             <i class="bi bi-cloud-download-fill me-2"></i>Forçar Scraping
                         </button>
-                        <button class="btn btn-dark w-100 text-start" onclick="clearCache()">
-                            <i class="bi bi-trash-fill me-2"></i>Limpar Cache
+                        <div class="mb-2">
+                            <label for="quick-empresa-select" class="form-label fw-bold small text-uppercase mb-1">Scraping por empresa</label>
+                            <select id="quick-empresa-select" class="form-select border-2 border-dark fw-bold">
+                                <option value="">Selecione...</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-brutal-outline w-100 mb-2 text-start" id="btn-trigger-scraping-company" onclick="triggerScrapingForSelectedEmpresa()">
+                            <i class="bi bi-building me-2"></i>Executar na Empresa
                         </button>
+                        <a href="{{ admin_prefix }}/mudancas" class="btn btn-brutal-outline w-100 mb-2 text-start">
+                            <i class="bi bi-journal-check me-2"></i>Revisar Mudanças
+                        </a>
+                        <a href="{{ admin_prefix }}/api/logs/export?format=csv&days=7&only_with_changes=1" class="btn btn-dark w-100 text-start">
+                            <i class="bi bi-file-earmark-arrow-down me-2"></i>Exportar Impacto (7d)
+                        </a>
                     </div>
                 </div>
             </div>
@@ -318,22 +341,115 @@
             toast.show();
         }
 
-        async function triggerScraping() {
-            if(!confirm('Isso vai iniciar o processo de scraping em background. Continuar?')) return;
-            
+        async function loadEmpresasForQuickActions() {
+            const select = document.getElementById('quick-empresa-select');
+            if (!select) return;
+
             try {
-                const res = await fetch('{{ admin_prefix }}/api/scraping/trigger', { method: 'POST' });
-                const data = await res.json();
-                showToast('Scraping iniciado! ID: ' + data.job_id);
-            } catch (e) {
-                showToast('Erro ao iniciar scraping', 'error');
+                const res = await fetch('{{ admin_prefix }}/api/empresas/list');
+                const empresas = await res.json();
+                if (!res.ok || !Array.isArray(empresas)) return;
+
+                empresas.forEach((empresa) => {
+                    const option = document.createElement('option');
+                    option.value = String(empresa.id);
+                    option.textContent = empresa.ativa ? empresa.nome : `${empresa.nome} (inativa)`;
+                    select.appendChild(option);
+                });
+            } catch (_) {
+                // Fallback silencioso: ação global continua disponível mesmo sem lista de empresas.
             }
         }
-        
-        async function clearCache() {
-             // Placeholder for cache clearing
-             showToast('Cache limpo com sucesso!');
+
+        function setMenuBadge(elementId, value) {
+            const badge = document.getElementById(elementId);
+            if (!badge) return;
+
+            const count = Number(value || 0);
+            if (count > 0) {
+                badge.textContent = String(count);
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
         }
+
+        async function refreshSidebarIndicators() {
+            try {
+                const res = await fetch('{{ admin_prefix }}/api/sidebar-indicators');
+                if (!res.ok) return;
+                const data = await res.json();
+                setMenuBadge('menu-badge-avisos', data.avisos_pendentes);
+                setMenuBadge('menu-badge-recados', data.recados_nao_lidos);
+            } catch (_) {
+                // Indicadores são auxiliares; falha silenciosa para não quebrar o admin.
+            }
+        }
+
+        async function triggerScraping(empresaId = null) {
+            const isSingleCompany = empresaId !== null && String(empresaId).trim() !== '';
+            const confirmMessage = isSingleCompany
+                ? 'Isso vai iniciar scraping apenas para a empresa selecionada. Continuar?'
+                : 'Isso vai iniciar o processo de scraping em background para todas as empresas. Continuar?';
+
+            if (!confirm(confirmMessage)) return;
+
+            const btn = document.getElementById(isSingleCompany ? 'btn-trigger-scraping-company' : 'btn-trigger-scraping');
+            const oldHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Executando...';
+
+            try {
+                const url = new URL('{{ admin_prefix }}/api/scraping/trigger', window.location.origin);
+                if (isSingleCompany) {
+                    url.searchParams.set('empresa_id', String(empresaId));
+                }
+
+                const res = await fetch(url, { method: 'POST' });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.detail || 'Falha ao iniciar scraping');
+                }
+
+                if (Array.isArray(data.details)) {
+                    showToast(`Scraping finalizado: ${data.success || 0} sucesso(s), ${data.errors || 0} erro(s).`);
+                    return;
+                }
+
+                if (typeof data.success === 'boolean') {
+                    if (data.success) {
+                        showToast(`Scraping da empresa concluído. Rotas: ${data.rotas_updated || 0}, alterações de horários: ${data.horarios_updated || 0}.`);
+                    } else {
+                        showToast(`Scraping da empresa falhou: ${data.error || 'erro desconhecido'}`, 'error');
+                    }
+                    return;
+                }
+
+                showToast('Scraping executado.');
+            } catch (e) {
+                showToast('Erro ao iniciar scraping: ' + (e.message || 'falha desconhecida'), 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        }
+
+        function triggerScrapingForSelectedEmpresa() {
+            const select = document.getElementById('quick-empresa-select');
+            if (!select || !select.value) {
+                showToast('Selecione uma empresa para executar scraping individual.', 'error');
+                return;
+            }
+            triggerScraping(select.value);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadEmpresasForQuickActions();
+            refreshSidebarIndicators();
+        });
+
+        window.refreshSidebarIndicators = refreshSidebarIndicators;
     </script>
     {% block scripts %}{% endblock %}
 </body>

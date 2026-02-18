@@ -1,162 +1,153 @@
 {% extends "admin/base_admin.html" %}
 
+{% block header %}Recados{% endblock %}
+
 {% block content %}
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Recados Recebidos</h1>
+<div class="content-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <div class="bg-black text-white p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                <i class="bi bi-envelope-fill fs-5"></i>
+            </div>
+            <div>
+                <h2 class="h5 fw-bold text-uppercase m-0">Recados Recebidos</h2>
+                <small class="text-muted fw-bold">{{ total_items }} mensagem(ns) da comunidade</small>
+            </div>
+        </div>
+    </div>
 </div>
 
-{% if recados %}
-<div class="table-responsive">
-    <table class="table table-hover align-middle">
-        <thead>
-            <tr>
-                <th scope="col">Remetente</th>
-                <th scope="col">Mensagem</th>
-                <th scope="col" class="text-nowrap">Data/Hora</th>
-                <th scope="col" class="text-end">Ações</th>
-            </tr>
-        </thead>
-        <tbody id="recados-body">
-            {% for recado in recados %}
-            <tr id="recado-{{ recado.id }}" class="align-middle {% if not recado.lido %}table-warning{% endif %}" style="transition: all 0.3s ease;">
-                <td>
-                    <span class="fw-bold">{{ recado.nome }}</span>
-                    {% if recado.email %}
-                    <br><small class="text-muted">{{ recado.email }}</small>
-                    {% endif %}
-                </td>
-                <td>
-                    <div style="max-height: 80px; overflow-y: auto;">
-                        {{ recado.mensagem }}
-                    </div>
-                </td>
-                <td>
-                    <small class="text-muted d-block">{{ recado.created_at.strftime('%d/%m/%Y') }}</small>
-                    <small class="text-muted">{{ recado.created_at.strftime('%H:%M') }}</small>
-                </td>
-                <td class="text-end">
-                    <div class="d-flex gap-2 justify-content-end align-items-center" id="actions-{{ recado.id }}">
-                        {% if not recado.lido %}
-                        <button data-action="mark-read" data-id="{{ recado.id }}" class="btn btn-sm btn-outline-success" title="Marcar Lido">
-                            <i class="bi bi-check-lg"></i> <span class="d-none d-lg-inline">Lido</span>
-                        </button>
-                        {% else %}
-                        <span class="text-success small fw-bold me-2"><i class="bi bi-check-all"></i> Lido</span>
+<div class="content-card p-0" style="overflow: hidden;">
+    <div class="table-responsive">
+        <table class="table table-brutal mb-0">
+            <thead class="bg-black text-white">
+                <tr>
+                    <th>Remetente</th>
+                    <th>Mensagem</th>
+                    <th class="text-nowrap">Data/Hora</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="recados-body">
+                {% for recado in recados %}
+                <tr id="recado-{{ recado.id }}" class="{% if not recado.lido %}table-warning{% endif %}" style="transition: all 0.25s ease;">
+                    <td class="align-middle">
+                        <span class="fw-bold">{{ recado.nome }}</span>
+                        {% if recado.email %}
+                        <br><small class="text-muted">{{ recado.email }}</small>
                         {% endif %}
-                        
-                        <button data-action="delete" data-id="{{ recado.id }}" class="btn btn-sm btn-outline-danger" title="Excluir Recado">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-            {% else %}
-            <tr>
-                <td colspan="4" class="text-center py-5 text-muted">
-                    <i class="bi bi-mailbox fs-1 d-block mb-3"></i>
-                    Nenhum recado encontrado.
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                    </td>
+                    <td class="align-middle">
+                        <div style="max-height: 110px; overflow-y: auto;">
+                            {{ recado.mensagem }}
+                        </div>
+                    </td>
+                    <td class="align-middle">
+                        <span class="fw-bold font-monospace d-block">{{ recado.created_at.strftime('%d/%m/%Y') }}</span>
+                        <small class="text-muted font-monospace">{{ recado.created_at.strftime('%H:%M') }}</small>
+                    </td>
+                    <td class="align-middle text-end">
+                        <div class="d-flex gap-2 justify-content-end align-items-center" id="actions-{{ recado.id }}">
+                            {% if not recado.lido %}
+                            <button data-action="mark-read" data-id="{{ recado.id }}" class="btn btn-sm btn-brutal-outline" title="Marcar como lido">
+                                <i class="bi bi-check-lg"></i> <span class="d-none d-lg-inline">Lido</span>
+                            </button>
+                            {% else %}
+                            <span class="badge bg-success border border-dark rounded-0 text-white"><i class="bi bi-check-all me-1"></i>Lido</span>
+                            {% endif %}
+                            <button data-action="delete" data-id="{{ recado.id }}" class="btn btn-sm btn-danger border-2 border-dark fw-bold" title="Excluir recado">
+                                <i class="bi bi-trash-fill"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="text-center py-5 text-muted">
+                        <i class="bi bi-mailbox fs-1 d-block mb-3"></i>
+                        Nenhum recado recebido ainda.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<!-- Pagination -->
 {% if total_pages > 1 %}
-<nav class="mt-4 d-flex justify-content-center">
-    <ul class="pagination">
-        <li class="page-item {% if page == 1 %}disabled{% endif %}">
-            <a class="page-link" href="?page={{ page - 1 }}">Anterior</a>
-        </li>
-        {% for p in range(1, total_pages + 1) %}
-        <li class="page-item {% if p == page %}active{% endif %}">
-            <a class="page-link" href="?page={{ p }}">{{ p }}</a>
-        </li>
-        {% endfor %}
-        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-            <a class="page-link" href="?page={{ page + 1 }}">Próxima</a>
-        </li>
-    </ul>
-</nav>
-{% endif %}
-
-{% else %}
-<div class="alert alert-info text-center" role="alert">
-    <i class="bi bi-inbox me-2"></i> Nenhum recado recebido ainda.
+<div class="mt-4 d-flex justify-content-center">
+    <nav>
+        <ul class="pagination pagination-md mb-0 gap-1">
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page - 1 }}">Anterior</a>
+            </li>
+            {% for p in range(1, total_pages + 1) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?page={{ p }}">{{ p }}</a>
+            </li>
+            {% endfor %}
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page + 1 }}">Próxima</a>
+            </li>
+        </ul>
+    </nav>
 </div>
 {% endif %}
-
 {% endblock %}
 
 {% block scripts %}
 <script>
-    /**
-     * Marca um recado como lido via AJAX.
-     * Atualiza a linha da tabela sem recarregar a página.
-     */
     async function markAsRead(id) {
         try {
             const res = await fetch(`{{ admin_prefix }}/recados/${id}/ler`, {
                 method: 'POST',
                 headers: { 'Accept': 'application/json' }
             });
-
             if (!res.ok) throw new Error('Erro ao marcar como lido');
 
-            // Atualizar visual da linha
             const row = document.getElementById(`recado-${id}`);
-            if (row) {
-                row.classList.remove('table-warning');
-                row.style.opacity = '0.7';
-                setTimeout(() => { row.style.opacity = '1'; }, 300);
-            }
+            if (row) row.classList.remove('table-warning');
 
-            // Trocar botão por badge "Lido"
             const actions = document.getElementById(`actions-${id}`);
             if (actions) {
-                const btn = actions.querySelector('.btn-outline-success');
+                const btn = actions.querySelector('[data-action="mark-read"]');
                 if (btn) {
-                    btn.outerHTML = '<span class="text-success small fw-bold me-2"><i class="bi bi-check-all"></i> Lido</span>';
+                    btn.outerHTML = '<span class="badge bg-success border border-dark rounded-0 text-white"><i class="bi bi-check-all me-1"></i>Lido</span>';
                 }
             }
-
             showToast('Recado marcado como lido!');
-        } catch (e) {
+            if (typeof window.refreshSidebarIndicators === 'function') {
+                window.refreshSidebarIndicators();
+            }
+        } catch (_) {
             showToast('Erro ao marcar recado como lido', 'error');
         }
     }
 
-    /**
-     * Exclui um recado permanentemente via AJAX.
-     * Remove a linha da tabela com animação.
-     */
     async function deleteRecado(id) {
         if (!confirm('Tem certeza que deseja excluir este recado permanentemente?')) return;
-
         try {
             const res = await fetch(`{{ admin_prefix }}/recados/${id}/excluir`, {
                 method: 'POST',
                 headers: { 'Accept': 'application/json' }
             });
-
             if (!res.ok) throw new Error('Erro ao excluir recado');
 
-            // Remover linha com animação
             const row = document.getElementById(`recado-${id}`);
             if (row) {
                 row.style.opacity = '0';
-                row.style.transform = 'translateX(50px)';
-                setTimeout(() => row.remove(), 300);
+                row.style.transform = 'translateX(40px)';
+                setTimeout(() => row.remove(), 250);
             }
-
             showToast('Recado excluído com sucesso!');
-        } catch (e) {
+            if (typeof window.refreshSidebarIndicators === 'function') {
+                window.refreshSidebarIndicators();
+            }
+        } catch (_) {
             showToast('Erro ao excluir recado', 'error');
         }
     }
 
-    // Event listeners via delegação — evita Jinja2 dentro de onclick
     document.getElementById('recados-body')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action]');
         if (!btn) return;

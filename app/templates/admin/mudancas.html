@@ -1,0 +1,154 @@
+{% extends "admin/base_admin.html" %}
+
+{% block header %}Revisão de Mudanças{% endblock %}
+
+{% block content %}
+<div class="content-card mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold text-uppercase m-0">
+            <i class="bi bi-journal-check me-2"></i>Revisão de Mudanças de Horários
+        </h2>
+        <span class="badge bg-black">{{ total_items }} itens</span>
+    </div>
+
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label fw-bold small text-uppercase">Empresa</label>
+            <select name="empresa_id" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="">Todas</option>
+                {% for empresa in empresas %}
+                <option value="{{ empresa.id }}" {% if current_empresa_id == empresa.id %}selected{% endif %}>{{ empresa.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-bold small text-uppercase">Rota</label>
+            <select name="rota_id" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="">Todas</option>
+                {% for rota in rotas %}
+                <option value="{{ rota.id }}" {% if current_rota_id == rota.id %}selected{% endif %}>{{ rota.numero }} - {{ rota.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-bold small text-uppercase">Tipo</label>
+            <select name="tipo" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="">Todos</option>
+                <option value="adicao" {% if current_tipo == 'adicao' %}selected{% endif %}>Adição</option>
+                <option value="remocao" {% if current_tipo == 'remocao' %}selected{% endif %}>Remoção</option>
+                <option value="alteracao" {% if current_tipo == 'alteracao' %}selected{% endif %}>Alteração</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label fw-bold small text-uppercase">Período</label>
+            <select name="days" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="1" {% if current_days == 1 %}selected{% endif %}>24h</option>
+                <option value="7" {% if current_days == 7 %}selected{% endif %}>7 dias</option>
+                <option value="30" {% if current_days == 30 %}selected{% endif %}>30 dias</option>
+                <option value="90" {% if current_days == 90 %}selected{% endif %}>90 dias</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-brutal w-100"><i class="bi bi-filter me-1"></i>Filtrar</button>
+            <a href="{{ admin_prefix }}/mudancas" class="btn btn-brutal-outline">Limpar</a>
+        </div>
+    </form>
+</div>
+
+<div class="content-card p-0" style="overflow: hidden;">
+    <div class="table-responsive">
+        <table class="table table-brutal mb-0">
+            <thead class="bg-black text-white">
+                <tr>
+                    <th class="text-center">#</th>
+                    <th>Data/Hora</th>
+                    <th>Empresa</th>
+                    <th>Rota</th>
+                    <th>Tipo</th>
+                    <th>Dia</th>
+                    <th>Hora</th>
+                    <th>Detalhes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in mudancas %}
+                <tr>
+                    <td class="text-center fw-bold">{{ m.id }}</td>
+                    <td class="font-monospace">{{ m.data.strftime('%d/%m %H:%M') }}</td>
+                    <td>{{ m.rota.empresa.nome if m.rota and m.rota.empresa else '-' }}</td>
+                    <td>
+                        {% if m.rota %}
+                        <a href="/rota/{{ m.rota.id }}" target="_blank" class="text-decoration-none fw-bold text-dark">
+                            <span class="badge bg-black me-1 rounded-0">{{ m.rota.numero }}</span>{{ m.rota.nome }}
+                        </a>
+                        {% else %}
+                        <span class="text-muted">Rota não encontrada</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if m.tipo == 'adicao' %}
+                        <span class="badge bg-success border border-dark rounded-0">ADIÇÃO</span>
+                        {% elif m.tipo == 'remocao' %}
+                        <span class="badge bg-danger border border-dark rounded-0">REMOÇÃO</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark border border-dark rounded-0">ALTERAÇÃO</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ get_dia_nome(m.dia_semana) if m.dia_semana is not none else '-' }}</td>
+                    <td class="font-monospace">
+                        {% if m.hora_anterior and m.hora_nova and m.hora_anterior != m.hora_nova %}
+                        <span class="text-danger text-decoration-line-through">{{ m.hora_anterior }}</span> → <span class="text-success">{{ m.hora_nova }}</span>
+                        {% elif m.hora_nova %}
+                        <span class="text-success">{{ m.hora_nova }}</span>
+                        {% elif m.hora_anterior %}
+                        <span class="text-danger">{{ m.hora_anterior }}</span>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        {% if m.detalhes %}
+                        <span class="d-inline-block text-truncate" style="max-width: 350px;" title="{{ m.detalhes }}">{{ m.detalhes }}</span>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>
+                        Nenhuma mudança encontrada com os filtros atuais.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if total_pages > 1 %}
+<div class="mt-4 mb-4 d-flex justify-content-center">
+    <nav>
+        <ul class="pagination pagination-md mb-0 gap-1">
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page - 1 }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">Anterior</a>
+            </li>
+            {% for p in range(1, total_pages + 1) %}
+            {% if p <= 3 or p > total_pages - 3 or (p >= page - 1 and p <= page + 1) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?page={{ p }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">{{ p }}</a>
+            </li>
+            {% elif p == 4 or p == total_pages - 3 %}
+            <li class="page-item disabled"><span class="page-link border-0 bg-transparent fw-bold">...</span></li>
+            {% endif %}
+            {% endfor %}
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page + 1 }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">Próximo</a>
+            </li>
+        </ul>
+    </nav>
+</div>
+{% endif %}
+{% endblock %}
+

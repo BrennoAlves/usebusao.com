@@ -14,8 +14,8 @@
                 <i class="bi bi-download me-1"></i>Exportar Dados
             </button>
             <ul class="dropdown-menu shadow-lg border-2 border-dark rounded-0 p-0">
-                <li><a class="dropdown-item fw-bold p-2 border-bottom border-dark" href="{{ admin_prefix }}/api/logs/export?format=json&days=30">JSON (30 dias)</a></li>
-                <li><a class="dropdown-item fw-bold p-2" href="{{ admin_prefix }}/api/logs/export?format=csv&days=30">CSV (30 dias)</a></li>
+                <li><a class="dropdown-item fw-bold p-2 border-bottom border-dark" href="{{ admin_prefix }}/api/logs/export?format=json{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">JSON (filtros atuais)</a></li>
+                <li><a class="dropdown-item fw-bold p-2" href="{{ admin_prefix }}/api/logs/export?format=csv{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">CSV (filtros atuais)</a></li>
             </ul>
         </div>
     </div>
@@ -41,7 +41,33 @@
                 <option value="warning" {% if current_status == 'warning' %}selected{% endif %}>Aviso</option>
             </select>
         </div>
-        <div class="col-md-5 d-flex gap-2">
+        <div class="col-md-2">
+            <label class="form-label fw-bold small text-uppercase">Período</label>
+            <select name="days" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="1" {% if current_days == 1 %}selected{% endif %}>24h</option>
+                <option value="7" {% if current_days == 7 %}selected{% endif %}>7 dias</option>
+                <option value="30" {% if current_days == 30 %}selected{% endif %}>30 dias</option>
+                <option value="90" {% if current_days == 90 %}selected{% endif %}>90 dias</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label fw-bold small text-uppercase">Operação</label>
+            <select name="operacao" class="form-select" style="border: 2px solid #000; font-weight: 600;">
+                <option value="">Todas</option>
+                {% for op in operacoes %}
+                <option value="{{ op }}" {% if current_operacao == op %}selected{% endif %}>{{ op }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-12">
+            <div class="form-check">
+                <input class="form-check-input border-2 border-dark" type="checkbox" value="1" id="filtro-impacto" name="only_with_changes" {% if current_only_with_changes %}checked{% endif %}>
+                <label class="form-check-label fw-bold small text-uppercase" for="filtro-impacto">
+                    Somente execuções com alteração de dados
+                </label>
+            </div>
+        </div>
+        <div class="col-md-12 d-flex gap-2">
             <button type="submit" class="btn btn-brutal">
                 <i class="bi bi-filter me-1"></i>Filtrar
             </button>
@@ -93,7 +119,7 @@
                         {% else %}-{% endif %}
                     </td>
                     <td class="align-middle text-center">
-                       {% if log.rotas_atualizadas or log.horarios_atualizados %}
+                        {% if log.rotas_atualizadas or log.horarios_atualizados %}
                        <span class="badge bg-white text-dark border border-dark rounded-pill" title="Rotas: {{ log.rotas_atualizadas }}, Horários: {{ log.horarios_atualizados }}">
                            R:{{ log.rotas_atualizadas or 0 }} / H:{{ log.horarios_atualizados or 0 }}
                        </span>
@@ -121,13 +147,13 @@
     <nav>
         <ul class="pagination pagination-md mb-0 gap-1">
             <li class="page-item {% if page == 1 %}disabled{% endif %}">
-                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page - 1 }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">Anterior</a>
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page - 1 }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">Anterior</a>
             </li>
 
             {% for p in range(1, total_pages + 1) %}
             {% if p <= 3 or p > total_pages - 3 or (p >= page - 1 and p <= page + 1) %}
             <li class="page-item {% if p == page %}active{% endif %}">
-                <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?page={{ p }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">
+                <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?page={{ p }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">
                     {{ p }}
                 </a>
             </li>
@@ -137,7 +163,7 @@
             {% endfor %}
 
             <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page + 1 }}&empresa_id={{ current_empresa_id or '' }}&status={{ current_status or '' }}">Próximo</a>
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?page={{ page + 1 }}{% if filtros_querystring %}&{{ filtros_querystring }}{% endif %}">Próximo</a>
             </li>
         </ul>
     </nav>

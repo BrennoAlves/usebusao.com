@@ -81,6 +81,16 @@
         transform: translate(-2px, -2px);
         box-shadow: 4px 4px 0 0 #000;
     }
+    .chat-actions {
+        display: none;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem 1rem;
+        background: #fff;
+        border-top: 2px dashed #000;
+    }
+    .chat-actions.show {
+        display: flex;
+    }
 
     /* Editor Specifics */
     .form-select-brutal {
@@ -260,6 +270,14 @@
                 <input type="text" id="chat-input" placeholder="Digite aqui..." autocomplete="off">
                 <button id="btn-chat-send"><i class="bi bi-send-fill"></i></button>
             </div>
+            <div class="chat-actions" id="chat-actions">
+                <button class="btn btn-sm btn-brutal" id="btn-gemini-apply">
+                    <i class="bi bi-check-circle-fill me-1"></i>Aplicar sugestão
+                </button>
+                <button class="btn btn-sm btn-brutal-outline" id="btn-gemini-discard">
+                    <i class="bi bi-x-circle me-1"></i>Descartar
+                </button>
+            </div>
         </div>
     </div>
 
@@ -387,6 +405,7 @@ const tbody = document.getElementById('horarios-tbody');
 const rotaTitle = document.getElementById('rota-title');
 const unsavedBadge = document.getElementById('unsaved-badge');
 const tableSpinner = document.getElementById('table-spinner');
+const chatActions = document.getElementById('chat-actions');
 
 // ============== INIT ==============
 function init() {
@@ -425,6 +444,8 @@ function init() {
         document.getElementById('chat-input').addEventListener('keydown', e => {
             if (e.key === 'Enter') sendGeminiMessage();
         });
+        document.getElementById('btn-gemini-apply').addEventListener('click', applyGeminiSuggestion);
+        document.getElementById('btn-gemini-discard').addEventListener('click', discardGeminiSuggestion);
     }
 
     // Beforeunload warning
@@ -503,6 +524,7 @@ async function loadHorarios() {
         state.pendingGeminiChanges = null;
         state.chatHistory = [];
         updateUnsavedBadge();
+        setGeminiActionsVisible(false);
 
         showEditor();
     } catch (e) {
@@ -524,6 +546,7 @@ function showEditor() {
             '<div class="text-muted text-center py-4">' +
             '<i class="bi bi-chat-dots fs-1 mb-2 d-block"></i>' +
             '<b>Assistente Pronto</b><br>Descreva o que deseja mudar.</div>';
+        setGeminiActionsVisible(false);
     }
 }
 
@@ -707,6 +730,11 @@ function showSpinner(show) {
 
 // ============== SAVE ==============
 async function saveHorarios() {
+    if (state.pendingGeminiChanges) {
+        showToast('Aplique ou descarte a sugestão da IA antes de salvar.', 'warning');
+        return;
+    }
+
     // Validate
     for (const dayType of ['uteis', 'sabado', 'domingo']) {
         for (const item of state.horarios[dayType]) {
@@ -849,20 +877,93 @@ async function confirmImport() {
     }
 }
 
-// Chat functions omitted for brevity, logic remains same but selectors updated if needed
+function setGeminiActionsVisible(visible) {
+    if (!chatActions) return;
+    chatActions.classList.toggle('show', visible);
+}
+
+function normalizeGeminiSchedule(schedule) {
+    const normalizeItems = (items) => {
+        if (!Array.isArray(items)) return [];
+        return items
+            .map(item => ({
+                hora: String(item?.hora || '').trim(),
+                observacao: String(item?.observacao || '').trim(),
+                nota: String(item?.nota || '').trim(),
+            }))
+            .filter(item => /^\d{2}:\d{2}$/.test(item.hora))
+            .sort((a, b) => a.hora.localeCompare(b.hora));
+    };
+
+    return {
+        uteis: normalizeItems(schedule?.uteis),
+        sabado: normalizeItems(schedule?.sabado),
+        domingo: normalizeItems(schedule?.domingo),
+    };
+}
+
 function sendGeminiMessage() {
+    if (!state.rotaId) {
+        showToast('Carregue uma rota antes de usar o assistente.', 'warning');
+        return;
+    }
+
     const input = document.getElementById('chat-input');
     const msg = input.value.trim();
     if(!msg) return;
-    
+
     // Add user message to chat UI
     appendChatMsg(msg, 'user');
     input.value = '';
-    
-    // Simulate Gemini logic (assuming backend handles it)
-    // In real implementation you would fetch to backend here
-    // For now we just place a placeholder or keep existing logic if defined
-    // Assuming backend logic was here or imported
+    state.chatHistory.push({ role: 'user', content: msg });
+
+    const sendBtn = document.getElementById('btn-chat-send');
+    sendBtn.disabled = true;
+    input.disabled = true;
+
+    (async () => {
+        try {
+            const resp = await fetch(`${ADMIN_PREFIX}/api/gemini/horarios-chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: msg,
+                    current_schedule: state.horarios,
+                    history: state.chatHistory,
+                }),
+            });
+
+            let data = {};
+            try {
+                data = await resp.json();
+            } catch (_) {
+                data = {};
+            }
+            if (!resp.ok) {
+                throw new Error(data.detail || 'Falha ao processar mensagem');
+            }
+
+            const explicacao = data.response_text || 'Resposta recebida.';
+            appendChatMsg(explicacao, 'assistant');
+            state.chatHistory.push({ role: 'assistant', content: explicacao });
+
+            if (data.modified_schedule) {
+                state.pendingGeminiChanges = normalizeGeminiSchedule(data.modified_schedule);
+                renderTable();
+                setGeminiActionsVisible(true);
+                showToast('Sugestão pronta. Revise e clique em "Aplicar sugestão".');
+            } else {
+                setGeminiActionsVisible(false);
+            }
+        } catch (e) {
+            appendChatMsg(`Erro: ${e.message || 'falha inesperada'}`, 'assistant');
+            showToast('Erro ao consultar assistente', 'error');
+        } finally {
+            sendBtn.disabled = false;
+            input.disabled = false;
+            input.focus();
+        }
+    })();
 }
 
 function appendChatMsg(text, type) {
@@ -871,6 +972,24 @@ function appendChatMsg(text, type) {
     div.textContent = text;
     document.getElementById('chat-messages').appendChild(div);
     document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
+}
+
+function applyGeminiSuggestion() {
+    if (!state.pendingGeminiChanges) return;
+    state.horarios = JSON.parse(JSON.stringify(state.pendingGeminiChanges));
+    state.pendingGeminiChanges = null;
+    setGeminiActionsVisible(false);
+    markUnsaved();
+    renderTable();
+    appendChatMsg('Sugestão aplicada no editor. Revise e salve quando terminar.', 'assistant');
+}
+
+function discardGeminiSuggestion() {
+    if (!state.pendingGeminiChanges) return;
+    state.pendingGeminiChanges = null;
+    setGeminiActionsVisible(false);
+    renderTable();
+    appendChatMsg('Sugestão descartada. Envie uma nova instrução quando quiser.', 'assistant');
 }
 
 // Call init
