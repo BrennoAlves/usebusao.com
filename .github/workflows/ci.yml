@@ -83,8 +83,10 @@ jobs:
           import asyncio
           from httpx import ASGITransport, AsyncClient
           from app.main import app
+          from app.database import init_db, close_db
 
           async def main():
+              await init_db()
               async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                   health = await c.get("/health")
                   root = await c.get("/")
@@ -93,6 +95,7 @@ jobs:
                   if root.status_code != 200:
                       raise SystemExit(f"/ inválido: {root.status_code}")
                   print("smoke-ok")
+              await close_db()
 
           asyncio.run(main())
           PY

@@ -19,8 +19,25 @@ def test_looks_raw_detecta_texto_bruto():
 
 
 @pytest.mark.asyncio
-async def test_scrape_empresa_retorna_erro_quando_empresa_nao_existe():
+async def test_scrape_empresa_retorna_erro_quando_empresa_nao_existe(monkeypatch):
     service = ScraperService()
+
+    class _FakeResult:
+        def scalar_one_or_none(self):
+            return None
+
+    class _FakeSession:
+        async def execute(self, _query):
+            return _FakeResult()
+
+    class _SessionCtx:
+        async def __aenter__(self):
+            return _FakeSession()
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    monkeypatch.setattr("app.services.scraper_service.AsyncSessionLocal", lambda: _SessionCtx())
     result = await service.scrape_empresa(999999)
     assert result["success"] is False
     assert result["error"] == "Empresa not found"
