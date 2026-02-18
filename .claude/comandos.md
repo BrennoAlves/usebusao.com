@@ -32,6 +32,15 @@
 # Testes de integração apenas
 .venv/bin/pytest tests/integration/ -v
 
+# Gate bloqueante do deploy (sem live scraper)
+.venv/bin/pytest tests/unit tests/integration -m "not live_scraper" --cov=app --cov-report=term-missing
+
+# Testes live dos scrapers (não bloqueantes no deploy diário)
+.venv/bin/pytest tests/integration/scrapers -m "live_scraper" -v
+
+# Runner opcional
+.venv/bin/python -m scripts.ops.run_test_suite --scope gate
+
 # Com relatório de cobertura
 .venv/bin/pytest tests/ --cov=app --cov-report=term-missing
 
@@ -42,7 +51,7 @@
 .venv/bin/pytest tests/ -k "test_compound_header" -v
 ```
 
-**Quando usar:** Sempre antes de fazer commit ou deploy. Os testes validam scrapers, tipos, constantes e sanidade da API.
+**Quando usar:** Sempre antes de deploy. Para decisão de liberação de produção, use o comando do **gate bloqueante**.
 
 ---
 
@@ -170,14 +179,25 @@ Cada empresa precisa ser cadastrada no banco antes do primeiro scraping.
 ## 🚢 Deploy
 
 ```bash
-# Pipeline completo: testes locais → git push → deploy remoto → smoke tests
-python scripts/ops/deploy.py
+# Fluxo recomendado em produção (manual SSH com trava automática)
+cd ~/horariobus
+.venv/bin/python -m scripts.ops.safe_pull_deploy
+
+# Ver último bloqueio/erro/rollback
+.venv/bin/python -m scripts.ops.safe_pull_deploy --status
+
+# Dry-run (valida checks, sem aplicar)
+.venv/bin/python -m scripts.ops.safe_pull_deploy --dry-run
 ```
 
 **O que faz:**
-1. Roda `pytest tests/` localmente — aborta se falhar
-2. Executa `git push` — aborta se falhar
-3. SSH no servidor: `git pull` → `pip install -r requirements.txt` → `systemctl restart usebusao` → smoke tests
+1. `git fetch origin` e resolve SHA de `origin/main`
+2. Consulta checks do GitHub para o SHA alvo (check obrigatório `tests-unit-integration`)
+3. Se checks não estiverem green, **bloqueia** o deploy
+4. Faz backup SQLite
+5. `git pull --ff-only` + `alembic upgrade head`
+6. Reinicia serviço e roda smoke checks (`/health`, `/`, `/adoado/login`)
+7. Em falha pós-deploy, executa rollback automático (código + banco + restart)
 
 **Pré-requisito:** Ter o SSH host `usebusao` configurado em `~/.ssh/config`.
 

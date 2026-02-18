@@ -26,7 +26,7 @@ Sistema web de consulta de horários de ônibus com scraping automático. Atende
 | Scraping | **Playwright** + **pdfplumber** / **PyMuPDF** | Headless Chromium |
 | AI | **Google Gemini** (`gemini-2.0-flash`) | Editor de horários via chat |
 | Scheduler | **APScheduler** (async) | Scraping diário automático |
-| Testes | **Pytest** + **pytest-asyncio** | 62 testes atualmente |
+| Testes | **Pytest** + **pytest-asyncio** | suíte unit + integration + smoke + e2e_admin + live_scraper |
 | Config | **Pydantic Settings** + `.env` | `app/config.py` |
 
 ---
@@ -91,7 +91,7 @@ horariobus/
 ├── scripts/
 │   ├── seeding/               # Carga inicial de empresas no banco
 │   ├── manual_scrapers/       # Scraping individual por empresa
-│   ├── ops/                   # deploy.py, run_scraping.py, usebusao.service
+│   ├── ops/                   # safe_pull_deploy.py, deploy.py (legado), run_scraping.py, usebusao.service
 │   ├── maintenance/           # cleanup_routes, clear_changes, reprocess_observations
 │   └── verification/          # Validação de dados (verify_routes, dump_dkn, etc)
 │
@@ -206,7 +206,8 @@ Todos executados da raiz com `.venv/bin/python -m scripts.<pasta>.<script>`.
 | `seeding/seed_*` | Primeiro setup ou pós-reset do banco |
 | `manual_scrapers/run_*` | Popular banco do zero para uma empresa |
 | `ops/run_scraping` | Testar fluxo automático de scraping |
-| `ops/deploy.py` | Deploy completo (testes → push → deploy remoto) |
+| `ops/safe_pull_deploy.py` | Deploy seguro por pull manual com trava de CI + rollback automático |
+| `ops/deploy.py` | Fluxo legado automatizado (usa safe_pull_deploy no servidor) |
 | `maintenance/cleanup_routes` | Após scraping criar rotas sem horários |
 | `maintenance/clear_changes` | Resetar alertas de "horário alterado" |
 | `maintenance/reprocess_observations` | Limpar observações com HTML/lixo |
@@ -222,9 +223,9 @@ Todos executados da raiz com `.venv/bin/python -m scripts.<pasta>.<script>`.
 .venv/bin/pytest tests/ -v
 ```
 
-- **62 testes** cobrindo: scrapers (PDF parsing), constantes, types, API
+- Testes com marcadores: `integration`, `smoke`, `e2e_admin`, `live_scraper`
 - Rodar **sempre** antes de commit ou deploy
-- O `deploy.py` já roda testes automaticamente como primeira etapa
+- O gate de deploy usa `pytest tests/unit tests/integration -m "not live_scraper"`
 
 ---
 

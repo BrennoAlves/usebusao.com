@@ -1,0 +1,254 @@
+"""Testes de fluxo das páginas públicas."""
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+
+import pytest
+from sqlalchemy import select, func
+
+from app.models import Recado
+from tests.factories import (
+    make_empresa,
+    make_evento,
+    make_horario,
+    make_horario_especial,
+    make_rota,
+)
+
+
+@pytest.mark.integration
+@pytest.mark.smoke
+@pytest.mark.asyncio
+async def test_home_sem_evento_renderiza_rotas(app_client, integration_db_session):
+    """Home deve renderizar normalmente mesmo sem evento ativo."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Home", slug="empresa-home")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="120",
+        nome="Centro / Colônia",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(7, 30))
+
+    response = await app_client.get("/")
+    assert response.status_code == 200
+    assert "120" in response.text
+    assert "Centro / Colônia" in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_home_evento_pre_inicio_aparece_com_alerta(app_client, integration_db_session):
+    """Evento dentro da janela de 24h antes do início deve aparecer como pré-evento na home."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Pré", slug="empresa-pre")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="130",
+        nome="Linha Pré Evento",
+        origem="Terminal",
+        destino="Bairro",
+    )
+
+    amanha = date.today() + timedelta(days=1)
+    evento = await make_evento(
+        integration_db_session,
+        nome="Carnaval Teste Pré",
+        tema="carnaval",
+        data_inicio=amanha,
+        data_fim=amanha + timedelta(days=2),
+        ativo=True,
+    )
+    await make_horario_especial(
+        integration_db_session,
+        evento_id=evento.id,
+        rota_id=rota.id,
+        hora=time(6, 50),
+        observacao=f"Saída {rota.origem}",
+    )
+
+    response = await app_client.get("/")
+    assert response.status_code == 200
+    assert "Carnaval Teste Pré" in response.text
+    assert "começa em" in response.text
+    assert amanha.strftime("%d/%m/%Y") in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_home_evento_ativo_aparece_com_alerta_ativo(app_client, integration_db_session):
+    """Evento ativo deve aparecer com mensagem de impacto na home."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Ativa", slug="empresa-ativa")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="131",
+        nome="Linha Evento Ativo",
+        origem="Centro",
+        destino="Parque",
+    )
+
+    hoje = date.today()
+    evento = await make_evento(
+        integration_db_session,
+        nome="Carnaval Teste Ativo",
+        tema="carnaval",
+        data_inicio=hoje - timedelta(days=1),
+        data_fim=hoje + timedelta(days=1),
+        ativo=True,
+    )
+    await make_horario_especial(
+        integration_db_session,
+        evento_id=evento.id,
+        rota_id=rota.id,
+        hora=time(8, 15),
+        observacao=f"Saída {rota.origem}",
+    )
+
+    response = await app_client.get("/")
+    assert response.status_code == 200
+    assert "Carnaval Teste Ativo" in response.text
+    assert "Estamos com" in response.text
+    assert "ajuste temporário de horários" in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_rota_exibe_quadro_de_horario_especial(app_client, integration_db_session):
+    """Página da rota deve exibir quadro especial quando evento está ativo/pré-ativo."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Rota", slug="empresa-rota")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="140",
+        nome="Linha Especial",
+        origem="Rodoviária",
+        destino="Centro",
+        observacoes="PR: Passa no Parque Real",
+    )
+    await make_horario(
+        integration_db_session,
+        rota_id=rota.id,
+        dia_semana=0,
+        hora=time(6, 0),
+        observacao=f"Saída {rota.origem}",
+    )
+
+    hoje = date.today()
+    evento = await make_evento(
+        integration_db_session,
+        nome="Evento da Rota",
+        tema="carnaval",
+        data_inicio=hoje,
+        data_fim=hoje + timedelta(days=1),
+        ativo=True,
+    )
+    await make_horario_especial(
+        integration_db_session,
+        evento_id=evento.id,
+        rota_id=rota.id,
+        hora=time(7, 10),
+        observacao=f"Saída {rota.origem}",
+        nota="PR",
+    )
+
+    response = await app_client.get(f"/rota/{rota.id}")
+    assert response.status_code == 200
+    assert "Horário Especial" in response.text
+    assert "Evento da Rota" in response.text
+    assert "07:10" in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_honeypot_nao_persiste_recado(app_client, integration_db_session):
+    """Se honeypot vier preenchido, app responde sucesso sem gravar recado."""
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "Bot",
+            "email": "bot@example.com",
+            "mensagem": "Spam",
+            "honeypot_field": "preenchido",
+            "is_human": "true",
+        },
+    )
+    assert response.status_code == 200
+    assert "Mensagem enviada com sucesso! (H)" in response.text
+
+    total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
+    assert total == 0
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_sem_checkbox_humano_bloqueia_envio(app_client, integration_db_session):
+    """Contato sem confirmação humana deve retornar erro e não persistir."""
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "Usuário",
+            "email": "u@example.com",
+            "mensagem": "Mensagem válida",
+            "honeypot_field": "",
+        },
+    )
+    assert response.status_code == 200
+    assert "confirme que você é humano" in response.text
+
+    total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
+    assert total == 0
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_session):
+    """Segundo envio no intervalo deve ser bloqueado pelo rate limit."""
+    payload = {
+        "nome": "Usuário Real",
+        "email": "real@example.com",
+        "mensagem": "Primeira mensagem",
+        "honeypot_field": "",
+        "is_human": "true",
+    }
+    first = await app_client.post("/contato", data=payload)
+    assert first.status_code == 200
+    assert "Mensagem enviada!" in first.text
+
+    second = await app_client.post(
+        "/contato",
+        data={**payload, "mensagem": "Segunda tentativa rápida"},
+    )
+    assert second.status_code == 200
+    assert "já enviou uma mensagem recentemente" in second.text
+
+    total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
+    assert total == 1
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_session):
+    """Páginas /empresa/{slug} e /rotas devem renderizar com dados."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Pública", slug="empresa-publica")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="150",
+        nome="Linha Pública",
+    )
+    await make_horario(
+        integration_db_session,
+        rota_id=rota.id,
+        dia_semana=2,
+        hora=time(10, 40),
+        observacao="Saída Centro",
+    )
+
+    page_empresa = await app_client.get(f"/empresa/{empresa.slug}")
+    assert page_empresa.status_code == 200
+    assert "Linha Pública" in page_empresa.text
+
+    page_rotas = await app_client.get("/rotas")
+    assert page_rotas.status_code == 200
+    assert "150" in page_rotas.text

@@ -1,6 +1,35 @@
-from datetime import date
+from datetime import date, datetime
+
+import pytest
 
 from app.services.estatisticas import EstatisticasService
+from tests.factories import make_acesso
+
+
+@pytest.mark.asyncio
+async def test_get_estatisticas_gerais_respeita_inicio_do_dia_sp(db_session, monkeypatch):
+    """
+    acessos_hoje deve considerar início do dia em São Paulo (UTC-3),
+    não meia-noite UTC.
+    """
+    fixed_now_sp = datetime(2026, 2, 17, 10, 0, tzinfo=EstatisticasService.TZ_SAO_PAULO)
+    monkeypatch.setattr(
+        EstatisticasService,
+        "_now_sp",
+        classmethod(lambda cls: fixed_now_sp),
+    )
+
+    # 02:59 UTC -> 23:59 do dia anterior em SP (não conta em hoje)
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 2, 59), ip_hash="ip-a")
+    # 03:01 UTC -> 00:01 do dia corrente em SP (conta em hoje)
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 3, 1), ip_hash="ip-b")
+
+    service = EstatisticasService(db_session)
+    stats = await service.get_estatisticas_gerais()
+
+    assert stats["total_acessos"] == 2
+    assert stats["acessos_hoje"] == 1
+    assert stats["visitantes_unicos_hoje"] == 1
 
 
 def test_normalizar_origem_valida():

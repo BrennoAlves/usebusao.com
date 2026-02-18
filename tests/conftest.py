@@ -1,10 +1,18 @@
 """Pytest configuration and fixtures for UseBusao tests."""
+import os
 import asyncio
 from typing import AsyncGenerator
 
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
+
+# Garante ambiente previsível para toda suíte.
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
+os.environ.setdefault("IP_HASH_SALT", "tests-only-salt")
+
+# Carrega fixtures de integração com app isolado.
+pytest_plugins = ("tests.fixtures.app_client",)
 
 from app.database import Base
 

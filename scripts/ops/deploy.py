@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
+"""Deploy automatizado legado (recomendado usar safe_pull_deploy no servidor)."""
 import subprocess
 import sys
-import time
 
 # --- CONFIGURAÇÃO ---
 SSH_HOST = "usebusao"
 REMOTE_DIR = "~/horariobus" # Ajuste se necessário, assumindo padrão
-REMOTE_VENV = ".venv/bin/activate" # Assumindo venv padrão
-RESTART_COMMAND = "sudo systemctl restart usebusao" # Ajuste conforme seu setup real (systemd, pm2, docker)
-# Se não usar systemd, talvez: "pkill -f uvicorn && nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 &"
+REMOTE_VENV = ".venv/bin/activate"
 
 def run_command(command, cwd=None, shell=True, env=None):
     """Executa um comando no terminal e retorna sucesso/falha."""
@@ -30,8 +28,7 @@ def run_command(command, cwd=None, shell=True, env=None):
 
 def run_local_tests():
     print("\n🧪 --- 1. Rodando Testes Locais ---")
-    # Usa o python do venv local se existir, senão o do sistema
-    cmd = ".venv/bin/pytest tests" 
+    cmd = '.venv/bin/pytest tests/unit tests/integration -m "not live_scraper"'
     if not run_command(cmd):
         print("❌ Testes locais falharam! Abortando deploy.")
         sys.exit(1)
@@ -46,20 +43,11 @@ def git_push():
 
 def deploy_remote():
     print(f"\n🚀 --- 3. Deploy Remoto em {SSH_HOST} ---")
-    
-    # Comandos para rodar no servidor
-    # 1. Pull
-    # 2. Install requirements (opcional, mas bom garantir)
-    # 3. Restart
-    # 4. Test (Sanity check simples via curl local no server ou pytest remoto)
-    
+
     remote_cmds = [
         f"cd {REMOTE_DIR}",
-        "git pull",
-        f"source {REMOTE_VENV} && pip install -r requirements.txt", # Garante deps novas
-        RESTART_COMMAND,
-        "sleep 5", # Espera servidor subir
-        f"source {REMOTE_VENV} && pytest tests/test_api_sanity.py" # Roda testes leves lá
+        f"source {REMOTE_VENV}",
+        "python -m scripts.ops.safe_pull_deploy"
     ]
     
     full_remote_cmd = " && ".join(remote_cmds)
@@ -75,15 +63,11 @@ def deploy_remote():
 def main():
     print("🚀 Iniciando Script de Deploy Automatizado")
     print("------------------------------------------")
-    
-    # Validações prévias
-    # O usuário já deve ter feito commit. Vamos checar se tem algo staged nao commitado?
-    # Não, o usuário disse que já faz o commit.
-    
+
     run_local_tests()
     git_push()
     deploy_remote()
-    
+
     print("\n🎉 SUCCESSO! Deploy finalizado.")
 
 if __name__ == "__main__":

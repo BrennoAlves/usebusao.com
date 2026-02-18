@@ -24,6 +24,7 @@ from app.scrapers.delrei import DelReiScraper
 
 
 @pytest.mark.integration
+@pytest.mark.live_scraper
 @pytest.mark.asyncio
 async def test_delrei_scraper():
     """Test the Del Rei scraper can fetch routes and schedules."""

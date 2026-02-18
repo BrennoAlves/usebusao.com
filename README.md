@@ -109,12 +109,45 @@ O **UseBusão** é uma plataforma mobile-first para consulta de horários de tra
 O projeto possui uma suíte de testes robusta (Unitários e Integração).
 
 ```bash
-# Rodar todos os testes
-pytest
+# Suite completa
+.venv/bin/pytest tests/ -v
 
-# Rodar apenas testes unitários
-pytest tests/unit/
+# Gate de deploy (bloqueante): unit + integração, sem live scraper
+.venv/bin/pytest tests/unit tests/integration -m "not live_scraper" --cov=app --cov-report=term-missing
+
+# Só live scrapers (não bloqueante)
+.venv/bin/pytest tests/integration/scrapers -m "live_scraper" -v
+
+# Runner opcional
+.venv/bin/python -m scripts.ops.run_test_suite --scope gate
 ```
+
+Marcadores principais:
+- `integration`: testes de integração
+- `smoke`: checks rápidos de sanidade
+- `e2e_admin`: fluxos ponta-a-ponta do painel
+- `live_scraper`: depende de rede/site externo (não bloqueia deploy diário)
+
+---
+
+## 🔄 CI/CD (com trava de deploy)
+
+- Workflow bloqueante: `.github/workflows/ci.yml`
+  - Job `tests-unit-integration` (check obrigatório)
+  - Job `quality-smoke`
+- Workflow não bloqueante: `.github/workflows/live-scrapers-nightly.yml`
+  - Execução diária dos scrapers live
+
+Fluxo operacional:
+1. `git push`
+2. Aguardar checks verdes no GitHub
+3. SSH no servidor e rodar:
+   ```bash
+   cd ~/horariobus
+   .venv/bin/python -m scripts.ops.safe_pull_deploy
+   ```
+
+O script `safe_pull_deploy` bloqueia deploy se CI não estiver green, faz backup SQLite, aplica migrações, executa smoke checks e realiza rollback automático em falha.
 
 ---
 
@@ -199,7 +232,8 @@ horariobus/
 │   │       ├── logs.html        #     Logs de execução
 │   │       ├── problemas.html   #     Problemas reportados
 │   │       ├── recados.html     #     Mensagens recebidas
-│   │       ├── controles.html   #     Controles de empresa/rota
+│   │       ├── mudancas.html    #     Revisão de mudanças
+│   │       ├── eventos*.html    #     Horários especiais por evento
 │   │       └── cartaz.html      #     Gerador de cartaz
 │   │
 │   └── static/                  # Assets estáticos
@@ -216,7 +250,7 @@ horariobus/
 │   ├── seeding/                 #   Popular banco (seed_delrei, seed_dkn, seed_edilson)
 │   ├── manual_scrapers/         #   Executar scrapers manualmente
 │   ├── maintenance/             #   Limpeza e reprocessamento
-│   ├── ops/                     #   Deploy, scraping produção, systemd
+│   ├── ops/                     #   Deploy seguro, scraping produção, systemd
 │   └── verification/            #   Verificação de dados e rotas
 │
 ├── tests/                       # Testes automatizados
@@ -233,4 +267,3 @@ horariobus/
 - **Rate Limiting**: Proteção contra DDOS (limite por IP).
 - **Privacidade**: IPs de acesso são armazenados como **Hash com Salt** (LGPD Friendly).
 - **Auth**: Painel Admin protegido por autenticação via Cookie Seguro.
-

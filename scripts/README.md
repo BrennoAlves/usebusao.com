@@ -6,7 +6,9 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
 
 - **ops/**: Scripts operacionais e de deploy.
   - `run_scraping.py`: Executa o scrap completo de todas as empresas cadastradas.
-  - `deploy.py`: Automação de deploy para produção.
+  - `safe_pull_deploy.py`: Deploy seguro por pull manual (trava CI + backup + rollback).
+  - `run_test_suite.py`: Runner de testes por escopo (`gate`, `all`, `live`).
+  - `deploy.py`: Script legado de automação (encaminha para o fluxo seguro no servidor).
 
 - **seeding/**: Scripts para popular o banco inicialmente.
   - `seed_delrei.py`: Cadastra a empresa Viação Del Rei.
@@ -26,8 +28,6 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
 - **maintenance/**: Scripts de manutenção de banco de dados.
   - `cleanup_routes.py`: Desativa rotas vazias.
 
-- **temp_tests/**: Testes temporários e rascunhos de desenvolvimento.
-
 ## Como Executar
 
 A maioria dos scripts deve ser executada como módulo Python a partir da raiz do projeto para garantir que os imports funcionem:
@@ -40,5 +40,11 @@ python -m scripts.seeding.seed_delrei
 python -m scripts.manual_scrapers.run_delrei
 
 # Exemplo: Deploy
-python -m scripts.ops.deploy
+python -m scripts.ops.safe_pull_deploy
+
+# Exemplo: Ver último status de deploy seguro
+python -m scripts.ops.safe_pull_deploy --status
+
+# Exemplo: Gate de testes local
+python -m scripts.ops.run_test_suite --scope gate
 ```
