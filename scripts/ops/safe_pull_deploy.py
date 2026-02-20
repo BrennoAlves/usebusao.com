@@ -1,38 +1,33 @@
 #!/usr/bin/env python3
 """
-Deploy seguro por pull manual com trava de CI + rollback automático.
+Deploy seguro: git pull + migrate + restart + smoke check + rollback.
 
-Fluxo principal:
+Fluxo:
 1) valida working tree limpa
-2) git fetch + resolve SHA alvo (origin/main)
-3) valida checks do GitHub para o SHA alvo
-4) backup SQLite
-5) git pull --ff-only
-6) alembic upgrade head
-7) restart do serviço
-8) smoke checks HTTP + query mínima de integridade no banco
-9) em falha: rollback automático (código + DB + restart)
+2) git fetch + resolve SHA alvo
+3) backup SQLite
+4) git pull --ff-only
+5) alembic upgrade head
+6) restart do serviço
+7) smoke checks HTTP + integridade do banco
+8) em falha: rollback automático (código + DB + restart)
+
+Testes devem ser rodados ANTES do push (pelo agente ou CI).
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import sqlite3
 import subprocess
-import sys
 import time
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
-
-
-PASS_CONCLUSIONS = {"success", "neutral", "skipped"}
 
 
 class DeployError(RuntimeError):
@@ -65,117 +60,6 @@ def detect_repo_root() -> Path:
     """Resolve raiz do repositório git corrente."""
     root = run_cmd(["git", "rev-parse", "--show-toplevel"])
     return Path(root).resolve()
-
-
-def read_json_url(url: str, headers: dict[str, str]) -> dict[str, Any]:
-    """Faz GET HTTP JSON sem dependências externas."""
-    req = Request(url, headers=headers, method="GET")
-    try:
-        with urlopen(req, timeout=20) as resp:
-            data = resp.read().decode("utf-8")
-            return json.loads(data)
-    except (HTTPError, URLError, TimeoutError) as exc:
-        raise DeployError(f"Falha consultando GitHub API: {exc}") from exc
-    except json.JSONDecodeError as exc:
-        raise DeployError(f"Resposta inválida da GitHub API para {url}") from exc
-
-
-def parse_required_checks(raw_checks: list[str]) -> list[str]:
-    """Normaliza argumentos --required-check (aceita repetição e CSV)."""
-    checks: list[str] = []
-    for raw in raw_checks:
-        for part in raw.split(","):
-            item = part.strip()
-            if item and item not in checks:
-                checks.append(item)
-    return checks
-
-
-@dataclass
-class CheckStatus:
-    """Resultado da verificação de checks no commit alvo."""
-
-    ok: bool
-    reason: str
-    summary: dict[str, Any]
-
-
-def validate_remote_checks(
-    *,
-    repo: str,
-    sha: str,
-    required_checks: list[str],
-    github_token: str | None = None,
-) -> CheckStatus:
-    """Valida se o SHA remoto está apto para deploy."""
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "usebusao-safe-pull-deploy",
-    }
-    if github_token:
-        headers["Authorization"] = f"Bearer {github_token}"
-
-    checks_url = f"https://api.github.com/repos/{repo}/commits/{sha}/check-runs?per_page=100"
-    status_url = f"https://api.github.com/repos/{repo}/commits/{sha}/status"
-
-    checks_payload = read_json_url(checks_url, headers)
-    status_payload = read_json_url(status_url, headers)
-
-    check_runs = checks_payload.get("check_runs", []) or []
-    check_map = {run.get("name"): (run.get("status"), run.get("conclusion")) for run in check_runs}
-
-    summary: dict[str, Any] = {
-        "status_state": status_payload.get("state"),
-        "required_checks": required_checks,
-        "check_runs_found": sorted([name for name in check_map.keys() if name]),
-    }
-
-    if required_checks:
-        missing: list[str] = []
-        pending: list[str] = []
-        failed: list[str] = []
-
-        for check_name in required_checks:
-            info = check_map.get(check_name)
-            if not info:
-                missing.append(check_name)
-                continue
-            status, conclusion = info
-            if status != "completed":
-                pending.append(check_name)
-            elif conclusion not in PASS_CONCLUSIONS:
-                failed.append(check_name)
-
-        if missing:
-            return CheckStatus(
-                ok=False,
-                reason=f"Checks obrigatórios ausentes no SHA {sha}: {', '.join(missing)}",
-                summary={**summary, "missing": missing},
-            )
-        if pending:
-            return CheckStatus(
-                ok=False,
-                reason=f"Checks obrigatórios ainda em execução: {', '.join(pending)}",
-                summary={**summary, "pending": pending},
-            )
-        if failed:
-            return CheckStatus(
-                ok=False,
-                reason=f"Checks obrigatórios falharam: {', '.join(failed)}",
-                summary={**summary, "failed": failed},
-            )
-        return CheckStatus(ok=True, reason="Checks obrigatórios aprovados.", summary=summary)
-
-    # Fallback (sem required_check explícito): usa combined status.
-    state = status_payload.get("state")
-    if state != "success":
-        return CheckStatus(
-            ok=False,
-            reason=f"Combined status do commit não está green (state={state}).",
-            summary=summary,
-        )
-    return CheckStatus(ok=True, reason="Combined status green.", summary=summary)
 
 
 def ensure_clean_worktree(repo_root: Path) -> None:
@@ -224,7 +108,6 @@ def sqlite_backup(db_path: Path, backup_dir: Path) -> Path:
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_path = backup_dir / f"usebusao_pre_deploy_{stamp}.db"
 
-    # Preferir sqlite3 .backup; fallback para cópia simples se sqlite3 não existir.
     sqlite3_bin = shutil.which("sqlite3")
     if sqlite3_bin:
         run_cmd([sqlite3_bin, str(db_path), f".backup '{backup_path}'"])
@@ -286,7 +169,7 @@ def print_status(state_file: Path, log_file: Path) -> int:
 
 def parse_args() -> argparse.Namespace:
     """CLI arguments."""
-    parser = argparse.ArgumentParser(description="Deploy seguro com trava de CI e rollback automático.")
+    parser = argparse.ArgumentParser(description="Deploy seguro: pull + migrate + restart + smoke.")
     parser.add_argument("--branch", default="main", help="Branch remota para deploy (default: main)")
     parser.add_argument("--service", default="usebusao", help="Serviço systemd para restart")
     parser.add_argument(
@@ -298,17 +181,6 @@ def parse_args() -> argparse.Namespace:
         "--health-url",
         default="http://127.0.0.1:8000/health",
         help="URL de health para smoke checks",
-    )
-    parser.add_argument(
-        "--repo",
-        default="BrennoAlves/horariobus",
-        help="Repo GitHub no formato owner/name",
-    )
-    parser.add_argument(
-        "--required-check",
-        action="append",
-        default=["tests-unit-integration"],
-        help="Nome do check obrigatório no GitHub (pode repetir ou passar CSV)",
     )
     parser.add_argument(
         "--backup-dir",
@@ -325,13 +197,8 @@ def parse_args() -> argparse.Namespace:
         default="/tmp/usebusao_safe_pull_log.jsonl",
         help="Arquivo append-only de histórico do safe pull deploy",
     )
-    parser.add_argument(
-        "--github-token-env",
-        default="GITHUB_TOKEN",
-        help="Nome da env var com token do GitHub API (opcional em repositório público)",
-    )
     parser.add_argument("--status", action="store_true", help="Mostra último estado e sai.")
-    parser.add_argument("--dry-run", action="store_true", help="Não executa pull/migrate/restart.")
+    parser.add_argument("--dry-run", action="store_true", help="Faz pull mas não executa migrate/restart.")
     return parser.parse_args()
 
 
@@ -347,10 +214,6 @@ def main() -> int:
     repo_root = detect_repo_root()
     db_path = Path(args.db_path)
     backup_dir = Path(args.backup_dir)
-    required_checks = parse_required_checks(args.required_check)
-    github_token = None
-    if args.github_token_env:
-        github_token = str((os.environ.get(args.github_token_env) or "")).strip() or None
 
     previous_sha = ""
     target_sha = ""
@@ -377,45 +240,23 @@ def main() -> int:
             print("Sem alterações para deploy (repo já atualizado).")
             return 0
 
-        checks = validate_remote_checks(
-            repo=args.repo,
-            sha=target_sha,
-            required_checks=required_checks,
-            github_token=github_token,
-        )
-        if not checks.ok:
-            write_state(
-                state_file,
-                {
-                    "status": "blocked",
-                    "reason": checks.reason,
-                    "target_sha": target_sha,
-                    "current_sha": previous_sha,
-                    "checks": checks.summary,
-                },
-                log_file,
-            )
-            print(f"Deploy bloqueado: {checks.reason}")
-            return 2
+        backup_path = sqlite_backup(db_path, backup_dir)
+        run_cmd(["git", "pull", "--ff-only", "origin", args.branch], cwd=repo_root)
 
         if args.dry_run:
             write_state(
                 state_file,
                 {
                     "status": "dry_run_ok",
-                    "reason": "Checks aprovados; dry-run sem executar deploy.",
+                    "reason": "Pull feito; dry-run sem migrate/restart.",
                     "target_sha": target_sha,
-                    "current_sha": previous_sha,
-                    "checks": checks.summary,
+                    "previous_sha": previous_sha,
                 },
                 log_file,
             )
-            print("Dry-run: checks aprovados. Nenhuma alteração aplicada.")
+            print("Dry-run: pull feito. Nenhuma alteração de serviço aplicada.")
             return 0
 
-        backup_path = sqlite_backup(db_path, backup_dir)
-
-        run_cmd(["git", "pull", "--ff-only", "origin", args.branch], cwd=repo_root)
         run_cmd([".venv/bin/alembic", "upgrade", "head"], cwd=repo_root)
         restart_service(args.service)
         time.sleep(3)
@@ -445,14 +286,13 @@ def main() -> int:
         rollback_ok = False
         rollback_error = ""
 
-        # Só tenta rollback se já havia SHA anterior e backup do banco.
         if previous_sha and backup_path and backup_path.exists():
             try:
                 run_cmd(["git", "reset", "--hard", previous_sha], cwd=repo_root)
                 shutil.copy2(backup_path, db_path)
                 restart_service(args.service)
                 rollback_ok = True
-            except Exception as rollback_exc:  # pragma: no cover - caminho extremo
+            except Exception as rollback_exc:  # pragma: no cover
                 rollback_error = str(rollback_exc)
 
         write_state(

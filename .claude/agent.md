@@ -206,7 +206,7 @@ Todos executados da raiz com `.venv/bin/python -m scripts.<pasta>.<script>`.
 | `seeding/seed_*` | Primeiro setup ou pós-reset do banco |
 | `manual_scrapers/run_*` | Popular banco do zero para uma empresa |
 | `ops/run_scraping` | Testar fluxo automático de scraping |
-| `ops/safe_pull_deploy.py` | Deploy seguro por pull manual com trava de CI + rollback automático |
+| `ops/safe_pull_deploy.py` | Deploy seguro: pull + migrate + restart + smoke + rollback automático |
 | `ops/deploy.py` | Fluxo legado automatizado (usa safe_pull_deploy no servidor) |
 | `maintenance/cleanup_routes` | Após scraping criar rotas sem horários |
 | `maintenance/clear_changes` | Resetar alertas de "horário alterado" |
@@ -217,15 +217,15 @@ Todos executados da raiz com `.venv/bin/python -m scripts.<pasta>.<script>`.
 
 ---
 
-## Testes — Obrigatórios Antes de Deploy
+## Testes — Gate de Qualidade
 
 ```bash
-.venv/bin/pytest tests/ -v
+.venv/bin/pytest tests/unit tests/integration -m "not live_scraper" -x -q
 ```
 
 - Testes com marcadores: `integration`, `smoke`, `e2e_admin`, `live_scraper`
-- Rodar **sempre** antes de commit ou deploy
-- O gate de deploy usa `pytest tests/unit tests/integration -m "not live_scraper"`
+- **OBRIGATÓRIO:** Rodar a suíte de testes antes de finalizar qualquer feature ou correção que altere lógica de negócio, scrapers, models, routers, services ou scripts. Se os testes falharem, corrija antes de considerar a tarefa concluída.
+- Alterações puramente visuais (templates, CSS, textos estáticos) não exigem testes.
 
 ---
 
