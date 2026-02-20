@@ -454,23 +454,40 @@
             width: 100%;
             margin: 1.5rem 0;
             text-align: center;
-            background-color: transparent;
-            border: none;
             display: block;
-            overflow: hidden;
             min-height: 0;
         }
 
-        .ad-container ins.adsbygoogle {
+        .ad-container ins.adsbygoogle[data-ad-status="filled"] {
             display: block;
             width: 100%;
         }
 
-        .ad-text-placeholder {
-            color: var(--brutal-gray-500);
-            font-size: 0.9rem;
+        .ad-container ins.adsbygoogle:not([data-ad-status="filled"]) {
+            display: none !important;
+            height: 0 !important;
+            min-height: 0 !important;
+        }
+
+        .ad-placeholder {
+            border: 2.5px dashed #ccc;
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            color: #aaa;
+            font-family: var(--font-display);
+            font-size: 0.75rem;
             font-weight: 700;
             text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .ad-placeholder span {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 500;
+            margin-top: 0.2rem;
+            text-transform: none;
+            letter-spacing: 0;
         }
 
         /* ---- Footer ---- */
@@ -728,12 +745,38 @@
                 }
             }
 
-            function initVisibleAds() {
-                document.querySelectorAll('ins.adsbygoogle').forEach(tryInitAd);
+            function checkPlaceholder(ad) {
+                var container = ad.closest('.ad-container');
+                if (!container) return;
+                var placeholder = container.querySelector('.ad-placeholder');
+                if (!placeholder) return;
+                var status = ad.getAttribute('data-ad-status');
+                if (status === 'filled') {
+                    placeholder.style.display = 'none';
+                }
             }
 
-            initVisibleAds();
-            window.setTimeout(initVisibleAds, 600);
+            // MutationObserver: hide placeholder the instant ad loads
+            var observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(m) {
+                    if (m.attributeName === 'data-ad-status') {
+                        checkPlaceholder(m.target);
+                    }
+                });
+            });
+
+            document.querySelectorAll('ins.adsbygoogle').forEach(function(ad) {
+                tryInitAd(ad);
+                checkPlaceholder(ad);
+                observer.observe(ad, { attributes: true, attributeFilter: ['data-ad-status'] });
+            });
+
+            window.setTimeout(function() {
+                document.querySelectorAll('ins.adsbygoogle').forEach(function(ad) {
+                    tryInitAd(ad);
+                    checkPlaceholder(ad);
+                });
+            }, 600);
         });
     </script>
     {% endif %}
@@ -828,6 +871,10 @@
                  data-ad-slot="6025740184"
                  data-ad-format="auto"
                  data-full-width-responsive="true"></ins>
+            <div class="ad-placeholder">
+                Espaço para anúncio
+                <span>Os anúncios ajudam a manter o busão rodando</span>
+            </div>
         </div>
     </div>
 
