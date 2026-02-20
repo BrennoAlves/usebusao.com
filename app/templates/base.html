@@ -33,6 +33,12 @@
     <meta name="application-name" content="usebusao.com">
     <meta name="apple-mobile-web-app-title" content="usebusao.com">
 
+    <!-- AdSense -->
+    {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903"
+     crossorigin="anonymous"></script>
+    {% endif %}
+
     <!-- Preconnect for Performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -456,20 +462,8 @@
         }
 
         .ad-container ins.adsbygoogle {
-            display: block !important;
-            width: 100% !important;
-            height: 90px !important;
-            max-height: 90px !important;
-            min-height: 90px;
-            overflow: hidden !important;
-        }
-
-        @media (max-width: 768px) {
-            .ad-container ins.adsbygoogle {
-                height: 50px !important;
-                max-height: 50px !important;
-                min-height: 50px;
-            }
+            display: block;
+            width: 100%;
         }
 
         .ad-text-placeholder {
@@ -717,30 +711,20 @@
         }
     </style>
 
-    <!-- AdSense Lazy Loader -->
+    <!-- AdSense Initializer -->
     {% block ads %}
     {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903"
-     crossorigin="anonymous"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            // Inicializa anúncios apenas quando o slot tiver largura renderizada (>0)
             function tryInitAd(ad) {
                 if (!ad || ad.hasAttribute('data-adsbygoogle-status') || ad.dataset.adInitAttempted === '1') {
                     return;
                 }
-
-                var width = ad.offsetWidth || ad.clientWidth || 0;
-                if (width <= 0) {
-                    return;
-                }
-
                 ad.dataset.adInitAttempted = '1';
                 try {
                     (adsbygoogle = window.adsbygoogle || []).push({});
                 } catch (e) {
                     ad.dataset.adInitAttempted = '0';
-                    console.warn('AdSense init adiado:', e);
                 }
             }
 
@@ -748,14 +732,8 @@
                 document.querySelectorAll('ins.adsbygoogle').forEach(tryInitAd);
             }
 
-            // Primeira tentativa + segunda após layout estabilizar
             initVisibleAds();
-            window.requestAnimationFrame(initVisibleAds);
             window.setTimeout(initVisibleAds, 600);
-
-            // Re-tenta em resize/orientation (quando largura muda de 0 para >0)
-            window.addEventListener('resize', initVisibleAds, { passive: true });
-            window.addEventListener('orientationchange', initVisibleAds, { passive: true });
         });
     </script>
     {% endif %}
@@ -848,8 +826,8 @@
                  style="display:block"
                  data-ad-client="ca-pub-8618336741097903"
                  data-ad-slot="6025740184"
-                 data-ad-format="horizontal"
-                 data-full-width-responsive="false"></ins>
+                 data-ad-format="auto"
+                 data-full-width-responsive="true"></ins>
         </div>
     </div>
 
