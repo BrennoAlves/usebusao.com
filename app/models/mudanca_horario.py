@@ -33,6 +33,7 @@ class MudancaHorario(Base):
     TIPO_ADICAO = MudancaTipo.ADICAO
     TIPO_REMOCAO = MudancaTipo.REMOCAO
     TIPO_ALTERACAO = MudancaTipo.ALTERACAO
+    TIPO_ALTERACAO_HORARIO = MudancaTipo.ALTERACAO_HORARIO
 
     def __repr__(self) -> str:
         return f"<MudancaHorario(id={self.id}, rota_id={self.rota_id}, tipo='{self.tipo}')>"

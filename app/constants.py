@@ -52,3 +52,4 @@ class MudancaTipo(StrEnum):
     ADICAO = "adicao"
     REMOCAO = "remocao"
     ALTERACAO = "alteracao"
+    ALTERACAO_HORARIO = "alteracao_horario"

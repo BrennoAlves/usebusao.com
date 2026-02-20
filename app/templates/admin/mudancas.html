@@ -37,6 +37,7 @@
                 <option value="adicao" {% if current_tipo == 'adicao' %}selected{% endif %}>Adição</option>
                 <option value="remocao" {% if current_tipo == 'remocao' %}selected{% endif %}>Remoção</option>
                 <option value="alteracao" {% if current_tipo == 'alteracao' %}selected{% endif %}>Alteração</option>
+                <option value="alteracao_horario" {% if current_tipo == 'alteracao_horario' %}selected{% endif %}>Alteração de Horário</option>
             </select>
         </div>
         <div class="col-md-2">
@@ -90,6 +91,8 @@
                         <span class="badge bg-success border border-dark rounded-0">ADIÇÃO</span>
                         {% elif m.tipo == 'remocao' %}
                         <span class="badge bg-danger border border-dark rounded-0">REMOÇÃO</span>
+                        {% elif m.tipo == 'alteracao_horario' %}
+                        <span class="badge bg-info border border-dark rounded-0">ALTERAÇÃO DE HORÁRIO</span>
                         {% else %}
                         <span class="badge bg-warning text-dark border border-dark rounded-0">ALTERAÇÃO</span>
                         {% endif %}

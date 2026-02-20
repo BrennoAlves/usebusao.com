@@ -341,9 +341,11 @@
                 <span class="badge
                     {% if mudanca.tipo == 'adicao' %}bg-success
                     {% elif mudanca.tipo == 'remocao' %}bg-danger
+                    {% elif mudanca.tipo == 'alteracao_horario' %}bg-info
                     {% else %}bg-warning{% endif %} me-3 fs-6 p-2">
                     {% if mudanca.tipo == 'adicao' %}<i class="bi bi-plus-lg"></i>
                     {% elif mudanca.tipo == 'remocao' %}<i class="bi bi-trash"></i>
+                    {% elif mudanca.tipo == 'alteracao_horario' %}<i class="bi bi-arrow-left-right"></i>
                     {% else %}<i class="bi bi-pencil"></i>{% endif %}
                 </span>
                 <div>
