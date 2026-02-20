@@ -283,15 +283,17 @@ async def sitemap_xml():
     xml.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
     
     # Static Routes
+    today = datetime.now().strftime("%Y-%m-%d")
     static_routes = [
         ("/", "daily", "1.0"),
         ("/rotas", "weekly", "0.8"),
     ]
-    
+
     for path, freq, prio in static_routes:
         xml.append(f"""
     <url>
         <loc>{base_url}{path}</loc>
+        <lastmod>{today}</lastmod>
         <changefreq>{freq}</changefreq>
         <priority>{prio}</priority>
     </url>""")

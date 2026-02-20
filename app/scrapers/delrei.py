@@ -184,6 +184,13 @@ class DelReiScraper(PlaywrightBaseScraper):
                 else:
                     raise
 
+        # Save hash of the raw PDF bytes so pipeline can skip unchanged routes.
+        rota_numero = str(rota_data.get("numero", "")).strip()
+        if rota_numero and pdf_bytes:
+            if not hasattr(self, "_pdf_hashes"):
+                self._pdf_hashes = {}
+            self._pdf_hashes[rota_numero] = self.compute_hash(pdf_bytes)
+
         horarios: list[HorarioScrapedData] = []
 
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
@@ -656,9 +663,13 @@ class DelReiScraper(PlaywrightBaseScraper):
         """
         from datetime import datetime
 
+        # Runtime map with SHA256 per route PDF collected in this run.
+        self._pdf_hashes = {}
+
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
+            "hashes": {},
             "errors": [],
             "started_at": datetime.utcnow().isoformat(),
         }
@@ -682,6 +693,9 @@ class DelReiScraper(PlaywrightBaseScraper):
                         if horarios:
                             result["rotas"].append(rota)
                             result["horarios"][rota["numero"]] = horarios
+                            route_hash = self._pdf_hashes.get(str(rota["numero"]))
+                            if route_hash:
+                                result["hashes"][rota["numero"]] = route_hash
 
                             # Update route name if extracted from PDF
                             if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":

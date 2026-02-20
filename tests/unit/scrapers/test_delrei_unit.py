@@ -107,6 +107,37 @@ class TestDelReiScraperUnit:
         assert len(colunas) == 1
         assert colunas[0]['tipo'] == 'seg_sex'
 
+    @pytest.mark.asyncio
+    async def test_scrape_all_inclui_hash_pdf_por_rota(self, scraper, monkeypatch):
+        async def _fake_fetch_page(_url, _wait_selector=None):
+            return "<html></html>"
+
+        async def _fake_parse_rotas(_html):
+            return [
+                {
+                    "numero": "101",
+                    "nome": "Linha 101",
+                    "url": "https://example.com/101.pdf",
+                }
+            ]
+
+        async def _fake_parse_horarios(_html, rota_data):
+            scraper._pdf_hashes[str(rota_data["numero"])] = "hash-pdf-101"
+            return [{"dia_semana": 0, "hora": "08:00"}]
+
+        async def _fake_sleep(_seconds):
+            return None
+
+        monkeypatch.setattr(scraper, "fetch_page", _fake_fetch_page)
+        monkeypatch.setattr(scraper, "parse_rotas", _fake_parse_rotas)
+        monkeypatch.setattr(scraper, "parse_horarios", _fake_parse_horarios)
+        monkeypatch.setattr("app.scrapers.delrei.asyncio.sleep", _fake_sleep)
+
+        result = await scraper.scrape_all()
+
+        assert result["hashes"]["101"] == "hash-pdf-101"
+        assert "101" in result["horarios"]
+
 
     def test_detectar_colunas_compound_header_segunda_a_sexta(self, scraper):
         """Test that 'SEGUNDA À SEXTA-FEIRA' is treated as a single seg_sex header."""

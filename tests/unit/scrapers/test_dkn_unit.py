@@ -67,3 +67,34 @@ class TestDKNScraperUnit:
         dir_cols = [c for c in colunas if c['lado'] == 'direito']
         assert len(esq) == 2
         assert len(dir_cols) == 2
+
+    @pytest.mark.asyncio
+    async def test_scrape_all_inclui_hash_pdf_por_rota(self, scraper, monkeypatch):
+        async def _fake_fetch_page(_url, _wait_selector=None):
+            return "<html></html>"
+
+        async def _fake_parse_rotas(_html):
+            return [
+                {
+                    "numero": "201",
+                    "nome": "Linha 201",
+                    "url": "https://example.com/201.pdf",
+                }
+            ]
+
+        async def _fake_parse_horarios(_html, rota_data):
+            scraper._pdf_hashes[str(rota_data["numero"])] = "hash-pdf-201"
+            return [{"dia_semana": 1, "hora": "09:00"}]
+
+        async def _fake_sleep(_seconds):
+            return None
+
+        monkeypatch.setattr(scraper, "fetch_page", _fake_fetch_page)
+        monkeypatch.setattr(scraper, "parse_rotas", _fake_parse_rotas)
+        monkeypatch.setattr(scraper, "parse_horarios", _fake_parse_horarios)
+        monkeypatch.setattr("app.scrapers.dkn.asyncio.sleep", _fake_sleep)
+
+        result = await scraper.scrape_all()
+
+        assert result["hashes"]["201"] == "hash-pdf-201"
+        assert "201" in result["horarios"]
