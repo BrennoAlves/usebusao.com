@@ -171,9 +171,13 @@ class DelReiScraper(PlaywrightBaseScraper):
         pdf_bytes = None
         for attempt in range(3):
             try:
-                async with httpx.AsyncClient(timeout=30, headers=headers) as client:
+                async with httpx.AsyncClient(timeout=30, headers=headers, follow_redirects=True) as client:
                     response = await client.get(pdf_url)
                     response.raise_for_status()
+                    # Detectar redirects transparentes
+                    final_url = str(response.url)
+                    if final_url != pdf_url:
+                        self.logger.warning(f"PDF redirect detectado: {pdf_url} -> {final_url}")
                     pdf_bytes = response.content
                     break
             except (httpx.TimeoutException, httpx.HTTPStatusError, httpx.ConnectError) as e:
@@ -696,6 +700,15 @@ class DelReiScraper(PlaywrightBaseScraper):
                             route_hash = self._pdf_hashes.get(str(rota["numero"]))
                             if route_hash:
                                 result["hashes"][rota["numero"]] = route_hash
+
+                                # Detectar PDFs duplicados (mesmo conteúdo para rotas diferentes)
+                                for other_num, other_hash in self._pdf_hashes.items():
+                                    if other_hash == route_hash and other_num != str(rota["numero"]):
+                                        self.logger.warning(
+                                            f"PDF DUPLICADO: rota {rota['numero']} tem conteúdo "
+                                            f"idêntico à rota {other_num} (hash: {route_hash[:16]}...)"
+                                        )
+                                        break
 
                             # Update route name if extracted from PDF
                             if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":

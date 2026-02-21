@@ -80,6 +80,42 @@ class TestPresidenteScraperUnit:
         assert rotas[0]["url"] == "https://presidentesjdr.com.br/linhas/3825.A.pdf"
 
     @pytest.mark.asyncio
+    async def test_parse_rotas_3825_e_3825A_coexistem(self, scraper):
+        """Deve extrair 3825 e 3825.A como rotas distintas com URLs diferentes."""
+        html = """
+        <div class="elementor-toggle">
+            <div class="elementor-toggle-item">
+                <div class="elementor-tab-title elementor-toggle-title">
+                    3825. SÃO JOÃO DEL REI - RESENDE COSTA - VIA CEL. XAVIER CHAVES
+                </div>
+                <div class="elementor-tab-content">
+                    <a href="https://presidentesjdr.com.br/linhas/3825.pdf">Visualizar Linha</a>
+                </div>
+            </div>
+            <div class="elementor-toggle-item">
+                <div class="elementor-tab-title elementor-toggle-title">
+                    3825.A. SÃO JOÃO DEL REI - RESENDE COSTA - VIA BR383
+                </div>
+                <div class="elementor-tab-content">
+                    <a href="https://presidentesjdr.com.br/linhas/3825.A.pdf">Visualizar Linha</a>
+                </div>
+            </div>
+        </div>
+        """
+        rotas = await scraper.parse_rotas(html)
+
+        assert len(rotas) == 2
+        numeros = [r["numero"] for r in rotas]
+        assert "3825" in numeros
+        assert "3825.A" in numeros
+
+        rota_3825 = next(r for r in rotas if r["numero"] == "3825")
+        rota_3825a = next(r for r in rotas if r["numero"] == "3825.A")
+        assert rota_3825["url"] == "https://presidentesjdr.com.br/linhas/3825.pdf"
+        assert rota_3825a["url"] == "https://presidentesjdr.com.br/linhas/3825.A.pdf"
+        assert rota_3825["url"] != rota_3825a["url"]
+
+    @pytest.mark.asyncio
     async def test_parse_rotas_ignora_link_delrei(self, scraper):
         """Deve ignorar links que apontam para viacaodelrei.com.br."""
         html = """
