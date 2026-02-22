@@ -8,9 +8,12 @@ Este diretório contém os scrapers que extraem horários de ônibus dos sites d
 scrapers/
 ├── base.py              # Classe base para scrapers HTTP
 ├── playwright_base.py   # Classe base para scrapers com JavaScript
-├── delrei.py           # Scraper da Viação Del Rei
-├── dkn.py              # Scraper da DKN Transporte
-├── edilson.py          # Scraper da Viação Edilson
+├── delrei.py           # Scraper da Viação Del Rei (PDF)
+├── dkn.py              # Scraper da DKN Transporte (PDF)
+├── edilson.py          # Scraper da Viação Edilson (HTML)
+├── presidente.py      # Scraper da Presidente
+├── pdf_utils.py        # Utilitários compartilhados de parsing de PDF
+├── constants.py        # Constantes dos scrapers
 └── __init__.py         # Registry de scrapers
 ```
 
@@ -28,7 +31,8 @@ PlaywrightBaseScraper (playwright_base.py)
 ├── Para sites com JavaScript (Playwright headless)
     ├── DelReiScraper
     ├── DKNScraper
-    └── EdilsonScraper
+    ├── EdilsonScraper
+    └── PresidenteScraper
 ```
 
 ---
@@ -131,13 +135,19 @@ async def parse_horarios(self, html: str, rota_data: dict) -> list[HorarioScrape
 
 ### `EdilsonScraper` (edilson.py)
 
-**Empresa**: Viação Edilson  
-**Site**: (verificar site)  
+**Empresa**: Viação Edilson
 **Tipo**: Intermunicipal
 
 **Particularidades**:
 - Suporte a múltiplas variantes de rotas (Mococa, Iago, Direto)
 - Cada variante é tratada como rota separada
+
+---
+
+### `PresidenteScraper` (presidente.py)
+
+**Empresa**: Presidente
+**Tipo**: Intermunicipal
 
 ---
 

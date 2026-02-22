@@ -11,6 +11,8 @@ services/
 ├── diff.py             # Detecção de mudanças em horários
 ├── update_manager.py   # Validações de segurança para atualização
 ├── estatisticas.py     # Coleta e análise de acessos
+├── gemini_service.py   # Integração com Google Gemini AI
+├── excel_service.py    # Import/export de planilhas XLSX
 └── __init__.py
 ```
 
@@ -265,6 +267,27 @@ acessos = await estatisticas.get_acessos_por_dia(days=7)
 **Detecção de Bots**:
 - User-agents de bots conhecidos são filtrados
 - Não conta como acesso "real" para estatísticas
+
+---
+
+### `gemini_service.py` - Integração com Google Gemini AI
+
+**Responsabilidade**: Edição de horários via chat com inteligência artificial
+
+**Uso**: No editor de horários do admin, o usuário pode enviar instruções em linguagem natural (ex: "adicionar horário 14:30 nos dias úteis") e o Gemini interpreta e aplica as mudanças.
+
+**Configuração**: Requer `GEMINI_API_KEY` e `GEMINI_MODEL` no `.env`.
+
+---
+
+### `excel_service.py` - Import/Export de Planilhas XLSX
+
+**Responsabilidade**: Importar e exportar horários em formato Excel
+
+**Funcionalidades**:
+- **Export**: Gera planilha XLSX com horários de uma rota (uma aba por dia da semana)
+- **Import**: Lê planilha XLSX e atualiza horários no banco
+- **Validação**: Limite de linhas por aba (`MAX_XLSX_ROWS` no settings)
 
 ---
 

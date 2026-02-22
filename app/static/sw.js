@@ -5,7 +5,6 @@ const ASSETS_TO_CACHE = [
   '/static/css/bootstrap-icons.min.css',
   '/static/js/bootstrap.bundle.min.js',
   '/static/img/bus_custom.svg',
-  '/static/img/icon.png',
   '/static/manifest.json'
 ];
 

@@ -115,6 +115,7 @@ Cada empresa precisa ser cadastrada no banco antes do primeiro scraping.
 .venv/bin/python -m scripts.manual_scrapers.run_delrei
 .venv/bin/python -m scripts.manual_scrapers.run_dkn
 .venv/bin/python -m scripts.manual_scrapers.run_edilson
+.venv/bin/python -m scripts.manual_scrapers.run_presidente
 ```
 
 **Diferença entre `run_scraping` e `manual_scrapers/`:**
@@ -146,12 +147,16 @@ Cada empresa precisa ser cadastrada no banco antes do primeiro scraping.
 
 # Modo dry-run (apenas mostra o que seria processado, sem alterar)
 .venv/bin/python -m scripts.maintenance.reprocess_observations --dry-run
+
+# Backfill de acessos a partir de logs do Nginx
+.venv/bin/python -m scripts.maintenance.backfill_acessos_from_nginx
 ```
 
 **Quando usar:**
 - `cleanup_routes`: Após scraping que criou rotas sem horários (avisos, links quebrados)
 - `clear_changes`: No lançamento de nova versão com dados anteriores incorretos
 - `reprocess_observations`: Quando observações estão com HTML ou formatação ruim
+- `backfill_acessos_from_nginx`: Para importar histórico de acessos do Nginx
 
 ---
 
@@ -265,6 +270,27 @@ venv/bin/python -m scripts.ops.run_scraping
 | `GEMINI_API_KEY` | Chave da API Gemini (para edição AI) | — |
 
 > Ver `.env.example` para a lista completa com documentação.
+
+---
+
+## 🔄 Serviço em Produção (systemd)
+
+```bash
+# Reiniciar o serviço
+sudo systemctl restart usebusao
+
+# Ver status
+sudo systemctl status usebusao
+
+# Ver logs em tempo real
+sudo journalctl -u usebusao -f --no-pager -n 50
+
+# Parar o serviço
+sudo systemctl stop usebusao
+
+# Iniciar o serviço
+sudo systemctl start usebusao
+```
 
 ---
 

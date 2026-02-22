@@ -7,7 +7,7 @@
 
 ## O que é o usebusao.com
 
-Sistema web de consulta de horários de ônibus com scraping automático. Atende a região de São João del-Rei (MG), cobrindo 3 empresas: Viação Del Rei, DKN Transporte e Viação Edilson.
+Sistema web de consulta de horários de ônibus com scraping automático. Atende a região de São João del-Rei (MG), cobrindo 4 empresas: Viação Del Rei, DKN Transporte, Viação Edilson e Presidente.
 
 **URL de produção:** https://usebusao.com  
 **Admin:** https://usebusao.com/adoado (protegido por `ADMIN_API_KEY`)
@@ -50,28 +50,38 @@ horariobus/
 │   │   ├── log_execucao.py    # Log de scraping
 │   │   ├── mudanca_horario.py # Histórico de mudanças
 │   │   ├── problema_rota.py   # Problemas reportados por usuários
+│   │   ├── recado.py          # Mensagens do formulário de contato
+│   │   ├── evento_especial.py # Eventos com horários diferenciados (Carnaval, Natal, etc.)
+│   │   ├── horario_especial.py# Horários especiais por evento/rota
+│   │   ├── evento_rota.py     # Associação evento ↔ rota
 │   │   └── system.py          # SyncLog (auditoria)
 │   │
 │   ├── routers/
-│   │   ├── pages.py           # Páginas públicas (home, empresa, rota)
+│   │   ├── pages.py           # Páginas públicas (home, empresa, rota, contato)
 │   │   ├── empresas.py        # API REST /api/empresas
 │   │   ├── rotas.py           # API REST /api/rotas
 │   │   ├── health.py          # /health, /ping
 │   │   └── admin/             # Painel admin (pacote)
 │   │       ├── __init__.py    # Monta router principal
-│   │       ├── dependencias.py # Auth, sessões, rate limiting, templates
-│   │       ├── auth.py        # Login/Logout
+│   │       ├── dependencias.py # Auth, sessões, rate limiting, remember-me
+│   │       ├── auth.py        # Login/Logout (com remember-me)
 │   │       ├── dashboard.py   # Dashboard + Problemas
-│   │       ├── acoes.py       # Toggle empresa/rota, scraping, logs
-│   │       └── horarios.py    # Editor de horários, XLSX, Gemini
+│   │       ├── acoes.py       # Toggle empresa/rota, scraping, export
+│   │       ├── horarios.py    # Editor de horários, XLSX, Gemini
+│   │       ├── recados.py     # Gerenciamento de recados
+│   │       ├── logs.py        # Visualização de logs do sistema
+│   │       ├── eventos.py     # Horários especiais por evento
+│   │       ├── mudancas.py    # Revisão de mudanças de horários
+│   │       └── cartaz.py      # Geração de cartaz promocional
 │   │
 │   ├── schemas/               # Pydantic (request/response validation)
 │   ├── scrapers/              # Web scrapers
 │   │   ├── base.py            # BaseScraper (ABC) — HTTP fetch, retry, parse
 │   │   ├── playwright_base.py # PlaywrightBaseScraper (ABC) — browser automation
 │   │   ├── delrei.py          # DelReiScraper (PDF parsing via pdfplumber)
-│   │   ├── dkn.py             # DKNScraper (Playwright)
+│   │   ├── dkn.py             # DKNScraper (PDF parsing)
 │   │   ├── edilson.py         # EdilsonScraper (Playwright)
+│   │   ├── presidente.py     # PresidenteScraper
 │   │   ├── pdf_utils.py       # Utilitários compartilhados de PDF
 │   │   └── constants.py       # Constantes de scraping
 │   │
@@ -113,15 +123,22 @@ horariobus/
 ```
 Empresa (1) ──→ (N) Rota (1) ──→ (N) Horario
                          │──→ (N) MudancaHorario
+                         │──→ (N) HorarioEspecial
                          │──→ (N) Acesso
                          └──→ (N) ProblemaRota
 Empresa (1) ──→ (N) LogExecucao
+EventoEspecial (1) ──→ (N) HorarioEspecial
+Recado (independente — formulário de contato)
 SyncLog (independente)
 ```
 
 **Campos chave de `Rota`:** `numero`, `nome`, `slug`, `origem`, `destino`, `ativa`, `observacoes`, `saida_label_ida`, `saida_label_volta`, `review_status`, `last_reviewed_at`
 
 **Campos chave de `Horario`:** `rota_id`, `dia_semana` (0=seg, 6=dom), `hora` (Time), `observacao`, `nota`
+
+**Campos chave de `EventoEspecial`:** `nome`, `tema`, `data_inicio`, `data_fim`, `descricao`, `ativo`
+
+**Campos chave de `Recado`:** `nome`, `email`, `mensagem`, `lido`, `ip_hash`
 
 ---
 
@@ -165,29 +182,49 @@ O site usa estilo **Neobrutalist** com estas características visuais:
 
 ## Autenticação Admin
 
-O admin usa autenticação simples por cookie:
+O admin usa autenticação por cookie com suporte a remember-me:
 - Login com `ADMIN_API_KEY` (definida no `.env`)
 - Sessão armazenada em memória (dict `_admin_sessions`)
-- Cookie `admin_token` com sessão UUID
+- Cookie `admin_token` com sessão UUID (24h)
+- Cookie `admin_remember` (30 dias) — HMAC-signed stateless, restaura sessão automaticamente
 - Rate limiting de login por IP (5 tentativas / 15min)
 - **Prefixo das rotas admin:** `/adoado`
 
 **Dependências reutilizáveis** em `admin/dependencias.py`:
 - `require_api_auth()` — dependency para proteger endpoints de API
-- `get_admin_session()` — verifica sessão via cookie
+- `get_admin_session()` — verifica sessão via cookie, com fallback para remember-me
 - `verify_session()` / `create_session()` / `invalidate_session()`
+- `create_remember_token()` / `verify_remember_token()` — tokens HMAC stateless
+
+**Middleware** em `main.py`:
+- `remember_me_session_restore` — seta cookie `admin_token` quando sessão é restaurada via remember-me
+
+---
+
+## Anti-Spam no Formulário de Contato
+
+O formulário `/contato` usa múltiplas camadas de proteção (sem CAPTCHA visual):
+
+1. **Honeypot**: Campo invisível que bots preenchem automaticamente
+2. **Timestamp assinado (`fts`)**: Token HMAC com validade de 3s–30min (impede POST direto)
+3. **Desafio JavaScript (`fjsc`)**: SHA-256 do timestamp + salt, calculado via Web Crypto API (impede bots sem JS)
+4. **Checkbox "Sou humano"**: Verificação manual com humor ("juro de dedinho")
+5. **Rate limit**: 1 mensagem por IP a cada 10 minutos
+
+Rejeições por bot retornam falso sucesso ("Mensagem enviada!") para não revelar a detecção.
 
 ---
 
 ## Scrapers — Como Funcionam
 
-Cada empresa tem um scraper que herda de `PlaywrightBaseScraper`:
+Cada empresa tem um scraper dedicado:
 
 | Scraper | Método de extração | Particularidade |
 |---|---|---|
 | `DelReiScraper` | PDF parsing (pdfplumber) | Extrai tabelas de PDF com detecção de colunas por coordenadas |
-| `DKNScraper` | HTML scraping (Playwright) | Navegação em site com JavaScript |
+| `DKNScraper` | PDF parsing (pdfplumber) | PDFs hospedados em Supabase/Google Cloud |
 | `EdilsonScraper` | HTML scraping (Playwright) | Separa variantes de rota (Mococa, Iago, Direto) |
+| `PresidenteScraper` | Scraping | Empresa Presidente |
 
 **Fluxo automático:**
 1. `SchedulerService` dispara diariamente (configurável via cron)
@@ -204,7 +241,7 @@ Todos executados da raiz com `.venv/bin/python -m scripts.<pasta>.<script>`.
 | Script | Quando usar |
 |---|---|
 | `seeding/seed_*` | Primeiro setup ou pós-reset do banco |
-| `manual_scrapers/run_*` | Popular banco do zero para uma empresa |
+| `manual_scrapers/run_*` | Popular banco do zero para uma empresa (delrei, dkn, edilson, presidente) |
 | `ops/run_scraping` | Testar fluxo automático de scraping |
 | `ops/safe_pull_deploy.py` | Deploy seguro: pull + migrate + restart + smoke + rollback automático |
 | `ops/deploy.py` | Fluxo legado automatizado (usa safe_pull_deploy no servidor) |
@@ -254,6 +291,7 @@ As mais importantes (ver `.env.example` para todas):
 | `ADMIN_API_KEY` | Sim | Senha do painel admin |
 | `GEMINI_API_KEY` | Não | Para edição de horários via AI |
 | `SCHEDULER_ENABLED` | Não | Habilita scraping automático (default: true) |
+| `IP_HASH_SALT` | Não | Salt para hash de IPs (privacidade/LGPD) |
 | `DEBUG` | Não | Habilita docs da API em /docs (default: false) |
 
 > **Ambiente de produção atual (confirmado em 13/02/2026):**

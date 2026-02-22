@@ -18,7 +18,9 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
 
 - **manual_scrapers/**: Scrapers isolados para execução manual/debug.
   - `run_delrei.py`: Roda scraper específico para Del Rei (com opção de reset).
+  - `run_dkn.py`: Roda scraper específico para DKN.
   - `run_edilson.py`: Roda scraper específico para Edilson.
+  - `run_presidente.py`: Roda scraper específico para Presidente.
 
 - **verification/**: Scripts de verificação de integridade.
   - `verify_routes.py`: Compara banco com site em tempo real.
@@ -27,6 +29,9 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
 
 - **maintenance/**: Scripts de manutenção de banco de dados.
   - `cleanup_routes.py`: Desativa rotas vazias.
+  - `clear_changes.py`: Limpa histórico de mudanças de horários.
+  - `reprocess_observations.py`: Reprocessa observações com HTML/lixo via Gemini AI.
+  - `backfill_acessos_from_nginx.py`: Importa histórico de acessos do Nginx.
 
 ## Como Executar
 

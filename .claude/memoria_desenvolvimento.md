@@ -1,7 +1,7 @@
 # Memória de Desenvolvimento - UseBusao
 
 > Documento de trabalho para servir como memoria do projeto.
-> Ultima atualizacao: 2026-02-11 (Refatoração e Reorganização do Código)
+> Ultima atualizacao: 2026-02-22 (Anti-Spam, Remember-Me e Correções de Design)
 
 ---
 
@@ -11,7 +11,7 @@
 
 ### Stack Tecnológica
 - **Backend**: FastAPI (Python 3.14+)
-- **Banco de Dados**: SQLite (dev) / PostgreSQL (prod) via SQLAlchemy 2.0 (asyncio)
+- **Banco de Dados**: SQLite (dev e produção atual) via SQLAlchemy 2.0 (asyncio)
 - **Frontend**: Jinja2 Templates + Bootstrap 5 (Neobrutalisme Style)
 - **Scraping**: Playwright + pdfplumber (PDF scrape)
 - **Agendamento**: APScheduler (Async)
@@ -32,11 +32,16 @@ usebusao/
 │   ├── routers/          # Endpoints da API
 │   │   ├── admin/        # Painel admin (pacote)
 │   │   │   ├── __init__.py
-│   │   │   ├── dependencias.py  # Auth, sessões, rate limiting
-│   │   │   ├── auth.py          # Login/Logout
+│   │   │   ├── dependencias.py  # Auth, sessões, remember-me
+│   │   │   ├── auth.py          # Login/Logout (com remember-me)
 │   │   │   ├── dashboard.py     # Dashboard + Problemas
-│   │   │   ├── acoes.py         # Toggle, scraping, logs
-│   │   │   └── horarios.py      # Editor, XLSX, Gemini
+│   │   │   ├── acoes.py         # Toggle, scraping, export
+│   │   │   ├── horarios.py      # Editor, XLSX, Gemini
+│   │   │   ├── recados.py       # Gerenciamento de recados
+│   │   │   ├── logs.py          # Logs do sistema
+│   │   │   ├── eventos.py       # Horários especiais por evento
+│   │   │   ├── mudancas.py      # Revisão de mudanças
+│   │   │   └── cartaz.py        # Geração de cartaz
 │   │   ├── empresas.py   # API de empresas
 │   │   ├── rotas.py      # API de rotas
 │   │   ├── pages.py      # Páginas públicas
@@ -220,25 +225,66 @@ Comparação branch nova vs main — **100% idêntico** em todas as rotas:
 - `memoria_desenvolvimento.md` atualizado com estrutura atual e nova sessão
 
 #### Validação
-- Import do app: ✅ OK
+- Import do app: OK
 - Testes: 62 passed, 0 falhas
+
+### Sessão 14 - 2026-02-22 (Correções de Design e Responsividade)
+**Objetivo**: Corrigir inconsistências visuais e problemas de responsividade.
+
+#### Ícones PWA
+- Regenerados `icon-192.png` e `icon-512.png` a partir do `favicon.svg` (ônibus com fundo amarelo)
+- Adicionado `"purpose": "any maskable"` no `manifest.json` para Android adaptive icons
+
+#### Login Admin
+- Adicionadas variáveis CSS `:root` (--brutal-purple, --brutal-yellow, --brutal-black) que estavam faltando
+- Adicionados favicon e fonte Space Grotesk
+
+#### Responsividade Admin (mobile)
+- Hamburger menu para sidebar em telas < 992px
+- Brand text escondido em telas < 576px
+- Botões compactados no mobile (ícones sem texto)
+- `word-break: break-word` em tabelas e listas
+- Coluna de log de scraping com ellipsis
+
+### Sessão 15 - 2026-02-22 (Anti-Spam + Remember-Me)
+**Objetivo**: Proteção contra spam no contato e persistência de login admin.
+
+#### Anti-Spam no Formulário de Contato
+- **Timestamp assinado** (`fts`): HMAC-SHA256 com validade 3s–30min
+- **Desafio JavaScript** (`fjsc`): SHA-256 via Web Crypto API (bots sem JS falham)
+- **Honeypot** mantido (campo invisível)
+- **Checkbox** mantido com texto humorístico: "Sou humano, juro de dedinho"
+- Rejeições retornam falso sucesso (não revelam detecção ao bot)
+- Implementado em `pages.py` e `contato.html`
+
+#### Remember-Me no Admin
+- Cookie `admin_remember` com HMAC stateless (30 dias)
+- Assinado com `admin_api_key` (trocar senha invalida todos os tokens)
+- Restauração automática de sessão via middleware em `main.py`
+- Checkbox "Manter-me logado" no `login.html`
+- Logout deleta ambos cookies (`admin_token` + `admin_remember`)
+
+#### Correções em Testes
+- Renomeados campos Form `_ts`/`_jsc` para `form_ts`/`form_jsc` com aliases (Pydantic proíbe underscores)
+- Helper `_make_antispam_fields()` para testes do formulário de contato
+- 162 testes passando
 
 ---
 
 ## 14. Status Atual
 
-O sistema encontra-se na versão **2.0 RC (Release Candidate)**.
+O sistema encontra-se em **produção estável**.
 - **Estável**: Sim.
-- **Testado**: Sim (62 testes passando — unitário + integração).
-- **Documentado**: Sim (README + Memoria + Comandos + Release Notes).
-- **Pronto para Deploy**: Sim.
-- **Admin Panel**: Redesign Neobrutalist completo, router reorganizado em pacote.
-- **Código**: Refatorado com docstrings em português, sem código morto.
+- **Testado**: Sim (162 testes passando — unitário + integração).
+- **Documentado**: Sim (README + agent.md + Memoria + Comandos).
+- **Em produção**: Sim (usebusao.com, SQLite, systemd).
+- **Admin Panel**: Redesign Neobrutalist, responsivo, com remember-me.
+- **Anti-Spam**: 5 camadas sem CAPTCHA visual.
+- **Empresas**: 4 (Del Rei, DKN, Edilson, Presidente).
+- **CI/CD**: GitHub Actions + safe_pull_deploy com rollback automático.
 
 ### Próximos Passos Sugeridos
 1. Extrair CSS/JS inline dos templates (especialmente `base.html` 44KB).
 2. Expandir cobertura de testes (routers, services, models).
-3. Transformar `redesign.md` em guia de design system prático.
-4. Configurar monitoramento (Sentry).
-5. Avaliar migração para PostgreSQL se tráfego aumentar.
-6. Adicionar mais empresas (Scrapers).
+3. Configurar monitoramento (Sentry).
+4. Avaliar migração para PostgreSQL se tráfego aumentar.

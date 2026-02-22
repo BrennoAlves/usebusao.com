@@ -1,4 +1,4 @@
-# 🚌 UseBusão
+# 🚌 usebusao.com
 
 > **Sistema inteligente de horários de ônibus com atualizações automáticas.**
 
@@ -22,13 +22,16 @@ O **UseBusão** é uma plataforma mobile-first para consulta de horários de tra
 - **Sugestões Inteligentes**: Recomendação de rotas com base na origem/destino.
 
 ### ⚙️ Backend & Admin
-- **Scraping Automático**: 
+- **Scraping Automático**:
     - Engine baseada em **Playwright** para sites dinâmicos.
-    - Parsing inteligente de **PDFs** (Viação Del Rei, DKN).
+    - Parsing inteligente de **PDFs** (Viação Del Rei, DKN, Presidente).
 - **Dashboard Admin**:
     - Monitoramento de acessos (Charts.js).
     - Logs de execução do scraping.
     - Controle manual de rotas (Ativar/Desativar).
+    - Gerenciamento de recados/contato.
+    - Horários especiais por evento (Carnaval, Natal, etc.).
+    - Revisão de mudanças detectadas.
 - **Alta Performance**:
     - Cache em memória (TTL) para rotas populares.
     - Paginação e Lazy Loading.
@@ -166,6 +169,9 @@ horariobus/
 │   │   ├── acesso.py            #   Acessos de usuários (analytics)
 │   │   ├── empresa.py           #   Empresa de ônibus
 │   │   ├── horario.py           #   Horário individual de uma rota
+│   │   ├── horario_especial.py  #   Horários especiais por evento/rota
+│   │   ├── evento_especial.py   #   Eventos com horários diferenciados
+│   │   ├── evento_rota.py       #   Associação evento ↔ rota
 │   │   ├── log_execucao.py      #   Logs de scraping/operações
 │   │   ├── mudanca_horario.py   #   Histórico de mudanças detectadas
 │   │   ├── problema_rota.py     #   Problemas reportados por usuários
@@ -174,19 +180,21 @@ horariobus/
 │   │   └── system.py            #   Metadados do sistema (SyncLog)
 │   │
 │   ├── routers/                 # Rotas HTTP
-│   │   ├── pages.py             #   Páginas públicas (index, rota, empresa)
+│   │   ├── pages.py             #   Páginas públicas (index, rota, empresa, contato)
 │   │   ├── rotas.py             #   API REST de rotas e horários
 │   │   ├── empresas.py          #   API REST de empresas
 │   │   ├── health.py            #   Healthcheck (/health)
 │   │   └── admin/               #   Painel administrativo
-│   │       ├── auth.py          #     Login/logout/sessões
+│   │       ├── auth.py          #     Login/logout/sessões (com remember-me)
 │   │       ├── dashboard.py     #     Dashboard principal + problemas
 │   │       ├── horarios.py      #     Editor de horários + import/export
 │   │       ├── logs.py          #     Visualização de logs do sistema
 │   │       ├── recados.py       #     Gerenciamento de recados
 │   │       ├── acoes.py         #     Toggle empresa/rota, scraping, export
 │   │       ├── cartaz.py        #     Geração de cartaz promocional
-│   │       └── dependencias.py  #     Auth, session, templates compartilhados
+│   │       ├── eventos.py       #     Horários especiais por evento
+│   │       ├── mudancas.py      #     Revisão de mudanças de horários
+│   │       └── dependencias.py  #     Auth, session, remember-me, templates
 │   │
 │   ├── schemas/                 # Schemas Pydantic (validação/serialização)
 │   │   ├── empresa.py
@@ -199,8 +207,9 @@ horariobus/
 │   │   ├── base.py              #   Classe base abstrata
 │   │   ├── playwright_base.py   #   Base para scrapers com Playwright
 │   │   ├── delrei.py            #   Viação Del Rei (PDF)
-│   │   ├── edilson.py           #   Viação Edilson (Web + Gemini AI)
 │   │   ├── dkn.py               #   DKN Transporte (PDF)
+│   │   ├── edilson.py           #   Viação Edilson (Web + Gemini AI)
+│   │   ├── presidente.py       #   Presidente
 │   │   ├── pdf_utils.py         #   Utilitários de parsing de PDF
 │   │   └── constants.py         #   Constantes dos scrapers
 │   │
@@ -247,7 +256,7 @@ horariobus/
 │   └── versions/                #   Arquivos de migração
 │
 ├── scripts/                     # Ferramentas CLI
-│   ├── seeding/                 #   Popular banco (seed_delrei, seed_dkn, seed_edilson)
+│   ├── seeding/                 #   Popular banco (seed_delrei, seed_dkn, seed_edilson, etc.)
 │   ├── manual_scrapers/         #   Executar scrapers manualmente
 │   ├── maintenance/             #   Limpeza e reprocessamento
 │   ├── ops/                     #   Deploy seguro, scraping produção, systemd
@@ -266,4 +275,6 @@ horariobus/
 
 - **Rate Limiting**: Proteção contra DDOS (limite por IP).
 - **Privacidade**: IPs de acesso são armazenados como **Hash com Salt** (LGPD Friendly).
-- **Auth**: Painel Admin protegido por autenticação via Cookie Seguro.
+- **Auth Admin**: Cookie seguro + "Manter-me logado" via HMAC stateless (30 dias).
+- **Anti-Spam**: Formulário de contato protegido por 5 camadas (honeypot, timestamp assinado, desafio JS, checkbox, rate limit) — sem CAPTCHA visual.
+- **PWA**: Ícones adaptáveis (maskable) para Android/iOS, Service Worker para offline.
