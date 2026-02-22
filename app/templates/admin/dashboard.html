@@ -322,7 +322,7 @@
                                 {{ log.status|upper }}
                             </span>
                         </td>
-                        <td class="text-truncate" style="max-width: 350px;">{{ log.detalhes or '-' }}</td>
+                        <td style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ log.detalhes or '-' }}</td>
                         <td class="font-monospace text-end">{% if log.duracao_segundos %}{{ "%.1f"|format(log.duracao_segundos) }}s{% else %}-{% endif %}</td>
                     </tr>
                     {% else %}

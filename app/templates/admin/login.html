@@ -6,9 +6,15 @@
     <title>{{ page_title }}</title>
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/style.css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --brutal-purple: #9B5DE5;
+            --brutal-yellow: #FFE156;
+            --brutal-black: #1A1A1A;
+        }
         body {
             background-color: var(--brutal-purple);
             min-height: 100vh;
@@ -85,6 +91,14 @@
                     autofocus
                     required
                 >
+            </div>
+            <div class="mb-4">
+                <label class="d-flex align-items-center gap-2 fw-bold" style="cursor: pointer;">
+                    <input type="checkbox" name="remember_me" value="true"
+                           class="form-check-input border-3 border-dark m-0"
+                           style="width: 1.4rem; height: 1.4rem;">
+                    <span>Manter-me logado</span>
+                </label>
             </div>
             <button type="submit" class="login-btn">Entrar</button>
         </form>

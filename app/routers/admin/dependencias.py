@@ -4,12 +4,14 @@ Dependências compartilhadas do painel administrativo.
 Contém funções de autenticação de sessão e autorização de API
 usadas como dependências do FastAPI em todos os sub-módulos admin.
 """
+import hashlib
+import hmac
 import secrets
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import Cookie, HTTPException, Request
+from fastapi import Cookie, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
 from ...config import get_settings
@@ -32,6 +34,9 @@ _admin_sessions: dict[str, datetime] = {}
 _login_attempts: dict[str, list[float]] = {}
 LOGIN_MAX_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 900  # 15 minutos
+
+# Remember-me: validade de 30 dias
+REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 3600
 
 
 def check_login_rate_limit(ip: str) -> bool:
@@ -88,26 +93,95 @@ def invalidate_session(token: str | None):
         del _admin_sessions[token]
 
 
-async def get_admin_session(admin_token: str | None = Cookie(None)):
-    """Dependência do FastAPI para verificar sessão admin."""
-    if not verify_session(admin_token):
+# --- Remember-me (cookie assinado stateless) ---
+
+def create_remember_token() -> str:
+    """Cria um token remember-me assinado com HMAC.
+
+    Formato: {expiry_timestamp}.{hmac_sha256(expiry_timestamp, admin_api_key)}
+    Stateless — não precisa de armazenamento no servidor.
+    """
+    expiry = str(int(time.time()) + REMEMBER_MAX_AGE_SECONDS)
+    signature = hmac.new(
+        settings.admin_api_key.encode(), expiry.encode(), hashlib.sha256
+    ).hexdigest()
+    return f"{expiry}.{signature}"
+
+
+def verify_remember_token(token: str | None) -> bool:
+    """Valida token remember-me: HMAC correto e não expirado."""
+    if not token or "." not in token:
+        return False
+
+    parts = token.split(".", 1)
+    if len(parts) != 2:
+        return False
+
+    expiry_str, signature = parts
+    try:
+        expiry = int(expiry_str)
+    except ValueError:
+        return False
+
+    # Verifica HMAC
+    expected = hmac.new(
+        settings.admin_api_key.encode(), expiry_str.encode(), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return False
+
+    # Verifica expiração
+    if time.time() > expiry:
+        return False
+
+    return True
+
+
+async def get_admin_session(
+    request: Request,
+    admin_token: str | None = Cookie(None),
+    admin_remember: str | None = Cookie(None)
+):
+    """Dependência do FastAPI para verificar sessão admin.
+
+    Se a sessão expirou mas existe um remember-me válido,
+    cria uma nova sessão automaticamente.
+    """
+    # Sessão ativa → OK
+    if verify_session(admin_token):
+        return True
+
+    # Sem remember-me → rejeita
+    if not verify_remember_token(admin_remember):
         raise HTTPException(status_code=401, detail="Not authenticated")
+
+    # Remember-me válido → cria nova sessão e seta cookie na resposta
+    new_token = create_session()
+    request.state.new_admin_token = new_token
     return True
 
 
 async def require_api_auth(
     request: Request,
-    admin_token: str | None = Cookie(None)
+    admin_token: str | None = Cookie(None),
+    admin_remember: str | None = Cookie(None)
 ):
     """
     Dependência para operações de escrita da API.
 
     Aceita autenticação por:
     - Cookie de sessão admin (para o dashboard no navegador)
+    - Cookie remember-me (restaura sessão automaticamente)
     - Header X-API-Key (para acesso programático)
     """
     # Verifica cookie de sessão primeiro
     if verify_session(admin_token):
+        return True
+
+    # Verifica remember-me
+    if verify_remember_token(admin_remember):
+        new_token = create_session()
+        request.state.new_admin_token = new_token
         return True
 
     # Verifica header X-API-Key

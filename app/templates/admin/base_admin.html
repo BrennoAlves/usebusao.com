@@ -207,6 +207,58 @@
         .btn-action:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 #000; }
         
         .toast-container { z-index: 1050; }
+
+        /* Mobile hamburger toggle */
+        .sidebar-toggle {
+            display: none;
+            background: var(--brutal-yellow);
+            border: 3px solid #000;
+            box-shadow: 3px 3px 0 #000;
+            padding: 0.5rem 1rem;
+            font-weight: 800;
+            font-family: var(--font-display);
+            text-transform: uppercase;
+            font-size: 0.9rem;
+            cursor: pointer;
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+        .sidebar-toggle:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 #000;
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 991.98px) {
+            .sidebar-toggle { display: block; }
+            .sidebar-collapsible { display: none; }
+            .sidebar-collapsible.show { display: block; }
+        }
+
+        @media (max-width: 576px) {
+            .admin-brand {
+                font-size: 1rem;
+                gap: 0.3rem;
+            }
+            .admin-brand .brand-text { display: none; }
+            .admin-navbar .nav-actions { gap: 0.5rem !important; }
+            .admin-navbar .btn-sm {
+                font-size: 0.75rem;
+                padding: 0.25rem 0.5rem;
+            }
+            .admin-navbar .btn-ver-site-text { display: none; }
+            .admin-container { margin: 1rem auto; }
+            .content-card { padding: 1rem; }
+            .stat-value { font-size: 1.8rem; }
+            .page-header { font-size: 1.4rem; }
+        }
+
+        /* Word break for long texts in lists and tables */
+        .list-group-item p,
+        .list-group-item .fw-bold,
+        .table-brutal td {
+            word-break: break-word;
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
@@ -216,17 +268,17 @@
         <div class="container d-flex justify-content-between align-items-center">
             <a href="{{ admin_prefix }}/" class="admin-brand">
                 <i class="bi bi-shield-lock-fill"></i>
-                Admin <span style="color: var(--brutal-yellow);">usebusao.com</span>
+                Admin <span class="brand-text" style="color: var(--brutal-yellow);">usebusao.com</span>
             </a>
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center nav-actions gap-3">
                 <span class="d-none d-md-inline fw-bold font-monospace bg-black px-2 py-1 rounded text-white small">
                     v2.0-b
                 </span>
                 <a href="/" target="_blank" class="btn btn-sm btn-brutal-outline">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Ver Site
+                    <i class="bi bi-box-arrow-up-right me-1"></i><span class="btn-ver-site-text">Ver Site</span>
                 </a>
                 <a href="{{ admin_prefix }}/logout" class="btn btn-sm btn-danger fw-bold border-2 border-dark shadow-sm">
-                    Sair
+                    <i class="bi bi-box-arrow-right d-inline d-sm-none"></i><span class="d-none d-sm-inline">Sair</span>
                 </a>
             </div>
         </div>
@@ -236,6 +288,10 @@
         <div class="row">
             <!-- Sidebar -->
             <div class="col-lg-3">
+                <button class="sidebar-toggle" onclick="this.nextElementSibling.classList.toggle('show')">
+                    <i class="bi bi-list me-2"></i>Menu
+                </button>
+                <div class="sidebar-collapsible">
                 <div class="sidebar-card">
                     <div class="sidebar-header">
                         <i class="bi bi-grid-fill me-2"></i>Menu
@@ -293,6 +349,7 @@
                             <i class="bi bi-file-earmark-arrow-down me-2"></i>Exportar Impacto (7d)
                         </a>
                     </div>
+                </div>
                 </div>
             </div>
 

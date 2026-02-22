@@ -618,9 +618,12 @@ async def busca_redirect(q: str = ""):
 
 
 # --- Sistema de Recados / Contato ---
+import hashlib
+import hmac
 import random
 from fastapi import Form
 from ..models import Recado
+from ..config import get_settings
 
 # Rate limiting específico para contato (em memória)
 # {ip: [timestamps]}
@@ -628,22 +631,78 @@ _contact_attempts: dict[str, list[float]] = {}
 CONTACT_MAX_ATTEMPTS = 1
 CONTACT_WINDOW_SECONDS = 600  # 10 minutos entre mensagens
 
+# Anti-spam: limites de tempo para o desafio de timestamp
+_ANTISPAM_MIN_SECONDS = 3      # Mínimo de 3s para preencher (humano)
+_ANTISPAM_MAX_SECONDS = 1800   # Máximo de 30min (token não reutilizável indefinidamente)
+
+
+def _get_antispam_key() -> str:
+    """Deriva uma chave para HMAC anti-spam a partir da admin_api_key."""
+    return f"antispam:{get_settings().admin_api_key}"
+
+
+def _generate_form_token() -> str:
+    """Gera token assinado com timestamp para o formulário de contato."""
+    ts = str(int(time.time()))
+    signature = hmac.new(
+        _get_antispam_key().encode(), ts.encode(), hashlib.sha256
+    ).hexdigest()
+    return f"{ts}.{signature}"
+
+
+def _verify_form_token(token: str | None) -> bool:
+    """Valida token do formulário: HMAC correto e dentro da janela de tempo."""
+    if not token or "." not in token:
+        return False
+
+    parts = token.split(".", 1)
+    if len(parts) != 2:
+        return False
+
+    ts_str, signature = parts
+    try:
+        ts = int(ts_str)
+    except ValueError:
+        return False
+
+    # Verifica HMAC
+    expected = hmac.new(
+        _get_antispam_key().encode(), ts_str.encode(), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return False
+
+    # Verifica janela de tempo
+    elapsed = time.time() - ts
+    if elapsed < _ANTISPAM_MIN_SECONDS or elapsed > _ANTISPAM_MAX_SECONDS:
+        return False
+
+    return True
+
+
+def _expected_js_challenge(token: str | None) -> str:
+    """Calcula o valor esperado do desafio JavaScript."""
+    if not token or "." not in token:
+        return ""
+    ts_str = token.split(".", 1)[0]
+    return hashlib.sha256(f"{ts_str}usebusao".encode()).hexdigest()
+
 
 def _check_contact_rate_limit(ip: str) -> bool:
     """Verifica se o IP pode enviar mensagem (1 a cada 10 min)."""
     current_time = time.time()
-    
+
     # Limpa tentativas antigas
     if ip in _contact_attempts:
         _contact_attempts[ip] = [
             t for t in _contact_attempts[ip]
             if current_time - t < CONTACT_WINDOW_SECONDS
         ]
-    
+
     # Verifica limite
     if ip in _contact_attempts and len(_contact_attempts[ip]) >= CONTACT_MAX_ATTEMPTS:
         return False
-        
+
     return True
 
 
@@ -662,6 +721,7 @@ async def contato_page(request: Request):
         {
             "request": request,
             "page_title": "Fale Conosco - usebusao.com",
+            "form_token": _generate_form_token(),
         }
     )
 
@@ -673,25 +733,54 @@ async def contato_post(
     email: str | None = Form(None),
     mensagem: str = Form(...),
     # Campos de segurança
-    honeypot_field: str | None = Form(None), # Deve vir vazio
+    honeypot_field: str | None = Form(None),
     is_human: str | None = Form(None),
+    form_ts: str | None = Form(None, alias="fts"),
+    form_jsc: str | None = Form(None, alias="fjsc"),
     db: AsyncSession = Depends(get_db)
 ):
-    """Processa envio do formulário de contato."""
-    # 1. Verificar Honeypot (se preenchido, é bot)
+    """Processa envio do formulário de contato com proteção anti-spam multicamada."""
+    new_token = _generate_form_token()
+    form_data = {"nome": nome, "email": email, "mensagem": mensagem, "is_human": "true"}
+
+    # 1. Honeypot (se preenchido, é bot — finge sucesso)
     if honeypot_field:
-        # Finge sucesso mas não salva nada
         return templates.TemplateResponse(
             "contato.html",
             {
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
                 "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso! (H)"
+                "mensagem_feedback": "Mensagem enviada com sucesso!"
             }
         )
 
-    # 2. Verificar Rate Limit
+    # 2. Token assinado (timestamp + HMAC)
+    if not _verify_form_token(form_ts):
+        return templates.TemplateResponse(
+            "contato.html",
+            {
+                "request": request,
+                "page_title": "Fale Conosco - usebusao.com",
+                "sucesso": True,
+                "mensagem_feedback": "Mensagem enviada com sucesso!"
+            }
+        )
+
+    # 3. Desafio JavaScript
+    expected_jsc = _expected_js_challenge(form_ts)
+    if not form_jsc or not hmac.compare_digest(form_jsc, expected_jsc):
+        return templates.TemplateResponse(
+            "contato.html",
+            {
+                "request": request,
+                "page_title": "Fale Conosco - usebusao.com",
+                "sucesso": True,
+                "mensagem_feedback": "Mensagem enviada com sucesso!"
+            }
+        )
+
+    # 4. Rate Limit
     client_ip = request.client.host if request.client else "unknown"
     if not _check_contact_rate_limit(client_ip):
         return templates.TemplateResponse(
@@ -700,11 +789,12 @@ async def contato_post(
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
                 "erro": "Você já enviou uma mensagem recentemente. Aguarde alguns minutos.",
-                "form_data": {"nome": nome, "email": email, "mensagem": mensagem, "is_human": "true"},
+                "form_data": form_data,
+                "form_token": new_token,
             }
         )
 
-    # 3. Verificar Checkbox "Sou Humano"
+    # 5. Checkbox "Sou Humano"
     if is_human != "true":
         return templates.TemplateResponse(
             "contato.html",
@@ -713,10 +803,11 @@ async def contato_post(
                 "page_title": "Fale Conosco - usebusao.com",
                 "erro": "Por favor, confirme que você é humano marcando a caixa.",
                 "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
+                "form_token": new_token,
             }
         )
 
-    # 4. Salvar recado
+    # 6. Salvar recado
     novo_recado = Recado(
         nome=nome,
         email=email,
@@ -727,8 +818,7 @@ async def contato_post(
     )
     db.add(novo_recado)
     await db.commit()
-    
-    # Registrar tentativa para rate limit
+
     _record_contact_attempt(client_ip)
 
     return templates.TemplateResponse(

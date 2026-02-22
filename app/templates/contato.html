@@ -4,7 +4,7 @@
 <section class="container mt-4 mb-5">
     <div class="row justify-content-center">
         <div class="col-md-8 col-lg-6">
-            
+
             <div class="text-center mb-4">
                 <h1 class="display-5 fw-bold" style="font-family: var(--font-display);">Fale Conosco</h1>
                 <p class="lead">Deixe um recado, sugestão ou apenas diga olá!</p>
@@ -29,23 +29,27 @@
 
             <div class="card brutal-border" style="position: relative; z-index: 50; background: #fff;">
                 <div class="card-body p-4">
-                    <form action="/contato" method="post" autocomplete="off">
+                    <form action="/contato" method="post" autocomplete="off" id="contato-form">
                         <!-- Honeypot Field (Invisible to users) -->
                         <div style="display: none; visibility: hidden; position: absolute; left: -9999px;">
                             <label for="honeypot_field">Não preencha este campo se for humano:</label>
                             <input type="text" id="honeypot_field" name="honeypot_field" tabindex="-1" autocomplete="off">
                         </div>
 
+                        <!-- Anti-spam: timestamp assinado + desafio JS -->
+                        <input type="hidden" name="fts" value="{{ form_token }}">
+                        <input type="hidden" name="fjsc" id="fjsc" value="">
+
                         <div class="mb-3">
                             <label for="nome" class="form-label fw-bold">Seu Nome</label>
-                            <input type="text" class="form-control" id="nome" name="nome" required 
+                            <input type="text" class="form-control" id="nome" name="nome" required
                                    value="{{ form_data.nome if form_data else '' }}"
                                    placeholder="Como você quer ser chamado?">
                         </div>
 
                         <div class="mb-3">
                             <label for="contact_email" class="form-label fw-bold">Email <span class="text-muted fw-normal">(Opcional)</span></label>
-                            <input type="email" class="form-control" id="contact_email" name="email" 
+                            <input type="email" class="form-control" id="contact_email" name="email"
                                    value="{{ form_data.email if form_data else '' }}"
                                    placeholder="Para respondermos se necessário"
                                    autocomplete="off"
@@ -55,19 +59,18 @@
 
                         <div class="mb-4">
                             <label for="mensagem" class="form-label fw-bold">Sua Mensagem</label>
-                            <textarea class="form-control" id="mensagem" name="mensagem" rows="5" required 
+                            <textarea class="form-control" id="mensagem" name="mensagem" rows="5" required
                                       placeholder="Escreva aqui seu recado, sugestão ou dúvida...">{{ form_data.mensagem if form_data else '' }}</textarea>
                         </div>
 
-                        <!-- Math Challenge -->
                         <!-- Human Check -->
                         <div class="brutal-box p-3 mb-4 bg-light">
                             <label class="form-check-label fw-bold d-flex align-items-center gap-3" style="cursor: pointer;">
                                 <input class="form-check-input p-2 border-3 border-dark" type="checkbox" name="is_human" value="true" required style="width: 2rem; height: 2rem;">
-                                <span class="fs-5">Sou humano (Clique aqui)</span>
+                                <span class="fs-5">Sou humano, juro de dedinho</span>
                             </label>
                             <div class="form-text mt-2 text-muted small">
-                                Você realmente é humano?
+                                Robôs não têm dedinhos, então tá valendo.
                             </div>
                         </div>
 
@@ -79,10 +82,25 @@
                     </form>
                 </div>
             </div>
-            
+
             <div class="text-center mt-4">
                 <a href="/" class="text-decoration-underline text-dark fw-bold">Voltar para página inicial</a>
             </div>
+
+            <script>
+            (function() {
+                var ts = document.querySelector('input[name="fts"]').value;
+                if (!ts) return;
+                var tsPart = ts.split('.')[0];
+                var data = new TextEncoder().encode(tsPart + 'usebusao');
+                crypto.subtle.digest('SHA-256', data).then(function(buf) {
+                    var hash = Array.from(new Uint8Array(buf)).map(function(b) {
+                        return b.toString(16).padStart(2, '0');
+                    }).join('');
+                    document.getElementById('fjsc').value = hash;
+                });
+            })();
+            </script>
 
             {% endif %}
         </div>

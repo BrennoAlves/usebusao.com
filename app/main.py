@@ -206,6 +206,25 @@ async def add_security_headers(request: Request, call_next):
 
 
 @_app.middleware("http")
+async def remember_me_session_restore(request: Request, call_next):
+    """Seta cookie admin_token quando sessão é restaurada via remember-me."""
+    response = await call_next(request)
+    new_token = getattr(request.state, "new_admin_token", None)
+    if new_token:
+        from .config import get_settings as _get_settings
+        _settings = _get_settings()
+        response.set_cookie(
+            key="admin_token",
+            value=new_token,
+            httponly=True,
+            max_age=86400,
+            samesite="lax",
+            secure=not _settings.debug,
+        )
+    return response
+
+
+@_app.middleware("http")
 async def add_cache_control_header(request: Request, call_next):
     """Add Cache-Control headers to responses."""
     response = await call_next(request)

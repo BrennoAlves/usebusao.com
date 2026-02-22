@@ -1,12 +1,14 @@
 """Testes de fluxo das páginas públicas."""
 from __future__ import annotations
 
+import hashlib
 from datetime import date, datetime, time, timedelta
 
 import pytest
 from sqlalchemy import select, func
 
 from app.models import Recado
+from app.routers.pages import _generate_form_token, _expected_js_challenge
 from tests.factories import (
     make_empresa,
     make_evento,
@@ -14,6 +16,22 @@ from tests.factories import (
     make_horario_especial,
     make_rota,
 )
+
+
+def _make_antispam_fields() -> dict[str, str]:
+    """Gera campos anti-spam válidos para testes do formulário de contato.
+
+    Cria um token com timestamp 5 segundos no passado para satisfazer
+    o requisito mínimo de tempo sem precisar de sleep.
+    """
+    import hmac as _hmac
+    import time as _time
+    from app.routers.pages import _get_antispam_key
+
+    ts = str(int(_time.time()) - 5)  # 5s atrás → passa o mínimo de 3s
+    sig = _hmac.new(_get_antispam_key().encode(), ts.encode(), hashlib.sha256).hexdigest()
+    token = f"{ts}.{sig}"
+    return {"fts": token, "fjsc": _expected_js_challenge(token)}
 
 
 @pytest.mark.integration
@@ -174,7 +192,7 @@ async def test_contato_honeypot_nao_persiste_recado(app_client, integration_db_s
         },
     )
     assert response.status_code == 200
-    assert "Mensagem enviada com sucesso! (H)" in response.text
+    assert "Mensagem enviada com sucesso!" in response.text
 
     total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
     assert total == 0
@@ -191,6 +209,7 @@ async def test_contato_sem_checkbox_humano_bloqueia_envio(app_client, integratio
             "email": "u@example.com",
             "mensagem": "Mensagem válida",
             "honeypot_field": "",
+            **_make_antispam_fields(),
         },
     )
     assert response.status_code == 200
@@ -210,6 +229,7 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
         "mensagem": "Primeira mensagem",
         "honeypot_field": "",
         "is_human": "true",
+        **_make_antispam_fields(),
     }
     first = await app_client.post("/contato", data=payload)
     assert first.status_code == 200
@@ -217,7 +237,9 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
 
     second = await app_client.post(
         "/contato",
-        data={**payload, "mensagem": "Segunda tentativa rápida"},
+        data={**{k: v for k, v in payload.items() if k not in ("fts", "fjsc")},
+              "mensagem": "Segunda tentativa rápida",
+              **_make_antispam_fields()},
     )
     assert second.status_code == 200
     assert "já enviou uma mensagem recentemente" in second.text
