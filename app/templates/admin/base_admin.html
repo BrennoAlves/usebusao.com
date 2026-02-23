@@ -208,7 +208,7 @@
         
         .toast-container { z-index: 1050; }
 
-        /* Mobile hamburger toggle */
+        /* Toggle opcional do menu (mantido para futuras melhorias) */
         .sidebar-toggle {
             display: none;
             background: var(--brutal-yellow);
@@ -230,9 +230,9 @@
 
         /* Mobile responsiveness */
         @media (max-width: 991.98px) {
-            .sidebar-toggle { display: block; }
-            .sidebar-collapsible { display: none; }
-            .sidebar-collapsible.show { display: block; }
+            /* Menu visível por padrão no mobile para reduzir atrito de navegação */
+            .sidebar-toggle { display: none; }
+            .sidebar-collapsible { display: block; }
         }
 
         @media (max-width: 576px) {

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
+from openpyxl import Workbook
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -167,7 +168,7 @@ async def resolver_problema(
 
 @router.get("/api/logs/export")
 async def export_logs(
-    format: str = Query("json", pattern="^(json|csv)$"),
+    format: str = Query("json", pattern="^(json|csv|xlsx)$"),
     days: int = Query(30, ge=1, le=90),
     empresa_id: str | None = Query(None),
     status: str | None = Query(None, pattern="^(success|error|warning)$"),
@@ -176,7 +177,7 @@ async def export_logs(
     db: AsyncSession = Depends(get_db),
     admin_token: str | None = Cookie(None)
 ):
-    """Exporta logs de execução como JSON ou CSV."""
+    """Exporta logs de execução como JSON, CSV ou XLSX."""
     if not verify_session(admin_token):
         raise HTTPException(status_code=401, detail="Not authenticated")
 
@@ -217,6 +218,44 @@ async def export_logs(
             for log in logs
         ]
         return JSONResponse(content=data)
+
+    if format == "xlsx":
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Logs"
+        headers = [
+            "id",
+            "timestamp",
+            "empresa_id",
+            "status",
+            "operacao",
+            "detalhes",
+            "duracao_segundos",
+            "rotas_atualizadas",
+            "horarios_atualizados",
+        ]
+        ws.append(headers)
+        for log in logs:
+            ws.append([
+                log.id,
+                log.timestamp.isoformat(),
+                log.empresa_id,
+                log.status,
+                log.operacao,
+                log.detalhes,
+                log.duracao_segundos,
+                log.rotas_atualizadas,
+                log.horarios_atualizados,
+            ])
+
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
+        return Response(
+            content=output.getvalue(),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=logs_{days}d.xlsx"}
+        )
 
     # CSV
     output = io.StringIO()
