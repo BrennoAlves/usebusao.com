@@ -37,7 +37,7 @@ LOG_PATTERN = re.compile(
     r'"(?P<method>[A-Z]+) (?P<target>\S+) [^"]+" '
     r'(?P<status>\d{3}) \S+ "[^"]*" "(?P<ua>[^"]*)"$'
 )
-ROTA_PATTERN = re.compile(r"^/rota/(?P<id>\d+)$")
+ROTA_PATTERN = re.compile(r"^/rota/(?P<id>\d+|[\w-]+)$")
 
 
 def iter_log_lines(paths: list[Path]):
@@ -99,7 +99,8 @@ def build_access_candidate(line: str) -> dict | None:
     origem_norm = EstatisticasService.normalizar_origem(tracking_source)
 
     rota_match = ROTA_PATTERN.match(path)
-    rota_id = int(rota_match.group("id")) if rota_match else None
+    rota_id_str = rota_match.group("id") if rota_match else None
+    rota_id = int(rota_id_str) if rota_id_str and rota_id_str.isdigit() else None
 
     # Regra conservadora de recuperação.
     should_backfill = False

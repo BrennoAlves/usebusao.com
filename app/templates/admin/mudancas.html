@@ -79,7 +79,7 @@
                     <td>{{ m.rota.empresa.nome if m.rota and m.rota.empresa else '-' }}</td>
                     <td>
                         {% if m.rota %}
-                        <a href="/rota/{{ m.rota.id }}" target="_blank" class="text-decoration-none fw-bold text-dark">
+                        <a href="/rota/{{ m.rota.slug }}" target="_blank" class="text-decoration-none fw-bold text-dark">
                             <span class="badge bg-black me-1 rounded-0">{{ m.rota.numero }}</span>{{ m.rota.nome }}
                         </a>
                         {% else %}

@@ -80,7 +80,7 @@
                         if (data.length > 0) {
                             data.forEach(item => {
                                 const a = document.createElement('a');
-                                a.href = `/rota/${item.id}`;
+                                a.href = `/rota/${item.slug}`;
                                 a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
                                 a.style.cssText = 'border: none; border-bottom: 1px solid var(--brutal-gray-200); padding: 0.75rem 1rem;';
                                 a.innerHTML = `
@@ -123,13 +123,13 @@
                     if (data.length > 0) {
                         // If only one result, navigate directly
                         if (data.length === 1) {
-                            window.location.href = `/rota/${data[0].id}`;
+                            window.location.href = `/rota/${data[0].slug}`;
                             return;
                         }
 
                         data.forEach(item => {
                             const a = document.createElement('a');
-                            a.href = `/rota/${item.id}`;
+                            a.href = `/rota/${item.slug}`;
                             a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
                             a.style.cssText = 'border: none; border-bottom: 1px solid var(--brutal-gray-200); padding: 0.75rem 1rem;';
                             a.innerHTML = `
@@ -235,7 +235,7 @@
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
             {% for rota in item.rotas %}
             <div class="col">
-                <a href="/rota/{{ rota.id }}" class="card card--route h-100 text-decoration-none text-dark">
+                <a href="/rota/{{ rota.slug }}" class="card card--route h-100 text-decoration-none text-dark">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <span class="badge-route-number" style="font-size: 1rem;">{{ rota.numero }}</span>
@@ -263,7 +263,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
         {% for rota in rotas_populares %}
         <div class="col">
-            <a href="/rota/{{ rota.id }}" class="card card--route h-100 text-decoration-none text-dark">
+            <a href="/rota/{{ rota.slug }}" class="card card--route h-100 text-decoration-none text-dark">
                 <div class="card-body text-center d-flex flex-column justify-content-center align-items-center">
                     <span class="badge-route-number fs-4 mb-3">{{ rota.numero }}</span>
                     <h3 class="card-title h6 fw-bold mb-2 w-100 text-wrap" style="font-family: var(--font-display);">{{ rota.nome }}</h3>
@@ -335,7 +335,7 @@
     </h2>
     <div class="list-group">
         {% for mudanca in mudancas_recentes[:5] %}
-        <a href="{% if mudanca.rota %}/rota/{{ mudanca.rota.id }}{% else %}#{% endif %}"
+        <a href="{% if mudanca.rota %}/rota/{{ mudanca.rota.slug }}{% else %}#{% endif %}"
            class="list-group-item list-group-item-action route-list-item d-flex w-100 justify-content-between align-items-center">
             <div class="d-flex align-items-center">
                 <span class="badge

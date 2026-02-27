@@ -350,7 +350,7 @@ async def sitemap_xml():
             updated = rota.updated_at.strftime("%Y-%m-%d") if rota.updated_at else datetime.now().strftime("%Y-%m-%d")
             xml.append(f"""
     <url>
-        <loc>{base_url}/rota/{rota.id}</loc>
+        <loc>{base_url}/rota/{rota.slug}</loc>
         <lastmod>{updated}</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.9</priority>

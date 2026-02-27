@@ -49,7 +49,7 @@
                             </td>
                             <td class="align-middle">
                                 {% if problema.rota %}
-                                <a href="/rota/{{ problema.rota.id }}" target="_blank" class="fw-bold text-dark text-decoration-none d-flex align-items-center gap-2">
+                                <a href="/rota/{{ problema.rota.slug }}" target="_blank" class="fw-bold text-dark text-decoration-none d-flex align-items-center gap-2">
                                     <span class="badge bg-black rounded-0">{{ problema.rota.numero }}</span>
                                     <span class="text-truncate" style="max-width: 180px;">{{ problema.rota.nome }}</span>
                                 </a>

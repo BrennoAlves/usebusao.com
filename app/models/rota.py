@@ -1,11 +1,23 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import datetime
 from typing import TYPE_CHECKING
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
+
+
+def gerar_slug_rota(numero: str, nome: str) -> str:
+    """Generate a URL-friendly slug from route number and name."""
+    texto = f"{numero}-{nome}"
+    # Replace / with - before removing special chars
+    texto = texto.replace("/", "-")
+    texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    texto = re.sub(r"[^\w\s-]", "", texto.lower())
+    return re.sub(r"[-\s]+", "-", texto).strip("-")
 
 if TYPE_CHECKING:
     from .empresa import Empresa
@@ -25,6 +37,7 @@ class Rota(Base):
     empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id"), nullable=False, index=True)
     numero: Mapped[str] = mapped_column(String(50), nullable=False)
     nome: Mapped[str] = mapped_column(String(255), nullable=False)
+    slug: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
     origem: Mapped[str | None] = mapped_column(String(255), nullable=True)
     destino: Mapped[str | None] = mapped_column(String(255), nullable=True)
     tipo: Mapped[str | None] = mapped_column(String(50), nullable=True)  # urbano, intermunicipal, etc.

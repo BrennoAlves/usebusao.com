@@ -1046,6 +1046,7 @@
             if (!this.isFavorito(rota.rotaId)) {
                 favorites.push({
                     rotaId: rota.rotaId,
+                    rotaSlug: rota.rotaSlug,
                     rotaNumero: rota.rotaNumero,
                     rotaNome: rota.rotaNome,
                     empresaSlug: rota.empresaSlug,
@@ -1105,6 +1106,7 @@
             btn.addEventListener("click", () => {
                 const rota = {
                     rotaId: rotaId,
+                    rotaSlug: btn.dataset.rotaSlug,
                     rotaNumero: btn.dataset.rotaNumero,
                     rotaNome: btn.dataset.rotaNome,
                     empresaSlug: btn.dataset.empresaSlug,
@@ -1156,7 +1158,7 @@
                     <div class="card h-100 card--route">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start mb-2">
-                                <a href="/rota/${fav.rotaId}" class="text-decoration-none d-flex align-items-center gap-2">
+                                <a href="/rota/${fav.rotaSlug || fav.rotaId}" class="text-decoration-none d-flex align-items-center gap-2">
                                     <span class="badge-route-number" style="font-size: 0.9rem; padding: 0.3rem 0.6rem;">${fav.rotaNumero}</span>
                                     <span class="fw-bold text-truncate" style="max-width: 170px; color: var(--brutal-black);">${fav.rotaNome}</span>
                                 </a>

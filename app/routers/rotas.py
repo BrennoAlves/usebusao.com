@@ -29,6 +29,7 @@ class SugestaoBusca(BaseModel):
     id: int
     numero: str
     nome: str
+    slug: str
     empresa_nome: str | None
 
 
@@ -82,6 +83,7 @@ async def buscar_sugestoes(
             id=rota.id,
             numero=rota.numero,
             nome=rota.nome,
+            slug=rota.slug,
             empresa_nome=rota.empresa.nome if rota.empresa else None
         )
         for rota in rotas

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -428,21 +428,32 @@ async def empresa_page(
     )
 
 
-@router.get("/rota/{rota_id}", response_class=HTMLResponse)
+@router.get("/rota/{rota_slug}", response_class=HTMLResponse)
 async def rota_page(
     request: Request,
-    rota_id: int,
+    rota_slug: str,
     db: AsyncSession = Depends(get_db)
 ):
     """Route details page with schedules."""
-    # Get route with empresa
+    # Try to find by slug first
     query = (
         select(Rota)
         .options(selectinload(Rota.empresa), selectinload(Rota.horarios))
-        .where(Rota.id == rota_id)
+        .where(Rota.slug == rota_slug)
     )
     result = await db.execute(query)
     rota = result.scalar_one_or_none()
+
+    # Fallback: if numeric, look up by ID and redirect 301 to slug URL
+    if not rota and rota_slug.isdigit():
+        result = await db.execute(
+            select(Rota)
+            .options(selectinload(Rota.empresa), selectinload(Rota.horarios))
+            .where(Rota.id == int(rota_slug))
+        )
+        rota = result.scalar_one_or_none()
+        if rota:
+            return RedirectResponse(url=f"/rota/{rota.slug}", status_code=301)
 
     if not rota:
         raise HTTPException(status_code=404, detail="Rota não encontrada")
@@ -451,7 +462,7 @@ async def rota_page(
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
     estatisticas = EstatisticasService(db)
-    await estatisticas.registrar_acesso(rota_id, client_ip, user_agent)
+    await estatisticas.registrar_acesso(rota.id, client_ip, user_agent)
 
     # Group schedules by direction and period (new structure)
     horarios_tabela = _agrupar_horarios_tabela(rota.horarios, rota)

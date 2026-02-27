@@ -48,6 +48,7 @@
         <div class="position-relative">
             <button class="btn btn-brutal-yellow" id="btn-favorito"
                     data-rota-id="{{ rota.id }}"
+                    data-rota-slug="{{ rota.slug }}"
                     data-rota-numero="{{ rota.numero }}"
                     data-rota-nome="{{ rota.nome }}"
                     data-empresa-slug="{{ empresa.slug }}"
@@ -518,7 +519,7 @@
             <div class="card-body p-3">
                 <span class="badge-route-number mb-2" style="font-size: 0.85rem; padding: 0.25rem 0.5rem; display: inline-block;">{{ rr.numero }}</span>
                 <h6 class="card-title fw-bold text-truncate" title="{{ rr.nome }}" style="font-family: var(--font-display);">
-                    <a href="/rota/{{ rr.id }}" class="text-dark text-decoration-none stretched-link">
+                    <a href="/rota/{{ rr.slug }}" class="text-dark text-decoration-none stretched-link">
                         {{ rr.nome }}
                     </a>
                 </h6>
