@@ -8,15 +8,16 @@
     <title>{% block title %}{{ page_title | default('usebusao.com - Horários de Ônibus, Itinerários e Transporte na Região') }}{% endblock %}</title>
 
     <!-- SEO Meta Tags -->
-    <link rel="canonical" href="https://usebusao.com{{ request.url.path }}">
-    <meta name="robots" content="index, follow">
+    {% set clean_path = request.url.path.rstrip('/') or '/' %}
+    <link rel="canonical" href="https://usebusao.com{{ clean_path }}">
+    {% block meta_robots %}<meta name="robots" content="index, follow">{% endblock %}
     <meta name="keywords" content="horario de onibus, usebusao, transporte publico, sao joao del rei, tiradentes, santa cruz de minas, ritapolis, onibus, itinerario, passagem, rota, linha, viação del rei, presidente, dkn">
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="usebusao.com">
     <meta property="og:locale" content="pt_BR">
-    <meta property="og:url" content="https://usebusao.com{{ request.url.path }}">
+    <meta property="og:url" content="https://usebusao.com{{ clean_path }}">
     <meta property="og:title" content="{% block og_title %}{{ page_title | default('usebusao.com - O Melhor App de Horários de Ônibus') }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Encontre horários de ônibus, rotas e itinerários atualizados de São João del Rei e região. Simples, rápido e gratuito.{% endblock %}">
     <meta property="og:image" content="https://usebusao.com/static/img/og-image.png">
@@ -25,7 +26,7 @@
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://usebusao.com{{ request.url.path }}">
+    <meta property="twitter:url" content="https://usebusao.com{{ clean_path }}">
     <meta property="twitter:title" content="{% block twitter_title %}{{ page_title | default('usebusao.com - Horários de Ônibus') }}{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Consulte horários de ônibus atualizados, rotas e itinerários.{% endblock %}">
     <meta property="twitter:image" content="https://usebusao.com/static/img/og-image.png">

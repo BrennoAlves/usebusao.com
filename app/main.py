@@ -182,6 +182,16 @@ async def redirect_www_to_apex(request: Request, call_next):
         return RedirectResponse(url=str(target), status_code=301)
     return await call_next(request)
 
+# Redirect trailing slash to non-trailing (SEO canonical)
+@_app.middleware("http")
+async def redirect_trailing_slash(request: Request, call_next):
+    """Redirect /path/ to /path to avoid duplicate URLs."""
+    path = request.url.path
+    if path != "/" and path.endswith("/"):
+        target = str(request.url).replace(path, path.rstrip("/"), 1)
+        return RedirectResponse(url=target, status_code=301)
+    return await call_next(request)
+
 # Middleware for Cache-Control
 @_app.middleware("http")
 async def add_security_headers(request: Request, call_next):
@@ -280,6 +290,7 @@ async def robots_txt():
 Allow: /
 Disallow: /adoado/
 Disallow: /api/
+Disallow: /busca
 Sitemap: https://usebusao.com/sitemap.xml
 """
     return Response(content=content, media_type="text/plain")
@@ -317,6 +328,7 @@ async def sitemap_xml():
     static_routes = [
         ("/", "daily", "1.0"),
         ("/rotas", "weekly", "0.8"),
+        ("/contato", "monthly", "0.5"),
     ]
 
     for path, freq, prio in static_routes:
@@ -345,7 +357,7 @@ async def sitemap_xml():
     </url>""")
             
         # Get active companies
-        result_empresas = await db.execute(select(Empresa))
+        result_empresas = await db.execute(select(Empresa).where(Empresa.ativa == True))
         empresas = result_empresas.scalars().all()
         
         for empresa in empresas:
