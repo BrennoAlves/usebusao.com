@@ -484,7 +484,7 @@ async def rota_page(
 
     mudancas_query = (
         select(MudancaHorario)
-        .where(MudancaHorario.rota_id == rota_id, MudancaHorario.data >= seven_days_ago)
+        .where(MudancaHorario.rota_id == rota.id, MudancaHorario.data >= seven_days_ago)
         .order_by(MudancaHorario.data.desc())
     )
     mudancas_result = await db.execute(mudancas_query)
@@ -505,7 +505,7 @@ async def rota_page(
         if conditions:
             rel_query = (
                 select(Rota)
-                .where(Rota.id != rota_id)
+                .where(Rota.id != rota.id)
                 .where(Rota.ativa == True)
                 .where(or_(*conditions))
                 .order_by(func.random())  # Randomize suggestions
@@ -525,7 +525,7 @@ async def rota_page(
         select(EventoEspecial)
         .join(HorarioEspecial, HorarioEspecial.evento_id == EventoEspecial.id)
         .where(
-            HorarioEspecial.rota_id == rota_id,
+            HorarioEspecial.rota_id == rota.id,
             EventoEspecial.ativo == True,
             EventoEspecial.data_inicio <= amanha,
             EventoEspecial.data_fim >= hoje,
@@ -542,7 +542,7 @@ async def rota_page(
         especiais_query = (
             select(HorarioEspecial).where(
                 HorarioEspecial.evento_id == evento_ativo.id,
-                HorarioEspecial.rota_id == rota_id,
+                HorarioEspecial.rota_id == rota.id,
             )
         )
         especiais_result = await db.execute(especiais_query)
