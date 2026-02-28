@@ -41,6 +41,8 @@ async def admin_dashboard(
     estatisticas_service = EstatisticasService(db)
     estatisticas_acessos = await estatisticas_service.get_estatisticas_gerais()
     top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=30)
+    top_rotas_total = await estatisticas_service.get_top_rotas_total(limit=10)
+    totais_globais = await estatisticas_service.get_totais_globais()
     acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
     visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
     acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=30)
@@ -106,6 +108,8 @@ async def admin_dashboard(
             },
             "acessos": estatisticas_acessos,
             "top_rotas": top_rotas,
+            "top_rotas_total": top_rotas_total,
+            "totais_globais": totais_globais,
             "acessos_por_dia": acessos_por_dia,
             "visitantes_por_dia": visitantes_por_dia,
             "acessos_por_origem": acessos_por_origem,

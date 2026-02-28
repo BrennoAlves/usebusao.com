@@ -458,3 +458,60 @@ class EstatisticasService:
             }
             for row in rows
         ]
+
+    async def get_top_rotas_total(self, limit: int = 10) -> list[dict]:
+        """Ranking histórico de rotas — todos os acessos sem filtro de data."""
+        total_acessos_col = func.count(Acesso.id).label("total_acessos")
+
+        query = (
+            select(
+                Rota.id,
+                Rota.slug,
+                Rota.numero,
+                Rota.nome,
+                Empresa.nome.label("empresa_nome"),
+                total_acessos_col
+            )
+            .join(Empresa, Rota.empresa_id == Empresa.id)
+            .join(Acesso, Acesso.rota_id == Rota.id)
+            .group_by(
+                Rota.id,
+                Rota.slug,
+                Rota.numero,
+                Rota.nome,
+                Empresa.nome
+            )
+            .order_by(desc(total_acessos_col))
+            .limit(limit)
+        )
+
+        result = await self.db.execute(query)
+        rows = result.all()
+
+        return [
+            {
+                "id": row.id,
+                "slug": row.slug,
+                "numero": row.numero,
+                "nome": row.nome,
+                "empresa_nome": row.empresa_nome,
+                "acessos": row.total_acessos,
+            }
+            for row in rows
+        ]
+
+    async def get_totais_globais(self) -> dict:
+        """Contadores globais históricos: total de acessos e visitantes únicos."""
+        total_acessos = (await self.db.execute(
+            select(func.count(Acesso.id))
+        )).scalar() or 0
+
+        visitantes_unicos = (await self.db.execute(
+            select(func.count(func.distinct(Acesso.ip_hash)))
+            .where(Acesso.ip_hash != None)
+        )).scalar() or 0
+
+        return {
+            "total_acessos": total_acessos,
+            "visitantes_unicos": visitantes_unicos,
+        }
