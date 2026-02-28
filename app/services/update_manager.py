@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Empresa, Rota, Horario, SyncLog, LogLevel
+from app.models.rota import gerar_slug_rota
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,7 @@ class RouteUpdateService:
             
             # Atualizar rota existente
             existing_route.nome = route_data.get("nome", existing_route.nome)
+            existing_route.slug = gerar_slug_rota(existing_route.numero, existing_route.nome)
             existing_route.origem = route_data.get("origem", existing_route.origem)
             existing_route.destino = route_data.get("destino", existing_route.destino)
             existing_route.tipo = route_data.get("tipo", existing_route.tipo)
@@ -159,6 +161,7 @@ class RouteUpdateService:
                 empresa_id=self.empresa.id,
                 numero=str(numero),
                 nome=route_data.get("nome", f"Linha {numero}"),
+                slug=gerar_slug_rota(str(numero), route_data.get("nome", f"Linha {numero}")),
                 origem=route_data.get("origem"),
                 destino=route_data.get("destino"),
                 tipo=route_data.get("tipo", "urbano"),

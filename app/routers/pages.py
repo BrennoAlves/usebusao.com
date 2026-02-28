@@ -300,6 +300,7 @@ async def home(
         rotas_evento_rows = (await db.execute(
             select(
                 Rota.id,
+                Rota.slug,
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
@@ -311,7 +312,7 @@ async def home(
                 HorarioEspecial.evento_id == evento.id,
                 Rota.ativa == True,
             )
-            .group_by(Rota.id, Rota.numero, Rota.nome, Empresa.nome)
+            .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
             .order_by(Rota.numero, Rota.nome)
             .limit(12)
         )).all()
@@ -321,7 +322,7 @@ async def home(
 
         pre_evento = hoje < evento.data_inicio
 
-        rotas_resumo = [numero for _, numero, *_ in rotas_evento_rows[:8]]
+        rotas_resumo = [numero for _, _slug, numero, *_ in rotas_evento_rows[:8]]
         rotas_resumo_texto = ", ".join(rotas_resumo)
         rotas_restantes = max(total_rotas_impactadas - len(rotas_resumo), 0)
         if rotas_restantes:
@@ -335,12 +336,13 @@ async def home(
             "rotas": [
                 {
                     "id": rota_id,
+                    "slug": rota_slug,
                     "numero": numero,
                     "nome": nome,
                     "empresa_nome": empresa_nome,
                     "horarios_count": horarios_count,
                 }
-                for rota_id, numero, nome, empresa_nome, horarios_count in rotas_evento_rows
+                for rota_id, rota_slug, numero, nome, empresa_nome, horarios_count in rotas_evento_rows
             ],
         })
 
@@ -408,6 +410,7 @@ async def empresa_page(
         
         rotas_data.append({
             "id": rota.id,
+            "slug": rota.slug,
             "numero": rota.numero,
             "nome": rota.nome,
             "origem": rota.origem,
@@ -632,9 +635,27 @@ async def busca_redirect(q: str = ""):
 import hashlib
 import hmac
 import random
-from fastapi import Form
+import uuid
+from pathlib import Path as FsPath
+from fastapi import Form, UploadFile, File
 from ..models import Recado
 from ..config import get_settings
+
+# Diretório de uploads de imagens do contato
+_UPLOADS_DIR = FsPath(__file__).parent.parent / "static" / "uploads" / "recados"
+_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+# Limites e configurações de uploads
+_IMAGEM_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+_IMAGEM_MAX_ARQUIVOS = 200            # Rotação quando pasta excede esse número
+_IMAGEM_DIAS_EXPIRACAO = 90          # Apagar imagens mais antigas que X dias
+
+# Magic bytes dos formatos aceitos: JPEG, PNG, WEBP
+_MAGIC_BYTES: dict[bytes, str] = {
+    b"\xff\xd8\xff": "jpg",
+    b"\x89PNG\r\n\x1a\n": "png",
+    b"RIFF": "webp",   # WEBP começa com RIFF....WEBP — verificado depois
+}
 
 # Rate limiting específico para contato (em memória)
 # {ip: [timestamps]}
@@ -724,6 +745,67 @@ def _record_contact_attempt(ip: str):
     _contact_attempts[ip].append(time.time())
 
 
+def _validar_imagem(dados: bytes) -> str | None:
+    """
+    Valida uma imagem por magic bytes (não confia apenas na extensão).
+    Retorna a extensão ('jpg', 'png', 'webp') se válida, None caso contrário.
+    """
+    if not dados:
+        return None
+
+    # JPEG: começa com FF D8 FF
+    if dados[:3] == b"\xff\xd8\xff":
+        return "jpg"
+
+    # PNG: assinatura de 8 bytes
+    if dados[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+
+    # WEBP: RIFF....WEBP (bytes 0-3 = RIFF, bytes 8-12 = WEBP)
+    if dados[:4] == b"RIFF" and len(dados) >= 12 and dados[8:12] == b"WEBP":
+        return "webp"
+
+    return None
+
+
+def _cleanup_old_images() -> None:
+    """
+    Rotação automática de imagens:
+    - Remove imagens com mais de _IMAGEM_DIAS_EXPIRACAO dias
+    - Se ainda houver mais de _IMAGEM_MAX_ARQUIVOS, remove as mais antigas
+    """
+    import datetime as _dt
+
+    try:
+        arquivos = sorted(
+            _UPLOADS_DIR.glob("*.jpg") | _UPLOADS_DIR.glob("*.png") | _UPLOADS_DIR.glob("*.webp"),
+            key=lambda f: f.stat().st_mtime,
+        )
+    except Exception:
+        return
+
+    limite = _dt.datetime.utcnow().timestamp() - (_IMAGEM_DIAS_EXPIRACAO * 86400)
+
+    # Remove imagens expiradas
+    sobreviventes = []
+    for f in arquivos:
+        try:
+            if f.stat().st_mtime < limite:
+                f.unlink(missing_ok=True)
+            else:
+                sobreviventes.append(f)
+        except Exception:
+            sobreviventes.append(f)
+
+    # Se ainda há muitos arquivos, remove os mais antigos
+    excesso = len(sobreviventes) - _IMAGEM_MAX_ARQUIVOS
+    for f in sobreviventes[:excesso]:
+        try:
+            f.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+
 @router.get("/contato", response_class=HTMLResponse)
 async def contato_page(request: Request):
     """Renderiza formulário de contato com desafio anti-spam."""
@@ -743,6 +825,8 @@ async def contato_post(
     nome: str = Form(...),
     email: str | None = Form(None),
     mensagem: str = Form(...),
+    # Upload opcional de imagem
+    imagem: UploadFile | None = File(None),
     # Campos de segurança
     honeypot_field: str | None = Form(None),
     is_human: str | None = Form(None),
@@ -818,11 +902,54 @@ async def contato_post(
             }
         )
 
-    # 6. Salvar recado
+    # 6. Processar imagem (se enviada)
+    imagem_path_salvo: str | None = None
+    if imagem and imagem.filename:
+        # Ler os primeiros bytes para validar o formato
+        dados_imagem = await imagem.read()
+
+        # Verificar tamanho
+        if len(dados_imagem) > _IMAGEM_MAX_BYTES:
+            return templates.TemplateResponse(
+                "contato.html",
+                {
+                    "request": request,
+                    "page_title": "Fale Conosco - usebusao.com",
+                    "erro": "A imagem deve ter no máximo 5MB.",
+                    "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
+                    "form_token": new_token,
+                }
+            )
+
+        # Validar por magic bytes — não confiar na extensão
+        ext = _validar_imagem(dados_imagem)
+        if ext is None:
+            return templates.TemplateResponse(
+                "contato.html",
+                {
+                    "request": request,
+                    "page_title": "Fale Conosco - usebusao.com",
+                    "erro": "Formato de imagem inválido. Aceito apenas JPEG, PNG ou WEBP.",
+                    "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
+                    "form_token": new_token,
+                }
+            )
+
+        # Salvar com nome seguro (UUID — sem nome original do usuário)
+        nome_arquivo = f"{uuid.uuid4().hex}.{ext}"
+        caminho_arquivo = _UPLOADS_DIR / nome_arquivo
+        caminho_arquivo.write_bytes(dados_imagem)
+        imagem_path_salvo = f"uploads/recados/{nome_arquivo}"
+
+        # Rotação automática em background (não bloqueia a resposta)
+        _cleanup_old_images()
+
+    # 7. Salvar recado
     novo_recado = Recado(
         nome=nome,
         email=email,
         mensagem=mensagem,
+        imagem_path=imagem_path_salvo,
         ip_origem=client_ip,
         user_agent=request.headers.get("user-agent"),
         lido=False

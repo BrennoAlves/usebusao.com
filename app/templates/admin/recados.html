@@ -38,9 +38,21 @@
                         {% endif %}
                     </td>
                     <td class="align-middle">
-                        <div style="max-height: 110px; overflow-y: auto;">
+                        <div style="max-height: 110px; overflow-y: auto; max-width: 350px;">
                             {{ recado.mensagem }}
                         </div>
+                        {% if recado.imagem_path %}
+                        <div class="mt-2">
+                            <a href="/static/{{ recado.imagem_path }}" target="_blank" rel="noopener"
+                               title="Ver imagem em tamanho completo">
+                                <img src="/static/{{ recado.imagem_path }}"
+                                     alt="Imagem anexada ao recado"
+                                     style="max-width: 120px; max-height: 80px; object-fit: cover;
+                                            border: 2px solid var(--brutal-black); cursor: zoom-in;"
+                                     loading="lazy">
+                            </a>
+                        </div>
+                        {% endif %}
                     </td>
                     <td class="align-middle">
                         <span class="fw-bold font-monospace d-block">{{ recado.created_at.strftime('%d/%m/%Y') }}</span>

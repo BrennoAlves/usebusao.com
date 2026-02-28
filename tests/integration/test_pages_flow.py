@@ -170,7 +170,7 @@ async def test_rota_exibe_quadro_de_horario_especial(app_client, integration_db_
         nota="PR",
     )
 
-    response = await app_client.get(f"/rota/{rota.id}")
+    response = await app_client.get(f"/rota/{rota.id}", follow_redirects=True)
     assert response.status_code == 200
     assert "Horário Especial" in response.text
     assert "Evento da Rota" in response.text
@@ -274,3 +274,55 @@ async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_se
     page_rotas = await app_client.get("/rotas")
     assert page_rotas.status_code == 200
     assert "150" in page_rotas.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_session):
+    """Links gerados na página /empresa/{slug} devem usar o slug da rota, não o ID numérico.
+
+    Esse teste valida a correção do Bug #1: o dicionário rotas_data em empresa_page
+    precisa incluir o campo 'slug' para o template empresa.html gerar links corretos.
+    """
+    empresa = await make_empresa(integration_db_session, nome="Empresa Slug Test", slug="empresa-slug-test")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="999",
+        nome="Linha Slug Test",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(9, 0))
+
+    resp = await app_client.get(f"/empresa/{empresa.slug}")
+    assert resp.status_code == 200
+
+    # O link deve conter o slug da rota, não um número puro em /rota/{id}
+    assert f"/rota/{rota.slug}" in resp.text
+    # Garante que o ID numérico não está sendo usado como href
+    assert f"/rota/{rota.id}\"" not in resp.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_rota_acessivel_via_slug(app_client, integration_db_session):
+    """Página /rota/{slug} deve retornar 200 diretamente (sem redirect).
+
+    Esse teste valida que o endpoint aceita slugs corretamente e que a rota
+    pode ser acessada sem passar pelo fallback de ID numérico.
+    """
+    empresa = await make_empresa(integration_db_session, nome="Empresa Slug Acesso", slug="empresa-slug-acesso")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="888",
+        nome="Linha Acesso por Slug",
+        origem="Centro",
+        destino="Bairro",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(7, 30), observacao="Saída Centro")
+
+    # Acesso direto via slug — não deve redirecionar, deve retornar 200
+    resp = await app_client.get(f"/rota/{rota.slug}")
+    assert resp.status_code == 200
+    assert "Linha Acesso por Slug" in resp.text
+    assert "888" in resp.text

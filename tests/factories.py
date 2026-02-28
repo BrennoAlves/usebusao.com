@@ -18,6 +18,7 @@ from app.models import (
     Recado,
     Rota,
 )
+from app.models.rota import gerar_slug_rota
 
 
 async def make_empresa(
@@ -45,11 +46,13 @@ async def make_rota(
     destino: str | None = "Bairro",
     ativa: bool = True,
     observacoes: str | None = None,
+    slug: str | None = None,
 ) -> Rota:
     rota = Rota(
         empresa_id=empresa_id,
         numero=numero,
         nome=nome,
+        slug=slug or gerar_slug_rota(numero, nome),
         origem=origem,
         destino=destino,
         ativa=ativa,

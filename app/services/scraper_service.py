@@ -14,6 +14,7 @@ from sqlalchemy import func
 from ..config import get_logger
 from ..database import AsyncSessionLocal
 from ..models import Empresa, Rota, Horario, LogExecucao
+from ..models.rota import gerar_slug_rota
 from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
@@ -268,6 +269,7 @@ class ScraperService:
         if rota:
             # Update existing route (observacoes handled separately via Gemini)
             rota.nome = rota_data["nome"]
+            rota.slug = gerar_slug_rota(rota_data["numero"], rota_data["nome"])
             rota.origem = rota_data.get("origem")
             rota.destino = rota_data.get("destino")
             rota.tipo = rota_data.get("tipo")
@@ -278,6 +280,7 @@ class ScraperService:
                 empresa_id=empresa_id,
                 numero=rota_data["numero"],
                 nome=rota_data["nome"],
+                slug=gerar_slug_rota(rota_data["numero"], rota_data["nome"]),
                 origem=rota_data.get("origem"),
                 destino=rota_data.get("destino"),
                 tipo=rota_data.get("tipo"),

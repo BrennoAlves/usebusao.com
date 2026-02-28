@@ -14,16 +14,20 @@ class Recado(Base):
     nome: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mensagem: Mapped[str] = mapped_column(String(2000), nullable=False)
-    
+
+    # Imagem opcional enviada pelo usuário
+    imagem_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
     # Metadados de segurança
     ip_origem: Mapped[str | None] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    
+
     # Status
     lido: Mapped[bool] = mapped_column(Boolean, default=False)
     arquivado: Mapped[bool] = mapped_column(Boolean, default=False)
-    
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     def __repr__(self) -> str:
         return f"<Recado(id={self.id}, nome='{self.nome}', lido={self.lido})>"
+

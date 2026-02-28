@@ -29,7 +29,8 @@
 
             <div class="card brutal-border" style="position: relative; z-index: 50; background: #fff;">
                 <div class="card-body p-4">
-                    <form action="/contato" method="post" autocomplete="off" id="contato-form">
+                    <form action="/contato" method="post" autocomplete="off" id="contato-form"
+                          enctype="multipart/form-data">
                         <!-- Honeypot Field (Invisible to users) -->
                         <div style="display: none; visibility: hidden; position: absolute; left: -9999px;">
                             <label for="honeypot_field">Não preencha este campo se for humano:</label>
@@ -48,10 +49,13 @@
                         </div>
 
                         <div class="mb-3">
-                            <label for="contact_email" class="form-label fw-bold">Email <span class="text-muted fw-normal">(Opcional)</span></label>
+                            <label for="contact_email" class="form-label fw-bold">
+                                Email para retorno
+                                <span class="text-muted fw-normal">(recomendado — sem ele não conseguimos responder)</span>
+                            </label>
                             <input type="email" class="form-control" id="contact_email" name="email"
                                    value="{{ form_data.email if form_data else '' }}"
-                                   placeholder="Para respondermos se necessário"
+                                   placeholder="seu@email.com"
                                    autocomplete="off"
                                    data-lpignore="true"
                                    data-form-type="other">
@@ -61,6 +65,19 @@
                             <label for="mensagem" class="form-label fw-bold">Sua Mensagem</label>
                             <textarea class="form-control" id="mensagem" name="mensagem" rows="5" required
                                       placeholder="Escreva aqui seu recado, sugestão ou dúvida...">{{ form_data.mensagem if form_data else '' }}</textarea>
+                        </div>
+
+                        <!-- Upload de imagem opcional -->
+                        <div class="mb-4">
+                            <label for="imagem" class="form-label fw-bold">
+                                Imagem <span class="text-muted fw-normal">(opcional — JPEG, PNG ou WEBP, máx. 5MB)</span>
+                            </label>
+                            <input type="file" class="form-control" id="imagem" name="imagem"
+                                   accept="image/jpeg,image/png,image/webp">
+                            <div class="form-text text-muted small mt-1">
+                                <i class="bi bi-shield-check me-1"></i>
+                                Útil para mostrar erros de horário ou situações no ponto de ônibus.
+                            </div>
                         </div>
 
                         <!-- Human Check -->
