@@ -34,6 +34,29 @@ async def test_mudancas_page_existe_e_exige_auth(app_client):
 
 @pytest.mark.integration
 @pytest.mark.asyncio
+async def test_admin_root_nao_entra_em_loop_de_redirect(app_client):
+    """`/adoado` deve redirecionar uma vez e parar no login/dashboard."""
+    first = await app_client.get("/adoado", follow_redirects=False)
+    assert first.status_code in (303, 307)
+    assert first.headers.get("location", "").endswith("/adoado/")
+
+    second = await app_client.get("/adoado/", follow_redirects=False)
+    assert second.status_code in (303, 401)
+    # Garante que não voltou para /adoado (evita loop 307<->301).
+    assert not second.headers.get("location", "").endswith("/adoado")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_admin_login_com_slash_canoniza_sem_loop(app_client):
+    """Subrota do admin com barra final deve canonizar para URL sem barra."""
+    response = await app_client.get("/adoado/login/", follow_redirects=False)
+    assert response.status_code == 301
+    assert response.headers.get("location", "").endswith("/adoado/login")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
 async def test_export_logs_com_filtros_nao_retorna_422_sem_auth(app_client):
     """Export com filtros deve responder auth, sem quebrar parsing da query."""
     response = await app_client.get(

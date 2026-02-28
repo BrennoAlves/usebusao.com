@@ -187,6 +187,10 @@ async def redirect_www_to_apex(request: Request, call_next):
 async def redirect_trailing_slash(request: Request, call_next):
     """Redirect /path/ to /path to avoid duplicate URLs."""
     path = request.url.path
+    # O dashboard admin é registrado como /adoado/ e o FastAPI já redireciona
+    # /adoado -> /adoado/. Se canonizarmos /adoado/ -> /adoado, entra em loop.
+    if path == "/adoado/":
+        return await call_next(request)
     if path != "/" and path.endswith("/"):
         target = str(request.url).replace(path, path.rstrip("/"), 1)
         return RedirectResponse(url=target, status_code=301)
