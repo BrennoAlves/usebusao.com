@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Empresa, Rota, Horario, SyncLog, LogLevel
-from app.models.rota import gerar_slug_rota
+from app.services.slug_service import resolve_unique_route_slug
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,13 @@ class RouteUpdateService:
             
             # Atualizar rota existente
             existing_route.nome = route_data.get("nome", existing_route.nome)
-            existing_route.slug = gerar_slug_rota(existing_route.numero, existing_route.nome)
+            existing_route.slug = await resolve_unique_route_slug(
+                db=self.db,
+                numero=existing_route.numero,
+                nome=existing_route.nome,
+                empresa_slug=self.empresa.slug,
+                exclude_rota_id=existing_route.id,
+            )
             existing_route.origem = route_data.get("origem", existing_route.origem)
             existing_route.destino = route_data.get("destino", existing_route.destino)
             existing_route.tipo = route_data.get("tipo", existing_route.tipo)
@@ -157,11 +163,18 @@ class RouteUpdateService:
 
         else:
             # Criar nova rota
+            nome_rota = route_data.get("nome", f"Linha {numero}")
+            slug = await resolve_unique_route_slug(
+                db=self.db,
+                numero=str(numero),
+                nome=nome_rota,
+                empresa_slug=self.empresa.slug,
+            )
             new_route = Rota(
                 empresa_id=self.empresa.id,
                 numero=str(numero),
-                nome=route_data.get("nome", f"Linha {numero}"),
-                slug=gerar_slug_rota(str(numero), route_data.get("nome", f"Linha {numero}")),
+                nome=nome_rota,
+                slug=slug,
                 origem=route_data.get("origem"),
                 destino=route_data.get("destino"),
                 tipo=route_data.get("tipo", "urbano"),

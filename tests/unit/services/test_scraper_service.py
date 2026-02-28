@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Horario, LogExecucao, Rota
+from app.models.rota import gerar_slug_rota
 from app.services.scraper_service import ScraperService, _looks_raw
 from tests.factories import make_empresa, make_horario, make_rota
 
@@ -83,6 +84,39 @@ async def test_find_or_create_rota_cria_e_atualiza(db_session):
     persisted = (await db_session.execute(select(Rota).where(Rota.id == rota.id))).scalar_one()
     assert persisted.nome == "Linha Atualizada"
     assert persisted.origem == "Centro Novo"
+
+
+@pytest.mark.asyncio
+async def test_find_or_create_rota_aplica_sufixo_empresa_em_colisao(db_session):
+    empresa_a = await make_empresa(db_session, nome="Empresa A", slug="empresa-a")
+    empresa_b = await make_empresa(db_session, nome="Empresa B", slug="empresa-b")
+    service = ScraperService()
+
+    rota_a = await service._find_or_create_rota(
+        db_session,
+        empresa_a.id,
+        {
+            "numero": "900",
+            "nome": "Linha Comum",
+            "origem": "Centro",
+            "destino": "Bairro",
+        },
+    )
+    rota_b = await service._find_or_create_rota(
+        db_session,
+        empresa_b.id,
+        {
+            "numero": "900",
+            "nome": "Linha Comum",
+            "origem": "Centro",
+            "destino": "Bairro",
+        },
+    )
+    await db_session.commit()
+
+    base_slug = gerar_slug_rota("900", "Linha Comum")
+    assert rota_a.slug == base_slug
+    assert rota_b.slug == f"{base_slug}-empresa-b"
 
 
 @pytest.mark.asyncio

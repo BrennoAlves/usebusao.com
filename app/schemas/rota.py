@@ -39,6 +39,7 @@ class RotaResponse(RotaBase):
 
     id: int
     empresa_id: int
+    slug: str
     created_at: datetime
     updated_at: datetime
 

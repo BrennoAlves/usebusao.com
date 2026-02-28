@@ -14,13 +14,13 @@ from sqlalchemy import func
 from ..config import get_logger
 from ..database import AsyncSessionLocal
 from ..models import Empresa, Rota, Horario, LogExecucao
-from ..models.rota import gerar_slug_rota
 from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
 from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
 from .diff import DiffService
 from .gemini_service import GeminiService
+from .slug_service import resolve_unique_route_slug
 
 logger = get_logger()
 
@@ -124,7 +124,12 @@ class ScraperService:
                     continue
 
                 # Find or create route
-                rota = await self._find_or_create_rota(db, empresa.id, rota_data)
+                rota = await self._find_or_create_rota(
+                    db,
+                    empresa.id,
+                    rota_data,
+                    empresa_slug=empresa.slug,
+                )
 
                 # Check content hash - skip if unchanged
                 new_hash = hashes.get(rota_data["numero"])
@@ -256,9 +261,15 @@ class ScraperService:
         self,
         db: AsyncSession,
         empresa_id: int,
-        rota_data: RotaScrapedData
+        rota_data: RotaScrapedData,
+        empresa_slug: str | None = None,
     ) -> Rota:
         """Find an existing route or create a new one."""
+        if not empresa_slug:
+            empresa_slug = (
+                await db.execute(select(Empresa.slug).where(Empresa.id == empresa_id))
+            ).scalar_one_or_none()
+
         query = select(Rota).where(
             Rota.empresa_id == empresa_id,
             Rota.numero == rota_data["numero"]
@@ -269,18 +280,30 @@ class ScraperService:
         if rota:
             # Update existing route (observacoes handled separately via Gemini)
             rota.nome = rota_data["nome"]
-            rota.slug = gerar_slug_rota(rota_data["numero"], rota_data["nome"])
+            rota.slug = await resolve_unique_route_slug(
+                db=db,
+                numero=rota_data["numero"],
+                nome=rota_data["nome"],
+                empresa_slug=empresa_slug,
+                exclude_rota_id=rota.id,
+            )
             rota.origem = rota_data.get("origem")
             rota.destino = rota_data.get("destino")
             rota.tipo = rota_data.get("tipo")
             rota.descricao = rota_data.get("descricao")
         else:
+            slug = await resolve_unique_route_slug(
+                db=db,
+                numero=rota_data["numero"],
+                nome=rota_data["nome"],
+                empresa_slug=empresa_slug,
+            )
             # Create new route (observacoes handled separately via Gemini)
             rota = Rota(
                 empresa_id=empresa_id,
                 numero=rota_data["numero"],
                 nome=rota_data["nome"],
-                slug=gerar_slug_rota(rota_data["numero"], rota_data["nome"]),
+                slug=slug,
                 origem=rota_data.get("origem"),
                 destino=rota_data.get("destino"),
                 tipo=rota_data.get("tipo"),

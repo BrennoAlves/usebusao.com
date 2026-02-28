@@ -1,0 +1,1 @@
+PASS: home sem link vazio /rota/

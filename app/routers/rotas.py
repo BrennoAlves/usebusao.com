@@ -20,6 +20,7 @@ from ..models import Rota, Horario, MudancaHorario, Empresa, ProblemaRota
 from ..schemas.rota import RotaResponse, RotaDetalhada, RotaCreate, RotaUpdate
 from ..schemas.horario import HorarioResponse, HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
+from ..services.slug_service import resolve_unique_route_slug
 from .admin.dependencias import require_api_auth
 
 router = APIRouter()
@@ -159,6 +160,7 @@ async def get_rota(
     return RotaDetalhada(
         id=rota.id,
         empresa_id=rota.empresa_id,
+        slug=rota.slug,
         numero=rota.numero,
         nome=rota.nome,
         origem=rota.origem,
@@ -262,10 +264,20 @@ async def create_rota(
     # Verify empresa exists
     empresa_query = select(Empresa).where(Empresa.id == rota_data.empresa_id)
     empresa_result = await db.execute(empresa_query)
-    if not empresa_result.scalar_one_or_none():
+    empresa = empresa_result.scalar_one_or_none()
+    if not empresa:
         raise HTTPException(status_code=400, detail="Empresa nao encontrada")
 
-    rota = Rota(**rota_data.model_dump())
+    slug = await resolve_unique_route_slug(
+        db=db,
+        numero=rota_data.numero,
+        nome=rota_data.nome,
+        empresa_slug=empresa.slug,
+    )
+    rota_payload = rota_data.model_dump()
+    rota_payload["slug"] = slug
+
+    rota = Rota(**rota_payload)
     db.add(rota)
     await db.commit()
     await db.refresh(rota)
@@ -289,8 +301,27 @@ async def update_rota(
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
 
     update_data = rota_data.model_dump(exclude_unset=True)
+    numero_novo = update_data.get("numero", rota.numero)
+    nome_novo = update_data.get("nome", rota.nome)
+    recalculate_slug = "numero" in update_data or "nome" in update_data
+
     for field, value in update_data.items():
         setattr(rota, field, value)
+
+    if recalculate_slug:
+        empresa_slug = (
+            await db.execute(select(Empresa.slug).where(Empresa.id == rota.empresa_id))
+        ).scalar_one_or_none()
+        if not empresa_slug:
+            raise HTTPException(status_code=400, detail="Empresa associada nao encontrada")
+
+        rota.slug = await resolve_unique_route_slug(
+            db=db,
+            numero=numero_novo,
+            nome=nome_novo,
+            empresa_slug=empresa_slug,
+            exclude_rota_id=rota.id,
+        )
 
     await db.commit()
     await db.refresh(rota)

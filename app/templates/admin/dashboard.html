@@ -271,11 +271,13 @@
                         </thead>
                         <tbody>
                             {% for rota in top_rotas %}
-                            <tr>
+                            <tr style="cursor: pointer;" onclick="window.open('/rota/{{ rota.slug }}', '_blank')">
                                 <td class="fw-bold">{{ loop.index }}</td>
                                 <td>
-                                    <div class="fw-bold">{{ rota.numero }} - {{ rota.nome }}</div>
-                                    <small class="text-muted">{{ rota.empresa_nome }}</small>
+                                    <a href="/rota/{{ rota.slug }}" target="_blank" class="text-dark text-decoration-none fw-bold">
+                                        {{ rota.numero }} - {{ rota.nome }}
+                                    </a>
+                                    <br><small class="text-muted">{{ rota.empresa_nome }}</small>
                                 </td>
                                 <td class="text-end">
                                     <span class="badge bg-warning text-dark border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>

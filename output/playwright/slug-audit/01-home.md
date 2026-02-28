@@ -1,0 +1,224 @@
+- generic [active] [ref=e1]:
+  - navigation [ref=e2]:
+    - generic [ref=e3]:
+      - link "usebusao.com usebusao.com" [ref=e4] [cursor=pointer]:
+        - /url: /
+        - img "usebusao.com" [ref=e5]
+        - generic [ref=e6]: usebusao.com
+      - generic:
+        - list
+  - generic [ref=e10]:
+    - generic [ref=e11]:
+      - strong [ref=e12]: Valeu pelos feedbacks!
+      - text: "Cada erro reportado melhora os horarios pra todo mundo C:"
+    - button "Fechar" [ref=e13] [cursor=pointer]
+  - main [ref=e14]:
+    - generic [ref=e16]:
+      - heading "QUAL SEU DESTINO?" [level=1] [ref=e17]:
+        - text: QUAL SEU
+        - generic [ref=e18]: DESTINO?
+      - generic [ref=e20]:
+        - generic [ref=e23]:
+          - generic [ref=e25]: 
+          - searchbox "Buscar rota" [ref=e26]
+          - button "IR" [ref=e27] [cursor=pointer]
+        - generic [ref=e28]:
+          - generic [ref=e29]:
+            - generic [ref=e30]: 
+            - text: São João del Rei
+          - generic [ref=e31]:
+            - generic [ref=e32]: 
+            - text: Santa Cruz
+          - generic [ref=e33]:
+            - generic [ref=e34]: 
+            - text: Tiradentes
+          - generic [ref=e35]:
+            - generic [ref=e36]: 
+            - text: Ritápolis
+    - generic [ref=e41]:
+      - text: Espaço para anúncio
+      - generic [ref=e42]: Enquanto ninguém anuncia, aproveite o espaço vazio pra respirar
+    - generic [ref=e44]:
+      - generic [ref=e45]:
+        - generic [ref=e46]: 
+        - generic [ref=e47]: OBRIGADO PELO APOIO NOS TESTES
+      - generic [ref=e48]:
+        - text: Estamos com
+        - strong [ref=e49]: Carnavael 2026
+        - text: ativo de
+        - strong [ref=e50]: 01/01/2026
+        - text: a
+        - strong [ref=e51]: 01/03/2026
+        - text: ", com ajuste temporário de horários."
+        - generic [ref=e52]:
+          - text: "Rotas impactadas:"
+          - strong [ref=e53]: "101"
+          - text: (1 no total).
+    - text: 
+    - generic [ref=e54]:
+      - heading " Horários Especiais Ativos" [level=2] [ref=e55]:
+        - generic [ref=e56]: 
+        - text: Horários Especiais Ativos
+      - generic [ref=e57]:
+        - generic [ref=e58]:
+          - generic [ref=e59]: 🎭 Carnavael 2026
+          - generic [ref=e60]: 01/01/2026 até 01/03/2026
+        - link "101 2 horários COHAB/RISOLETA NEVES II Viacao Del Rei" [ref=e63] [cursor=pointer]:
+          - /url: /rota/101-cohab-risoleta-neves-ii
+          - generic [ref=e64]:
+            - generic [ref=e65]:
+              - generic [ref=e66]: "101"
+              - generic [ref=e67]: 2 horários
+            - heading "COHAB/RISOLETA NEVES II" [level=3] [ref=e68]
+            - text: Viacao Del Rei
+    - generic [ref=e69]:
+      - heading " Rotas Populares" [level=2] [ref=e70]:
+        - generic [ref=e71]: 
+        - text: Rotas Populares
+      - generic [ref=e72]:
+        - link "103 TIJUCO/ALTO DAS ÁGUAS" [ref=e74] [cursor=pointer]:
+          - /url: /rota/103-tijuco-alto-das-aguas
+          - generic [ref=e75]:
+            - generic [ref=e76]: "103"
+            - heading "TIJUCO/ALTO DAS ÁGUAS" [level=3] [ref=e77]
+        - link "100 TREVO/CIDADE" [ref=e79] [cursor=pointer]:
+          - /url: /rota/100-trevo-cidade
+          - generic [ref=e80]:
+            - generic [ref=e81]: "100"
+            - heading "TREVO/CIDADE" [level=3] [ref=e82]
+        - link "118 RIO DAS MORTES/SÃO JOÃO DEL REI" [ref=e84] [cursor=pointer]:
+          - /url: /rota/118-rio-das-mortes-sao-joao-del-rei
+          - generic [ref=e85]:
+            - generic [ref=e86]: "118"
+            - heading "RIO DAS MORTES/SÃO JOÃO DEL REI" [level=3] [ref=e87]
+        - link "101 COHAB/RISOLETA NEVES II" [ref=e89] [cursor=pointer]:
+          - /url: /rota/101-cohab-risoleta-neves-ii
+          - generic [ref=e90]:
+            - generic [ref=e91]: "101"
+            - heading "COHAB/RISOLETA NEVES II" [level=3] [ref=e92]
+        - link "100 Tiradentes x São João Del Rei" [ref=e94] [cursor=pointer]:
+          - /url: /rota/100-tiradentes-x-sao-joao-del-rei
+          - generic [ref=e95]:
+            - generic [ref=e96]: "100"
+            - heading "Tiradentes x São João Del Rei" [level=3] [ref=e97]
+        - link "3134 CORONEL XAVIER CHAVES / SÃO JOÃO DEL REI" [ref=e99] [cursor=pointer]:
+          - /url: /rota/3134-coronel-xavier-chaves-sao-joao-del-rei
+          - generic [ref=e100]:
+            - generic [ref=e101]: "3134"
+            - heading "CORONEL XAVIER CHAVES / SÃO JOÃO DEL REI" [level=3] [ref=e102]
+      - link " Ver todas as rotas" [ref=e104] [cursor=pointer]:
+        - /url: /rotas
+        - generic [ref=e105]: 
+        - text: Ver todas as rotas
+    - generic [ref=e106]:
+      - heading " Busque por viação" [level=2] [ref=e107]:
+        - generic [ref=e108]: 
+        - text: Busque por viação
+      - generic [ref=e109]:
+        - generic [ref=e111]:
+          - generic [ref=e112]:
+            - heading "DKN Transporte" [level=3] [ref=e113]:
+              - link "DKN Transporte" [ref=e114] [cursor=pointer]:
+                - /url: /empresa/dkn-transporte
+            - generic [ref=e116]:
+              - generic [ref=e117]: 
+              - text: 8 rotas
+          - generic [ref=e119]:
+            - generic [ref=e120]: 
+            - text: 15/02/2026
+        - generic [ref=e122]:
+          - generic [ref=e123]:
+            - heading "Viacao Del Rei" [level=3] [ref=e124]:
+              - link "Viacao Del Rei" [ref=e125] [cursor=pointer]:
+                - /url: /empresa/viacao-del-rei
+            - generic [ref=e127]:
+              - generic [ref=e128]: 
+              - text: 17 rotas
+          - generic [ref=e130]:
+            - generic [ref=e131]: 
+            - text: 15/02/2026
+        - generic [ref=e133]:
+          - generic [ref=e134]:
+            - heading "Viacao Edilson" [level=3] [ref=e135]:
+              - link "Viacao Edilson" [ref=e136] [cursor=pointer]:
+                - /url: /empresa/viacao-edilson
+            - generic [ref=e138]:
+              - generic [ref=e139]: 
+              - text: 3 rotas
+          - generic [ref=e141]:
+            - generic [ref=e142]: 
+            - text: 15/02/2026
+        - generic [ref=e144]:
+          - generic [ref=e145]:
+            - heading "Viação Presidente" [level=3] [ref=e146]:
+              - link "Viação Presidente" [ref=e147] [cursor=pointer]:
+                - /url: /empresa/viacao-presidente
+            - generic [ref=e149]:
+              - generic [ref=e150]: 
+              - text: 5 rotas
+          - generic [ref=e152]:
+            - generic [ref=e153]: 
+            - text: 15/02/2026
+    - generic [ref=e155]:
+      - generic [ref=e157]:
+        - heading " Projeto Comunitário" [level=2] [ref=e158]:
+          - generic [ref=e159]: 
+          - text: Projeto Comunitário
+        - paragraph [ref=e160]:
+          - text: O
+          - strong [ref=e161]: usebusao.com
+          - text: é uma iniciativa sem fins lucrativos criada para incentivar o uso do transporte público na região.
+          - text: Quer ajudar, dar uma sugestão ou mandar um recado?
+          - link "Entre em contato conosco" [ref=e162] [cursor=pointer]:
+            - /url: /contato
+          - text: .
+      - generic [ref=e164]:
+        - heading " Privacidade & Anúncios" [level=2] [ref=e165]:
+          - generic [ref=e166]: 
+          - text: Privacidade & Anúncios
+        - paragraph [ref=e167]:
+          - text: Não coletamos nem armazenamos seus dados pessoais. Seu navegador salva seus favoritos localmente.
+          - text: Exibimos anúncios do Google AdSense para ajudar a cobrir os custos do projeto, que passam de R$ 400/ano só de servidor. Os anúncios podem usar cookies para personalização. Para mais informações, acesse a
+          - link "Política de Privacidade do Google" [ref=e168] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy
+          - text: .
+    - generic [ref=e171]:
+      - generic [ref=e172]:
+        - heading " Projeto Voluntário" [level=2] [ref=e173]:
+          - generic [ref=e174]: 
+          - text: Projeto Voluntário
+        - paragraph [ref=e175]: Somos um projeto voluntário. Manter o site no ar custa mais de R$ 400/ano entre servidor e domínio, sem contar mão de obra. Se o usebusao.com te ajuda no dia a dia e você quiser comprar uma Pepsi para os devs, use o QR Code ao lado.
+        - paragraph [ref=e176]: Seu apoio + os anúncios do site ajudam a manter tudo funcionando e os horários atualizados.
+        - link " Doar" [ref=e177] [cursor=pointer]:
+          - /url: https://livepix.gg/usebusao
+          - generic [ref=e178]: 
+          - text: Doar
+      - generic [ref=e180]:
+        - link "Abrir apoio do usebusao no LivePix":
+          - /url: https://livepix.gg/usebusao
+          - img "QR Code para apoiar o projeto usebusao.com"
+  - generic [ref=e182]:
+    - insertion [ref=e183]:
+      - iframe [ref=e200]:
+        
+    - generic [ref=e185]:
+      - text: Espaço para anúncio
+      - generic [ref=e186]: Os anúncios ajudam a manter o busão rodando
+  - contentinfo [ref=e187]:
+    - generic [ref=e189]:
+      - generic [ref=e190]:
+        - text: USEBUSAO.COM
+        - paragraph [ref=e191]: Horários de ônibus da região de São João del Rei
+      - generic [ref=e193]:
+        - link "Início" [ref=e194] [cursor=pointer]:
+          - /url: /
+        - generic [ref=e195]: "|"
+        - link "Todas as Rotas" [ref=e196] [cursor=pointer]:
+          - /url: /rotas
+        - generic [ref=e197]: "|"
+        - link "404" [ref=e198] [cursor=pointer]:
+          - /url: /404
+      - generic [ref=e199]:
+        - text: 2026 USEBUSAO.COM
+        - text: Projeto comunitário sem fins lucrativos
+  - text:   

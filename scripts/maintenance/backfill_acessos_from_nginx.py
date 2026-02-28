@@ -9,7 +9,7 @@ Regras de recuperação:
 1) Home ("/") com status 200:
    - Inserir quando NÃO houver source/origem/ref/utm_source
    - OU quando o user-agent for WhatsApp/Telegram (webview bloqueado antes)
-2) Rota ("/rota/{id}") com status 200:
+2) Rota ("/rota/{id|slug}") com status 200:
    - Inserir apenas quando o user-agent for WhatsApp/Telegram
 
 Uso (dry-run):
@@ -99,14 +99,14 @@ def build_access_candidate(line: str) -> dict | None:
     origem_norm = EstatisticasService.normalizar_origem(tracking_source)
 
     rota_match = ROTA_PATTERN.match(path)
-    rota_id_str = rota_match.group("id") if rota_match else None
-    rota_id = int(rota_id_str) if rota_id_str and rota_id_str.isdigit() else None
+    rota_ref = rota_match.group("id") if rota_match else None
+    rota_id = int(rota_ref) if rota_ref and rota_ref.isdigit() else None
 
     # Regra conservadora de recuperação.
     should_backfill = False
     if path == "/":
         should_backfill = (origem_norm is None) or is_webview
-    elif rota_id is not None:
+    elif rota_match is not None:
         should_backfill = is_webview
 
     if not should_backfill:
@@ -117,6 +117,8 @@ def build_access_candidate(line: str) -> dict | None:
 
     return {
         "rota_id": rota_id,
+        "rota_ref": rota_ref,
+        "is_route_path": rota_match is not None,
         "origem": origem_norm,
         "ip_hash": EstatisticasService.hash_ip(ip),
         "user_agent": user_agent[:255] if user_agent else None,
@@ -149,6 +151,25 @@ def already_exists(cur: sqlite3.Cursor, item: dict) -> bool:
     ).fetchone() is not None
 
 
+def resolve_rota_id(cur: sqlite3.Cursor, item: dict) -> int | None:
+    """Resolve rota_id por id numérico ou slug em /rota/{...}."""
+    rota_id = item.get("rota_id")
+    if rota_id is not None:
+        return int(rota_id)
+
+    rota_ref = item.get("rota_ref")
+    if not rota_ref or str(rota_ref).isdigit():
+        return None
+
+    row = cur.execute(
+        "SELECT id FROM rotas WHERE slug = ? LIMIT 1",
+        (str(rota_ref),),
+    ).fetchone()
+    if not row:
+        return None
+    return int(row[0])
+
+
 def run(db_path: Path, logs: list[Path], dry_run: bool, date_from: str | None) -> None:
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
@@ -174,6 +195,12 @@ def run(db_path: Path, logs: list[Path], dry_run: bool, date_from: str | None) -
                 continue
 
         candidates += 1
+
+        if item.get("is_route_path"):
+            resolved_rota_id = resolve_rota_id(cur, item)
+            if resolved_rota_id is None:
+                continue
+            item["rota_id"] = resolved_rota_id
 
         if already_exists(cur, item):
             skipped_existing += 1

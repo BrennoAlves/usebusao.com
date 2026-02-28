@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select, func
 
 from app.models import Horario, Rota, SyncLog
+from app.models.rota import gerar_slug_rota
 from app.services.update_manager import RouteUpdateService
 from tests.factories import make_empresa, make_horario, make_rota
 
@@ -91,3 +92,32 @@ async def test_update_route_rejeita_queda_brusca_de_horarios(db_session):
         await db_session.execute(select(func.count(Horario.id)).where(Horario.rota_id == rota.id))
     ).scalar_one()
     assert horarios_count == 4
+
+
+@pytest.mark.asyncio
+async def test_update_route_criacao_resolve_colisao_com_slug_de_outra_empresa(db_session):
+    empresa_a = await make_empresa(db_session, nome="Empresa Colisão A", slug="empresa-colisao-a")
+    empresa_b = await make_empresa(db_session, nome="Empresa Colisão B", slug="empresa-colisao-b")
+    await make_rota(
+        db_session,
+        empresa_id=empresa_a.id,
+        numero="450",
+        nome="Linha Igual",
+    )
+
+    service = RouteUpdateService(db_session, empresa_b)
+    ok = await service.update_route(
+        {"numero": "450", "nome": "Linha Igual"},
+        [{"dia_semana": 0, "hora": "08:00"}],
+    )
+    await db_session.commit()
+
+    assert ok is True
+
+    rota_b = (
+        await db_session.execute(
+            select(Rota).where(Rota.empresa_id == empresa_b.id, Rota.numero == "450")
+        )
+    ).scalar_one()
+    base_slug = gerar_slug_rota("450", "Linha Igual")
+    assert rota_b.slug == f"{base_slug}-empresa-colisao-b"

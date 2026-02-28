@@ -3,7 +3,7 @@ from datetime import date, datetime
 import pytest
 
 from app.services.estatisticas import EstatisticasService
-from tests.factories import make_acesso
+from tests.factories import make_acesso, make_empresa, make_rota
 
 
 @pytest.mark.asyncio
@@ -101,3 +101,21 @@ def test_calcular_frequencia_por_dias_sem_visitantes():
     assert stats["d2"]["taxa"] == 0.0
     assert stats["d7"]["visitantes"] == 0
     assert stats["d7"]["taxa"] == 0.0
+
+
+@pytest.mark.asyncio
+async def test_get_rotas_populares_retorna_slug(db_session):
+    empresa = await make_empresa(db_session, nome="Empresa Popular", slug="empresa-popular")
+    rota = await make_rota(
+        db_session,
+        empresa_id=empresa.id,
+        numero="777",
+        nome="Linha Popular",
+    )
+    await make_acesso(db_session, rota_id=rota.id)
+
+    service = EstatisticasService(db_session)
+    populares = await service.get_rotas_populares(limit=3, days=30)
+
+    assert populares
+    assert populares[0]["slug"] == rota.slug

@@ -199,7 +199,6 @@ class EstatisticasService:
     @cache_1h
     async def get_rotas_populares(self, limit: int = 6, days: int = 30) -> list[dict]:
         """Get most popular routes based on access count."""
-        print(f"DEBUG: get_rotas_populares called limit={limit} days={days}")
         since = datetime.utcnow() - timedelta(days=days)
 
         total_acessos_col = func.count(Acesso.id).label("total_acessos")
@@ -208,6 +207,7 @@ class EstatisticasService:
         query = (
             select(
                 Rota.id,
+                Rota.slug,
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
@@ -222,6 +222,7 @@ class EstatisticasService:
             )
             .group_by(
                 Rota.id,
+                Rota.slug,
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome,
@@ -231,26 +232,21 @@ class EstatisticasService:
             .limit(limit)
         )
 
-        try:
-            print("DEBUG: Executing query get_rotas_populares")
-            result = await self.db.execute(query)
-            rows = result.all()
-            print(f"DEBUG: Query success, rows={len(rows)}")
+        result = await self.db.execute(query)
+        rows = result.all()
 
-            return [
-                {
-                    "id": row.id,
-                    "numero": row.numero,
-                    "nome": row.nome,
-                    "empresa_nome": row.empresa_nome,
-                    "empresa_slug": row.empresa_slug,
-                    "acessos": row.total_acessos or 0,
-                }
-                for row in rows
-            ]
-        except Exception as e:
-            print(f"DEBUG: Error in get_rotas_populares: {e}")
-            raise e
+        return [
+            {
+                "id": row.id,
+                "slug": row.slug,
+                "numero": row.numero,
+                "nome": row.nome,
+                "empresa_nome": row.empresa_nome,
+                "empresa_slug": row.empresa_slug,
+                "acessos": row.total_acessos or 0,
+            }
+            for row in rows
+        ]
 
     async def get_estatisticas_gerais(self) -> dict:
         """Get general statistics for admin dashboard."""
@@ -421,7 +417,6 @@ class EstatisticasService:
 
     async def get_top_rotas(self, limit: int = 10, days: int = 30) -> list[dict]:
         """Get top routes with access count for admin."""
-        print(f"DEBUG: get_top_rotas called limit={limit} days={days}")
         since = datetime.utcnow() - timedelta(days=days)
 
         total_acessos_col = func.count(Acesso.id).label("total_acessos")
@@ -429,6 +424,7 @@ class EstatisticasService:
         query = (
             select(
                 Rota.id,
+                Rota.slug,
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
@@ -439,6 +435,7 @@ class EstatisticasService:
             .where(Acesso.timestamp >= since)
             .group_by(
                 Rota.id,
+                Rota.slug,
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome
@@ -447,22 +444,17 @@ class EstatisticasService:
             .limit(limit)
         )
 
-        try:
-            print("DEBUG: Executing query get_top_rotas")
-            result = await self.db.execute(query)
-            rows = result.all()
-            print(f"DEBUG: Query success, rows={len(rows)}")
+        result = await self.db.execute(query)
+        rows = result.all()
 
-            return [
-                {
-                    "id": row.id,
-                    "numero": row.numero,
-                    "nome": row.nome,
-                    "empresa_nome": row.empresa_nome,
-                    "acessos": row.total_acessos,
-                }
-                for row in rows
-            ]
-        except Exception as e:
-            print(f"DEBUG: Error in get_top_rotas: {e}")
-            raise e
+        return [
+            {
+                "id": row.id,
+                "slug": row.slug,
+                "numero": row.numero,
+                "nome": row.nome,
+                "empresa_nome": row.empresa_nome,
+                "acessos": row.total_acessos,
+            }
+            for row in rows
+        ]

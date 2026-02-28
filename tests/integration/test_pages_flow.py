@@ -56,6 +56,23 @@ async def test_home_sem_evento_renderiza_rotas(app_client, integration_db_sessio
 
 @pytest.mark.integration
 @pytest.mark.asyncio
+async def test_home_nao_renderiza_link_vazio_de_rota(app_client, integration_db_session):
+    """Home não deve renderizar href '/rota/' sem slug."""
+    empresa = await make_empresa(integration_db_session, nome="Empresa Link", slug="empresa-link")
+    await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="121",
+        nome="Linha Sem Link Vazio",
+    )
+
+    response = await app_client.get("/")
+    assert response.status_code == 200
+    assert 'href="/rota/"' not in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
 async def test_home_evento_pre_inicio_aparece_com_alerta(app_client, integration_db_session):
     """Evento dentro da janela de 24h antes do início deve aparecer como pré-evento na home."""
     empresa = await make_empresa(integration_db_session, nome="Empresa Pré", slug="empresa-pre")
