@@ -459,11 +459,22 @@
             min-height: 0;
         }
 
+        /* Estado inicial — AdSense ainda não decidiu: sem espaço reservado */
+        .ad-container ins.adsbygoogle:not([data-ad-status]) {
+            height: 0 !important;
+            min-height: 0 !important;
+            overflow: hidden !important;
+        }
+
+        /* Anúncio confirmado: expande normalmente */
         .ad-container ins.adsbygoogle[data-ad-status="filled"] {
             display: block;
             width: 100%;
+            height: auto !important;
+            overflow: visible !important;
         }
 
+        /* Sem anúncio disponível: oculta completamente */
         .ad-container ins.adsbygoogle[data-ad-status="unfilled"] {
             display: none !important;
             height: 0 !important;
