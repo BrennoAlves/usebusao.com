@@ -160,19 +160,6 @@
     });
 </script>
 
-<div class="ad-container">
-    <ins class="adsbygoogle"
-         style="display:block"
-         data-ad-client="ca-pub-8618336741097903"
-         data-ad-slot="6025740184"
-         data-ad-format="auto"
-         data-full-width-responsive="true"></ins>
-    <div class="ad-placeholder">
-        Espaço para anúncio
-        <span>Enquanto ninguém anuncia, aproveite o espaço vazio pra respirar</span>
-    </div>
-</div>
-
 {% if eventos_especiais_home %}
 <section class="mb-4 animate-on-scroll">
     {% for item in eventos_especiais_home %}
@@ -382,13 +369,16 @@
         <div class="col-md-6">
             <div class="brutal-box p-4 h-100">
                 <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);"><i class="bi bi-shield-lock-fill me-2"></i>Privacidade & Anúncios</h2>
-                <p class="small mb-0 fw-bold" style="color: var(--brutal-gray-500);">
-                    Não coletamos nem armazenamos seus dados pessoais. Seu navegador salva seus favoritos localmente.
-                    <br><br>
-                    Exibimos anúncios do Google AdSense para ajudar a cobrir os custos do projeto, que passam de R$ 400/ano só de servidor.
-                    Os anúncios podem usar cookies para personalização.
-                    Para mais informações, acesse a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener" style="color: var(--brutal-primary); text-decoration: underline;">Política de Privacidade do Google</a>.
+                <p class="small mb-2 fw-bold" style="color: var(--brutal-gray-500);">
+                    Coletamos apenas dados mínimos para operação e segurança do serviço, além de dados que você envia voluntariamente no contato.
+                    Favoritos continuam salvos localmente no seu navegador.
                 </p>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <a href="/privacidade" class="btn btn-brutal-outline btn-sm">Política de Privacidade</a>
+                    <a href="/privacidade#termos" class="btn btn-brutal-outline btn-sm">Termos de Uso</a>
+                    <a href="/sobre#metodologia" class="btn btn-brutal-outline btn-sm">Metodologia</a>
+                    <a href="/sobre#fontes" class="btn btn-brutal-outline btn-sm">Fontes</a>
+                </div>
             </div>
         </div>
     </div>

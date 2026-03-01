@@ -624,6 +624,48 @@ async def todas_rotas(
     )
 
 
+@router.get("/sobre", response_class=HTMLResponse)
+async def sobre_page(request: Request):
+    """Renderiza a página institucional sobre o projeto."""
+    return templates.TemplateResponse(
+        "sobre.html",
+        {
+            "request": request,
+            "page_title": "Sobre o Projeto - usebusao.com",
+        },
+    )
+
+
+@router.get("/metodologia", response_class=HTMLResponse)
+async def metodologia_page():
+    """Mantém compatibilidade de URL antiga com redirect permanente."""
+    return RedirectResponse(url="/sobre#metodologia", status_code=301)
+
+
+@router.get("/fontes", response_class=HTMLResponse)
+async def fontes_page():
+    """Mantém compatibilidade de URL antiga com redirect permanente."""
+    return RedirectResponse(url="/sobre#fontes", status_code=301)
+
+
+@router.get("/privacidade", response_class=HTMLResponse)
+async def privacidade_page(request: Request):
+    """Renderiza a política de privacidade."""
+    return templates.TemplateResponse(
+        "privacidade.html",
+        {
+            "request": request,
+            "page_title": "Política de Privacidade - usebusao.com",
+        },
+    )
+
+
+@router.get("/termos", response_class=HTMLResponse)
+async def termos_page():
+    """Mantém compatibilidade de URL antiga com redirect permanente."""
+    return RedirectResponse(url="/privacidade#termos", status_code=301)
+
+
 @router.get("/busca")
 async def busca_redirect(q: str = ""):
     """Redirect old search page to home. Search is now inline in the hero."""

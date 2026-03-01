@@ -9,6 +9,11 @@
 
     <!-- SEO Meta Tags -->
     {% set clean_path = request.url.path.rstrip('/') or '/' %}
+    {% set ads_disabled = (
+        request.url.path.startswith('/adoado')
+        or request.url.path.startswith('/auth')
+        or request.url.path in ['/contato', '/sobre', '/privacidade']
+    ) %}
     <link rel="canonical" href="https://usebusao.com{{ clean_path }}">
     {% block meta_robots %}<meta name="robots" content="index, follow">{% endblock %}
     <meta name="keywords" content="horario de onibus, usebusao, transporte publico, sao joao del rei, tiradentes, santa cruz de minas, ritapolis, onibus, itinerario, passagem, rota, linha, viação del rei, presidente, dkn">
@@ -35,7 +40,7 @@
     <meta name="apple-mobile-web-app-title" content="usebusao.com">
 
     <!-- AdSense -->
-    {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
+    {% if not ads_disabled %}
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8618336741097903"
      crossorigin="anonymous"></script>
     {% endif %}
@@ -742,7 +747,7 @@
 
     <!-- AdSense Initializer -->
     {% block ads %}
-    {% if not request.url.path.startswith('/admin') and not request.url.path.startswith('/auth') %}
+    {% if not ads_disabled %}
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             function tryInitAd(ad) {
@@ -889,6 +894,7 @@
     </main>
 
     <!-- Footer Ad Slot -->
+    {% if not ads_disabled %}
     <div class="container mb-4">
         <div class="ad-container">
             <ins class="adsbygoogle"
@@ -903,6 +909,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 
     <!-- Footer -->
     <footer class="footer mt-auto mb-0" style="margin-bottom: 0 !important;">
@@ -913,12 +920,16 @@
                     <p class="mb-0 mt-1" style="font-size: 0.75rem; color: #999;">Horários de ônibus da região de São João del Rei</p>
                 </div>
                 <div class="col-md-4 text-center">
-                    <div class="d-flex justify-content-center gap-3" style="font-size: 0.8rem;">
+                    <div class="d-flex justify-content-center flex-wrap gap-2" style="font-size: 0.8rem;">
                         <a href="/">Início</a>
                         <span style="color: #555;">|</span>
                         <a href="/rotas">Todas as Rotas</a>
                         <span style="color: #555;">|</span>
-                        <a href="/404">404</a>
+                        <a href="/sobre">Sobre</a>
+                        <span style="color: #555;">|</span>
+                        <a href="/privacidade">Privacidade</a>
+                        <span style="color: #555;">|</span>
+                        <a href="/contato">Contato</a>
                     </div>
                 </div>
                 <div class="col-md-4 text-center text-md-end">

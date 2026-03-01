@@ -321,6 +321,37 @@ async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_sessio
 
 @pytest.mark.integration
 @pytest.mark.asyncio
+async def test_paginas_institucionais_renderizam(app_client):
+    """Páginas institucionais consolidadas devem responder 200 e exibir seções-chave."""
+    checks = {
+        "/sobre": "SOBRE O",
+        "/privacidade": "PRIVACIDADE",
+    }
+
+    for path, expected_text in checks.items():
+        response = await app_client.get(path)
+        assert response.status_code == 200
+        assert expected_text in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_rotas_institucionais_antigas_redirecionam_para_ancoras(app_client):
+    """Rotas antigas devem redirecionar com 301 para âncoras nas páginas consolidadas."""
+    checks = {
+        "/metodologia": "/sobre#metodologia",
+        "/fontes": "/sobre#fontes",
+        "/termos": "/privacidade#termos",
+    }
+
+    for path, location in checks.items():
+        response = await app_client.get(path, follow_redirects=False)
+        assert response.status_code == 301
+        assert response.headers.get("location") == location
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
 async def test_rota_acessivel_via_slug(app_client, integration_db_session):
     """Página /rota/{slug} deve retornar 200 diretamente (sem redirect).
 

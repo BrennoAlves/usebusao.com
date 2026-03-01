@@ -51,7 +51,7 @@
                         <div class="mb-3">
                             <label for="contact_email" class="form-label fw-bold">
                                 Email para retorno
-                                <span class="text-muted fw-normal">(recomendado — sem ele não conseguimos responder)</span>
+                                <span class="text-muted fw-normal">(recomendado, sem ele não conseguimos responder)</span>
                             </label>
                             <input type="email" class="form-control" id="contact_email" name="email"
                                    value="{{ form_data.email if form_data else '' }}"
@@ -70,13 +70,13 @@
                         <!-- Upload de imagem opcional -->
                         <div class="mb-4">
                             <label for="imagem" class="form-label fw-bold">
-                                Imagem <span class="text-muted fw-normal">(opcional — JPEG, PNG ou WEBP, máx. 5MB)</span>
+                                Imagem <span class="text-muted fw-normal">(opcional, JPEG, PNG ou WEBP, máx. 5MB)</span>
                             </label>
                             <input type="file" class="form-control" id="imagem" name="imagem"
                                    accept="image/jpeg,image/png,image/webp">
                             <div class="form-text text-muted small mt-1">
                                 <i class="bi bi-shield-check me-1"></i>
-                                Útil para mostrar erros de horário ou situações no ponto de ônibus.
+                                Útil para mostrar erros de horário ou uma foto do seu pet.
                             </div>
                         </div>
 

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Privacidade e Termos - usebusao.com{% endblock %}
+{% block meta_description %}Veja como o usebusao.com trata dados, cookies, anúncios e os termos de uso da plataforma em linguagem direta.{% endblock %}
+{% block og_title %}Privacidade e Termos | usebusao.com{% endblock %}
+{% block og_description %}Transparência sobre dados, cookies, anúncios e regras de uso do site.{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb-container">
+    <div class="container">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Privacidade</li>
+        </ol>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="institutional-hero animate-on-scroll">
+    <div class="institutional-hero-lines" aria-hidden="true">
+        <span></span><span></span><span></span>
+    </div>
+    <div class="institutional-hero-content">
+        <h1>
+            PRIVACIDADE <span>& TERMOS</span>
+        </h1>
+        <p>
+            Tá querendo saber o que acontece com seus dados? A resposta curta: quase nada. A resposta longa tá aqui embaixo.
+        </p>
+    </div>
+</section>
+
+<nav class="anchor-nav mb-4 animate-on-scroll" aria-label="Seções da página de Privacidade">
+    <a href="#dados" class="anchor-pill">Dados</a>
+    <a href="#cookies" class="anchor-pill">Cookies</a>
+    <a href="#anuncios" class="anchor-pill">Anúncios</a>
+    <a href="#termos" class="anchor-pill">Termos</a>
+    <a href="#direitos" class="anchor-pill">Direitos</a>
+</nav>
+
+<section id="dados" class="row g-4 mb-4 scroll-mt-navbar animate-on-scroll">
+    <div class="col-lg-6">
+        <div class="brutal-box p-4 h-100 bg-cream">
+            <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
+                <i class="bi bi-activity me-2"></i>Dados Técnicos
+            </h2>
+            <ul class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                <li>Guardamos um hash do IP (uma versão embaralhada, não o IP real) pra contagem e segurança.</li>
+                <li>Salvamos o tipo de navegador/dispositivo pra saber se o site está funcional em celular.</li>
+                <li>Se você acessar via link com parâmetro de origem (ex: cartão), isso pode entrar na estatística.</li>
+                <li>Data, hora e página acessada também ficam registrados.</li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="brutal-box p-4 h-100 bg-white">
+            <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
+                <i class="bi bi-chat-left-text-fill me-2"></i>Dados de Contato
+            </h2>
+            <ul class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                <li>Nome e mensagem: usados pra ler seu recado e, se necessário, responder.</li>
+                <li>E-mail: totalmente opcional. Sem ele, a gente não consegue te dar retorno.</li>
+                <li>Imagem: opcional. Útil pra mostrar o erro. Ou seu pet, aparentemente.</li>
+                <li>O formulário tem proteção anti-spam pra evitar envio automático de bot.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section id="cookies" class="mb-4 scroll-mt-navbar animate-on-scroll">
+    <div class="brutal-box p-4 bg-yellow-soft">
+        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
+            <i class="bi bi-cookie me-2"></i>Cookies e Armazenamento Local
+        </h2>
+        <ul class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
+            <li>Seus favoritos ficam guardados no seu próprio navegador, não nos nossos servidores.</li>
+            <li>Você pode limpar favoritos e cookies quando quiser, pela configuração do seu browser.</li>
+            <li>A gente não usa isso pra te identificar, rastrear ou vender propaganda personalizada.</li>
+        </ul>
+    </div>
+</section>
+
+<section id="anuncios" class="mb-4 scroll-mt-navbar animate-on-scroll">
+    <div class="brutal-box p-4">
+        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
+            <i class="bi bi-megaphone-fill me-2"></i>Anúncios
+        </h2>
+        <p class="fw-bold mb-2" style="color: var(--brutal-gray-500);">
+            O site usa Google AdSense. Os anúncios ajudam a cobrir servidor e domínio, sem eles, não dá pra manter o busca no ar de graça.
+            O Google pode usar cookies próprios deles pra exibir e medir os anúncios.
+        </p>
+        <a href="https://policies.google.com/privacy?hl=pt-BR" target="_blank" rel="noopener" class="btn btn-brutal-outline btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Política de Privacidade do Google
+        </a>
+    </div>
+</section>
+
+<section id="termos" class="mb-4 scroll-mt-navbar animate-on-scroll">
+    <h2 class="section-label section-label--pink mb-3">
+        <i class="bi bi-file-earmark-text-fill me-2"></i>Termos de Uso
+    </h2>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="brutal-box p-3 h-100 bg-white">
+                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">O que é isso aqui</h3>
+                <p class="small fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                    Um agregador comunitário de horários públicos. Não é site oficial de nenhuma viação.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="brutal-box p-3 h-100 bg-white">
+                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Limitações</h3>
+                <p class="small fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                    Viação pode mudar horário sem avisar a gente. Para viagem importante, confirme também com a empresa.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="brutal-box p-3 h-100 bg-white">
+                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Uso normal</h3>
+                <p class="small fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                    Consultar horário, favoritar rota, mandar recado: tudo liberado. Scraping agressivo e uso abusivo podem ser bloqueados.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="brutal-box p-3 h-100 bg-white">
+                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Atualizações</h3>
+                <p class="small fw-bold mb-0" style="color: var(--brutal-gray-500);">
+                    Este texto pode mudar conforme o projeto cresce. Última atualização: 1 de março de 2026.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="direitos" class="scroll-mt-navbar animate-on-scroll">
+    <div class="brutal-box p-4 cta-vibe">
+        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
+            <i class="bi bi-person-lines-fill me-2"></i>Seus Direitos
+        </h2>
+        <p class="fw-bold mb-3">
+            Se você enviou alguma coisa pelo formulário e quer corrigir, apagar ou entender o que foi guardado, é só falar. A gente não complica isso.
+        </p>
+        <div class="cta-actions">
+            <a href="/contato" class="btn btn-brutal-yellow cta-btn">
+                <i class="bi bi-send-fill me-1"></i>Falar com o projeto
+            </a>
+            <a href="/sobre" class="btn btn-brutal-outline cta-btn">
+                <i class="bi bi-people-fill me-1"></i>Voltar para Sobre
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

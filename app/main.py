@@ -332,6 +332,8 @@ async def sitemap_xml():
     static_routes = [
         ("/", "daily", "1.0"),
         ("/rotas", "weekly", "0.8"),
+        ("/sobre", "monthly", "0.6"),
+        ("/privacidade", "monthly", "0.5"),
         ("/contato", "monthly", "0.5"),
     ]
 
