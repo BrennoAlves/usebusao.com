@@ -162,11 +162,11 @@
 {% endif %}
 
 <!-- Macro: Renderiza tabela de horários para uma direção -->
-{% macro render_horarios_direcao(tabela, dir_key, dir_nome, dir_icon, max_rows, legendas_map, id_suffix="", header_class="") %}
+{% macro render_horarios_direcao(tabela, dir_key, dir_nome, dir_icon, max_rows, legendas_map, id_suffix="", header_class="", hidden=false) %}
 {% set dir_data = tabela[dir_key] %}
 {% set tem_dados = dir_data.uteis or dir_data.sabado or dir_data.domingo %}
 {% if tem_dados %}
-<div class="direcao-panel{% if dir_key == 'dir2' %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
+<div class="direcao-panel{% if hidden %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
     <div class="horarios-header {{ header_class }}">
         <i class="bi bi-{{ dir_icon }} me-2"></i>
         <strong>SAÍDA {{ dir_nome|upper }}</strong>
@@ -243,11 +243,11 @@
 {% endif %}
 {% endmacro %}
 
-{% macro render_horarios_evento_direcao(tabela, dir_key, dir_nome, dir_icon, legendas_map, id_suffix="-esp", header_class="") %}
+{% macro render_horarios_evento_direcao(tabela, dir_key, dir_nome, dir_icon, legendas_map, id_suffix="-esp", header_class="", hidden=false) %}
 {% set dir_data = tabela[dir_key] %}
 {% set tem_dados = dir_data.todos %}
 {% if tem_dados %}
-<div class="direcao-panel{% if dir_key == 'dir2' %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
+<div class="direcao-panel{% if hidden %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
     <div class="horarios-header {{ header_class }}">
         <i class="bi bi-{{ dir_icon }} me-2"></i>
         <strong>SAÍDA {{ dir_nome|upper }}</strong>
@@ -368,7 +368,7 @@
     {% endif %}
 
     {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
-    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2') }}
+    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2', hidden=(tem_esp_dir1 and tem_esp_dir2)) }}
 </div>
 {% else %}
 <div class="brutal-box p-4 text-center">
@@ -426,7 +426,7 @@
     {% endif %}
 
     {{ render_horarios_direcao(horarios_tabela, 'dir1', nome_dir1, 'geo-alt-fill', max_linhas, legendas, header_class='horarios-header-dir1') }}
-    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2') }}
+    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2', hidden=(tem_dir1 and tem_dir2)) }}
 </div>
 {% else %}
 <div class="brutal-box p-4 text-center">
@@ -465,7 +465,7 @@
     {% endif %}
 
     {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
-    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2') }}
+    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2', hidden=(tem_esp_dir1 and tem_esp_dir2)) }}
 </div>
 {% else %}
 <div class="brutal-box p-4 text-center">

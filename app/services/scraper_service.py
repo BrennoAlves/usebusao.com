@@ -13,7 +13,7 @@ from sqlalchemy import func
 
 from ..config import get_logger
 from ..database import AsyncSessionLocal
-from ..models import Empresa, Rota, Horario, LogExecucao
+from ..models import Empresa, Rota, Horario, LogExecucao, ProblemaRota
 from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
@@ -192,6 +192,11 @@ class ScraperService:
                         if rota.ativa:
                             rota.ativa = False
                             result["rotas_updated"] += 1
+                            db.add(ProblemaRota(
+                                rota_id=rota.id,
+                                texto="[AUTOMÁTICO] Rota desativada: 0 horários válidos após scraping. Horários preservados — verifique o PDF.",
+                                ip_origem="sistema",
+                            ))
                 else:
                     # No schedules found — only deactivate, don't delete existing data
                     if rota.ativa:
@@ -200,6 +205,11 @@ class ScraperService:
                         )
                         rota.ativa = False
                         result["rotas_updated"] += 1
+                        db.add(ProblemaRota(
+                            rota_id=rota.id,
+                            texto="[AUTOMÁTICO] Rota desativada: scraper não retornou horários. Horários preservados — verifique o PDF.",
+                            ip_origem="sistema",
+                        ))
 
                 # Update content hash
                 if new_hash:

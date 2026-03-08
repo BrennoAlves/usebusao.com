@@ -229,6 +229,11 @@ async def api_save_horarios(
 
     diff_service = DiffService(db)
     stats = await diff_service.compare_and_update_horarios(rota_id, scraped_list)
+
+    # Auto-ativar rota se horários foram salvos
+    if scraped_list and not rota.ativa:
+        rota.ativa = True
+
     await db.commit()
 
     return {"success": True, "stats": stats}
