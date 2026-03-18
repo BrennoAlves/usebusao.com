@@ -846,23 +846,23 @@
         </div>
     </nav>
 
-    <!-- Aviso de Correção de Bug (v3) -->
-    <div id="banner-v3" class="d-none">
+    <!-- Aviso de Atualização de Horário (v4) -->
+    <div id="banner-v4" class="d-none">
         <div class="launch-banner">
             <div class="container">
                 <div class="d-flex align-items-center justify-content-between py-2 px-3 gap-3">
                     <span style="font-size: 0.92rem;">
-                        <i class="bi bi-wrench-adjustable-circle-fill me-2"></i>
-                        <strong>Correção realizada!</strong> Corrigimos um erro que impedia acessar as rotas pelos favoritos e pela página de viações. Obrigado pelo reporte, Vitor! C:
+                        <i class="bi bi-arrow-repeat me-2"></i>
+                        <strong>Atualização!</strong> Novo horário da linha CTAN/Biquinha disponível. C: E vocês gostam de gatos?
                     </span>
-                    <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV3()" style="filter: none;"></button>
+                    <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV4()" style="filter: none;"></button>
                 </div>
             </div>
         </div>
     </div>
     <script>
         (function() {
-            var KEY = 'usebusao_banner_v3';
+            var KEY = 'usebusao_banner_v4';
             var stored = localStorage.getItem(KEY);
             var show = false;
             if (!stored) {
@@ -876,12 +876,12 @@
                 }
             }
             if (show) {
-                document.getElementById('banner-v3').classList.remove('d-none');
+                document.getElementById('banner-v4').classList.remove('d-none');
             }
         })();
-        function dismissBannerV3() {
-            document.getElementById('banner-v3').classList.add('d-none');
-            localStorage.setItem('usebusao_banner_v3', Date.now().toString());
+        function dismissBannerV4() {
+            document.getElementById('banner-v4').classList.add('d-none');
+            localStorage.setItem('usebusao_banner_v4', Date.now().toString());
         }
     </script>
 

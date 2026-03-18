@@ -3,6 +3,15 @@ Constants used by scrapers.
 Centralizes magic numbers, regex patterns, and filter lists.
 """
 
+from datetime import date
+
+# Rotas ignoradas temporariamente no scraping (atualização manual ativa).
+# Formato: numero da rota -> data de expiração (inclusive).
+# Após a data, o scraper volta a processar a rota normalmente.
+SKIP_ROUTES: dict[str, date] = {
+    "130": date(2026, 3, 22),  # Horário novo do Instagram; PDF desatualizado
+}
+
 # PDF Parsing Tolerances
 PDF_WORD_X_TOLERANCE = 1  # Stricter tolerance to avoid merging close words
 

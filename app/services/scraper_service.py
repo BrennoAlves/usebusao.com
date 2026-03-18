@@ -4,7 +4,7 @@ Serviço orquestrador de scraping.
 Gerencia a execução de scrapers para cada empresa de ônibus,
 com validação de dados, retries e registro de logs de execução.
 """
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from ..models import Empresa, Rota, Horario, LogExecucao, ProblemaRota
 from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.playwright_base import PlaywrightScraperError
 from ..scrapers import get_scraper_for_empresa
+from ..scrapers.constants import SKIP_ROUTES
 from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
 from .diff import DiffService
 from .gemini_service import GeminiService
@@ -120,6 +121,12 @@ class ScraperService:
             hashes = scrape_result.get("hashes", {})
 
             for rota_data in scrape_result["rotas"]:
+                # Pular rotas com override manual temporário
+                skip_until = SKIP_ROUTES.get(str(rota_data.get("numero", "")))
+                if skip_until and date.today() <= skip_until:
+                    logger.info(f"Rota {rota_data['numero']} ignorada (override manual até {skip_until})")
+                    continue
+
                 if not scraper.validate_rota(rota_data):
                     continue
 
