@@ -1,3 +1,4 @@
+"""Schemas Pydantic para validação e serialização de horários."""
 from datetime import datetime, time
 from pydantic import BaseModel, Field, ConfigDict, field_validator
 

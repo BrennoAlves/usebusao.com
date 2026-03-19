@@ -1,3 +1,4 @@
+"""Model de mudança de horário detectada pelo diff entre scrapes."""
 from __future__ import annotations
 
 from datetime import datetime

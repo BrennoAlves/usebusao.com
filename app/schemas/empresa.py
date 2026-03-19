@@ -1,3 +1,4 @@
+"""Schemas Pydantic para validação e serialização de empresas."""
 from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 

@@ -1,3 +1,4 @@
+"""Model de problema reportado em uma rota (feedback de usuários)."""
 from datetime import datetime
 from sqlalchemy import String, DateTime, ForeignKey, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship

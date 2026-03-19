@@ -1,9 +1,10 @@
+"""Script de seed para cadastrar a empresa Viação Edilson no banco."""
 import asyncio
 import sys
 from pathlib import Path
 from datetime import datetime
 
-# Add parent directory to path
+# Adiciona diretório raiz ao path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from app.database import AsyncSessionLocal
@@ -11,6 +12,7 @@ from app.models import Empresa
 from sqlalchemy import select
 
 async def seed_edilson():
+    """Cria ou atualiza a empresa Viação Edilson e suas rotas no banco."""
     async with AsyncSessionLocal() as db:
         print("Checking if Viacao Edilson exists...")
         query = select(Empresa).where(Empresa.slug == "viacao-edilson")

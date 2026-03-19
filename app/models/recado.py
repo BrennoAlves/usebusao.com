@@ -1,3 +1,4 @@
+"""Model de recado/mensagem enviada por usuários via formulário de contato."""
 from datetime import datetime
 from sqlalchemy import String, Boolean, DateTime
 from sqlalchemy.orm import Mapped, mapped_column

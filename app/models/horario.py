@@ -1,3 +1,4 @@
+"""Model de horário de ônibus, vinculado a uma rota e dia da semana."""
 from __future__ import annotations
 
 from datetime import datetime, time

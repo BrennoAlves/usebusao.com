@@ -1,3 +1,4 @@
+"""Models de sistema: SyncLog para rastreamento de sincronizações e LogLevel."""
 from datetime import datetime, timezone
 from enum import Enum
 from sqlalchemy import String, DateTime, Integer, Enum as SQLEnum

@@ -674,6 +674,13 @@ async def busca_redirect(q: str = ""):
 
 
 # --- Sistema de Recados / Contato ---
+# Proteção anti-spam em 5 camadas:
+#   1. Honeypot: campo invisível que bots preenchem (finge sucesso silenciosamente)
+#   2. Token HMAC: timestamp assinado valida que o form veio do nosso servidor
+#   3. Desafio JS: hash calculado no browser prova que JavaScript executou
+#   4. Rate limit: 1 mensagem por IP a cada 10 minutos (em memória)
+#   5. Checkbox "Sou Humano": barreira simples contra bots básicos
+# Nas camadas 1-3, bots recebem "sucesso" falso para não saberem que falharam.
 import hashlib
 import hmac
 import random

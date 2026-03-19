@@ -1,3 +1,4 @@
+"""Schemas Pydantic para serialização de logs de execução."""
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 

@@ -1,9 +1,11 @@
+"""Script para limpar dados de teste e logs antigos do banco."""
 import asyncio
 from sqlalchemy import text
 from app.database import AsyncSessionLocal
 from app.models import ProblemaRota, LogExecucao, Acesso, MudancaHorario
 
 async def limpar_dados():
+    """Remove reportes, logs de execução, acessos e mudanças de horário."""
     print("🧹 Iniciando limpeza de dados de teste...")
     
     async with AsyncSessionLocal() as db:

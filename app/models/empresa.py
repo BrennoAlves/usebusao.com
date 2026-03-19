@@ -1,3 +1,4 @@
+"""Model de empresa de ônibus (Del Rei, DKN, Edilson, etc.)."""
 from __future__ import annotations
 
 from datetime import datetime

@@ -1,8 +1,14 @@
 """
-Shared PDF schedule parsing utilities.
+Utilitários de parsing de PDFs de horários de ônibus.
 
-Contains column detection, classification, and validation functions
-used by both DelRei and DKN scrapers for parsing PDF schedules.
+Contém detecção de colunas, classificação e validação usadas
+pelos scrapers DelRei e DKN para interpretar PDFs de horários.
+
+Conceitos-chave:
+- Cada PDF tem lado esquerdo (origem) e direito (destino)
+- Cada lado tem até 3 colunas: seg_sex, sabado, domingo
+- Headers compostos ("SEGUNDA À SEXTA-FEIRA") devem ser tratados como 1 header
+- A divisão esquerda/direita é calculada por 3 estratégias em ordem de prioridade
 """
 import re
 from collections import defaultdict
@@ -99,7 +105,9 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
     2. SAÍDA labels: midpoint of two SAÍDA words on the same line
     3. Header gap analysis: largest gap near page center
     """
-    # Strategy 1: Header pairs constraint
+    # Estratégia 1: Pares de headers iguais (ex: 2x "seg_sex" = um de cada lado)
+    # Se "seg_sex" aparece nas posições x=50 e x=350, a divisão fica entre elas.
+    # Quando múltiplos tipos têm pares, usa a interseção das faixas.
     pair_ranges = []
     for tipo, posicoes in cabecalhos.items():
         if len(posicoes) == 2:
@@ -112,7 +120,7 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
         if constraint_lo < constraint_hi:
             return (constraint_lo + constraint_hi) / 2
 
-    # Strategy 2: SAÍDA labels
+    # Estratégia 2: Rótulos "SAÍDA" (aparecem 2x no PDF, um de cada lado)
     palavras_sorted = sorted(palavras, key=lambda w: (w['top'], w['x0']))
     linhas: list[list[dict]] = []
     linha_atual: list[dict] = []
@@ -136,7 +144,8 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
         if len(saida_positions) >= 2:
             return (saida_positions[0] + saida_positions[1]) / 2
 
-    # Strategy 3: Header gap analysis (fallback)
+    # Estratégia 3 (fallback): Maior gap entre headers próximo ao centro da página
+    # Coleta todas as posições X de headers e encontra o maior espaço vazio
     todas_posicoes = []
     for positions in cabecalhos.values():
         todas_posicoes.extend(positions)
@@ -155,6 +164,8 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
     if not gaps:
         return centro_x
 
+    # Filtra gaps candidatos: pelo menos 70% do maior gap encontrado
+    # Entre os candidatos, escolhe o mais próximo do centro da página
     max_gap = max(g[0] for g in gaps)
     threshold = max_gap * 0.7
     candidates = [(g, m) for g, m in gaps if g >= threshold]
@@ -171,7 +182,12 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
 
 
 def construir_definicoes_colunas(cabecalhos: dict, divisao_x: float) -> list[dict]:
-    """Build column definitions from header positions using midpoint boundaries."""
+    """Constrói definições de colunas a partir das posições dos headers.
+
+    Usa ponto médio entre headers adjacentes como fronteira de cada coluna.
+    Cada coluna tem: lado (esquerdo/direito), tipo (seg_sex/sabado/domingo),
+    x_min, x_max e x_centro.
+    """
     colunas: list[dict] = []
 
     for lado, filtro in [('esquerdo', lambda x: x < divisao_x),
@@ -226,7 +242,8 @@ def detectar_colunas(palavras: list, centro_x: float) -> tuple[list[dict], float
     divisao_x = calcular_divisao_x(cabecalhos, palavras, centro_x)
     colunas = construir_definicoes_colunas(cabecalhos, divisao_x)
 
-    # Mirror columns to the opposite side if one side has none
+    # Espelha colunas para o lado oposto se um lado ficou sem colunas
+    # (ex: todos os headers estão à esquerda → copia tipos para a direita)
     lados = {c['lado'] for c in colunas}
     if len(lados) == 1 and divisao_x != centro_x:
         lado_existente = lados.pop()
@@ -246,7 +263,12 @@ def detectar_colunas(palavras: list, centro_x: float) -> tuple[list[dict], float
 
 
 def classificar_coluna(x_pos: float, colunas: list[dict], divisao_x: float) -> dict | None:
-    """Classify a position to the correct column using boundary ranges."""
+    """Classifica uma posição X na coluna correta usando fronteiras (não centro mais próximo).
+
+    Primeiro determina o lado (esquerdo/direito) pela divisao_x,
+    depois encontra a coluna cujo intervalo [x_min, x_max) contém a posição.
+    Fallback: coluna mais próxima pelo centro (para posições fora das fronteiras).
+    """
     if not colunas:
         return None
 

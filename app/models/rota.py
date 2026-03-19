@@ -1,3 +1,4 @@
+"""Model de rota de ônibus com slug, observações e vínculo com empresa."""
 from __future__ import annotations
 
 import re

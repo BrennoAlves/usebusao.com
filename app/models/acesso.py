@@ -1,3 +1,4 @@
+"""Model de acesso/visita a páginas, usado para estatísticas de uso."""
 from datetime import datetime
 from typing import TYPE_CHECKING
 

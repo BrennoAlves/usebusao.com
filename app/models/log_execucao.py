@@ -1,3 +1,4 @@
+"""Model de log de execução de scraping por empresa."""
 from __future__ import annotations
 
 from datetime import datetime
