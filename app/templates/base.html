@@ -1222,37 +1222,26 @@
                         return;
                     }
 
-                    let html = '<div class="d-flex flex-column gap-3">';
+                    let html = '<div class="d-flex flex-column gap-2">';
                     data.proximos.forEach((h) => {
                         const isUrgente = h.minutos_restantes <= 15;
-                        html += '<div class="d-flex flex-column gap-1">';
-                        if (h.anterior) {
-                            html += `
-                            <div class="d-flex justify-content-between align-items-center px-2 py-1"
-                                 style="font-size: 0.9rem; border: 2px solid var(--brutal-black); border-radius: var(--radius-sm); background: var(--brutal-gray-100);">
-                                <span class="text-truncate fw-bold flex-grow-1 me-2" title="${h.direcao}">
-                                    <i class="bi bi-chevron-right me-1" style="font-size: 0.7rem;"></i>${h.direcao}
-                                </span>
-                                <span class="mb-0 flex-shrink-0">
-                                    <strong>${h.anterior}</strong>
-                                    <span style="font-size: 0.8em; color: var(--brutal-gray-500);">(${this.formatMinutos(h.anterior_minutos)} atrás)</span>
-                                </span>
-                            </div>
-                            `;
-                        }
                         html += `
-                            <div class="d-flex justify-content-between align-items-center px-2 py-1"
-                                 style="font-size: 0.9rem; border: 2px solid var(--brutal-black); border-radius: var(--radius-sm); background: var(--brutal-gray-100);">
-                                <span class="text-truncate fw-bold flex-grow-1 me-2" title="${h.direcao}">
-                                    <i class="bi bi-chevron-right me-1" style="font-size: 0.7rem;"></i>${h.direcao}
-                                </span>
-                                <span class="${isUrgente ? 'urgente' : ''} mb-0 flex-shrink-0">
-                                    <strong>${h.hora}</strong>
-                                    <span style="font-size: 0.8em; color: var(--brutal-gray-500);">(${this.formatMinutos(h.minutos_restantes)})</span>
-                                </span>
+                            <div style="border: 2px solid var(--brutal-black); border-radius: var(--radius-sm); background: var(--brutal-gray-100); padding: 0.4rem 0.5rem;">
+                                <div class="fw-bold text-truncate mb-1" title="${h.direcao}" style="font-size: 0.85rem;">
+                                    <i class="bi bi-chevron-right me-1" style="font-size: 0.65rem;"></i>${h.direcao}
+                                </div>
+                                <div class="d-flex ${h.anterior ? 'justify-content-between' : 'justify-content-end'}" style="font-size: 0.85rem;">
+                                    ${h.anterior ? `
+                                    <span style="color: var(--brutal-gray-500);">
+                                        Saiu <strong>${h.anterior}</strong> <span style="font-size: 0.8em;">(${this.formatMinutos(h.anterior_minutos)})</span>
+                                    </span>
+                                    ` : ''}
+                                    <span class="${isUrgente ? 'urgente' : ''}">
+                                        Próximo <strong>${h.hora}</strong> <span style="font-size: 0.8em; color: var(--brutal-gray-500);">(${this.formatMinutos(h.minutos_restantes)})</span>
+                                    </span>
+                                </div>
                             </div>
                         `;
-                        html += '</div>';
                     });
                     html += '</div>';
                     container.innerHTML = html;
