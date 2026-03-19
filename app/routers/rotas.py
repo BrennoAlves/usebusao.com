@@ -96,6 +96,8 @@ class ProximoHorario(BaseModel):
     hora: str
     direcao: str
     minutos_restantes: int
+    anterior: str | None = None
+    anterior_minutos: int | None = None
 
 
 class ProximosHorariosResponse(BaseModel):
@@ -373,24 +375,39 @@ async def get_proximos_horarios(
     
     for direcao in direcoes:
         schedules = horarios_por_sentido[direcao]
-        
-        # Encontrar o proximo horario valido para este sentido
+
+        # Encontrar o próximo e o anterior horário para este sentido
+        anterior_hora = None
+        proximo_hora = None
+
         for horario in schedules:
             hora = horario.hora
             if isinstance(hora, str):
                 hora = dt_time.fromisoformat(hora)
-                
+
             if hora > current_time:
-                # Calculate minutes until this schedule
-                hora_datetime = datetime.combine(now.date(), hora)
-                minutos = int((hora_datetime - now).total_seconds() / 60)
-                
-                proximos.append(ProximoHorario(
-                    hora=hora.strftime("%H:%M"),
-                    direcao=direcao,
-                    minutos_restantes=minutos
-                ))
-                break # Apenas o proximo deste sentido
+                proximo_hora = hora
+                break
+            anterior_hora = hora
+
+        if proximo_hora:
+            hora_datetime = datetime.combine(now.date(), proximo_hora)
+            minutos = int((hora_datetime - now).total_seconds() / 60)
+
+            anterior_str = None
+            anterior_min = None
+            if anterior_hora:
+                anterior_str = anterior_hora.strftime("%H:%M")
+                ant_datetime = datetime.combine(now.date(), anterior_hora)
+                anterior_min = int((now - ant_datetime).total_seconds() / 60)
+
+            proximos.append(ProximoHorario(
+                hora=proximo_hora.strftime("%H:%M"),
+                direcao=direcao,
+                minutos_restantes=minutos,
+                anterior=anterior_str,
+                anterior_minutos=anterior_min,
+            ))
     
     # Sort by time
     proximos.sort(key=lambda x: x.minutos_restantes)

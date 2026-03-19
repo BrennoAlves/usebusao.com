@@ -234,6 +234,20 @@ const Favoritos = {
                 let html = '<div class="d-flex flex-column gap-1">';
                 data.proximos.forEach((h, i) => {
                     const isUrgente = h.minutos_restantes <= 15;
+                    // Horário anterior (saiu há X min)
+                    if (h.anterior) {
+                        html += `
+                        <div class="d-flex justify-content-between align-items-center px-2 py-1 border border-dark" style="font-size: 0.82rem; opacity: 0.55; border-bottom: none !important;">
+                            <span class="text-truncate" style="max-width: 120px;">
+                                <i class="bi bi-chevron-right me-1" style="font-size: 0.65rem;"></i>${h.direcao}
+                            </span>
+                            <span class="ms-2">
+                                ${h.anterior} <span class="text-muted">(${this.formatMinutos(h.anterior_minutos)} atrás)</span>
+                            </span>
+                        </div>
+                        `;
+                    }
+                    // Próximo horário
                     html += `
                         <div class="d-flex justify-content-between align-items-center bg-light border border-dark px-2 py-1" style="font-size: 0.9rem;">
                             <span class="text-truncate fw-bold" style="max-width: 120px;">
