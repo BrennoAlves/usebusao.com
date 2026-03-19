@@ -7,8 +7,8 @@ de rotas, além da integração com o Gemini AI para edição via chat.
 import json
 from datetime import datetime
 
-from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -19,7 +19,7 @@ from ...models import Empresa, Rota, Horario
 from ...services.diff import DiffService
 from ...services.excel_service import ExcelService
 from ...services.gemini_service import GeminiService
-from .dependencias import ADMIN_PREFIX, templates, verify_session
+from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 settings = get_settings()
 router = APIRouter()
@@ -99,11 +99,9 @@ async def admin_horarios_page(
     empresa_id: int | None = None,
     rota_id: int | None = None,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Página do editor de horários com seleção de empresa e rota."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     # Carrega todas as empresas ativas para o dropdown
     empresas = (await db.execute(
@@ -158,11 +156,9 @@ async def admin_horarios_page(
 async def api_rotas_by_empresa(
     empresa_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Retorna rotas de uma empresa para o dropdown do editor."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     rotas = (await db.execute(
         select(Rota)
@@ -180,11 +176,9 @@ async def api_rotas_by_empresa(
 async def api_get_horarios(
     rota_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Retorna horários de uma rota agrupados por tipo de dia."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     rota = (await db.execute(
         select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
@@ -214,11 +208,9 @@ async def api_save_horarios(
     rota_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Salva horários editados de uma rota."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
     if not rota:
@@ -243,11 +235,9 @@ async def api_save_horarios(
 async def api_export_horarios(
     rota_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Exporta horários de uma rota como arquivo XLSX."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
     if not rota:
@@ -275,11 +265,9 @@ async def api_import_horarios_preview(
     rota_id: int,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Importa XLSX e retorna preview/diff (não aplica mudanças)."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     if not file.filename or not file.filename.endswith(".xlsx"):
         raise HTTPException(status_code=400, detail="Arquivo deve ser .xlsx")
@@ -314,11 +302,9 @@ async def api_import_horarios_confirm(
     rota_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Confirma e aplica horários importados."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
     if not rota:
@@ -338,11 +324,9 @@ async def api_import_horarios_confirm(
 async def api_gemini_horarios_chat(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Interface de chat com Gemini AI para edição de horários."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     body = await request.json()
     message = body.get("message", "").strip()

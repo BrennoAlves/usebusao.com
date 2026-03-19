@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, Query, HTTPException, Request, Cookie
+from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select, func, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...models import Recado
-from .dependencias import templates, get_admin_session, ADMIN_PREFIX, verify_session
+from .dependencias import templates, get_admin_session, ADMIN_PREFIX
 
 router = APIRouter()
 
@@ -16,11 +16,9 @@ async def admin_recados(
     page: int = Query(1, ge=1),
     limit: int = 20,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(get_admin_session),
 ):
     """Lista recados recebidos com paginação."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     offset = (page - 1) * limit
 

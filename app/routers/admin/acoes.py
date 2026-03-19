@@ -8,7 +8,7 @@ import csv
 import io
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
 from openpyxl import Workbook
 from sqlalchemy import select, func
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...database import get_db
 from ...models import Empresa, Rota, LogExecucao, ProblemaRota, Recado
 from ...services.scheduler import trigger_manual_scraping
-from .dependencias import verify_session
+from .dependencias import require_api_auth
 
 router = APIRouter()
 
@@ -38,11 +38,9 @@ def _parse_optional_int(value: str | None) -> int | None:
 @router.post("/api/scraping/trigger")
 async def trigger_scraping(
     empresa_id: int | None = None,
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(require_api_auth),
 ):
     """Dispara scraping manual para uma ou todas as empresas."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
     result = await trigger_manual_scraping(empresa_id)
     return JSONResponse(content=result)
 
@@ -50,11 +48,9 @@ async def trigger_scraping(
 @router.get("/api/empresas/list")
 async def listar_empresas_para_acoes_rapidas(
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Retorna lista simples de empresas para ações rápidas do sidebar."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     empresas = (
         await db.execute(select(Empresa).order_by(Empresa.nome))
@@ -74,11 +70,9 @@ async def listar_empresas_para_acoes_rapidas(
 @router.get("/api/sidebar-indicators")
 async def sidebar_indicators(
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Retorna indicadores de novos itens para badges do menu lateral."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     avisos_pendentes = (
         await db.execute(
@@ -107,11 +101,9 @@ async def sidebar_indicators(
 async def toggle_empresa(
     empresa_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(require_api_auth),
 ):
     """Alterna o status ativo/inativo de uma empresa."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     query = select(Empresa).where(Empresa.id == empresa_id)
     empresa = (await db.execute(query)).scalar_one_or_none()
@@ -128,11 +120,9 @@ async def toggle_empresa(
 async def toggle_rota(
     rota_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(require_api_auth),
 ):
     """Alterna o status ativo/inativo de uma rota."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     query = select(Rota).where(Rota.id == rota_id)
     rota = (await db.execute(query)).scalar_one_or_none()
@@ -149,11 +139,9 @@ async def toggle_rota(
 async def resolver_problema(
     problema_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(require_api_auth),
 ):
     """Alterna o status resolvido/pendente de um problema reportado."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     query = select(ProblemaRota).where(ProblemaRota.id == problema_id)
     problema = (await db.execute(query)).scalar_one_or_none()
@@ -175,11 +163,9 @@ async def export_logs(
     operacao: str | None = Query(None),
     only_with_changes: int = Query(0, ge=0, le=1),
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(require_api_auth),
 ):
     """Exporta logs de execução como JSON, CSV ou XLSX."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     empresa_id_value = _parse_optional_int(empresa_id)
     status_value = (status or "").strip()

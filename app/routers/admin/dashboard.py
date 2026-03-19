@@ -7,8 +7,8 @@ além da página de gerenciamento de problemas reportados.
 import json
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Cookie, Depends, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -17,7 +17,7 @@ from ...database import get_db
 from ...models import Empresa, Rota, Horario, LogExecucao, ProblemaRota, SyncLog
 from ...services.estatisticas import EstatisticasService
 from ...services.scheduler import get_scheduler
-from .dependencias import ADMIN_PREFIX, templates, verify_session
+from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
@@ -26,11 +26,9 @@ router = APIRouter()
 async def admin_dashboard(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(get_admin_session),
 ):
     """Dashboard principal do admin com estatísticas e gráficos."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     # Contadores básicos
     empresas_count = (await db.execute(select(func.count(Empresa.id)))).scalar() or 0
@@ -130,11 +128,9 @@ async def admin_problemas(
     page: int = Query(1, ge=1),
     status: str = Query("pendentes", pattern="^(todos|pendentes|resolvidos)$"),
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None)
+    _: bool = Depends(get_admin_session),
 ):
     """Lista de problemas reportados com filtro e paginação."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     # Query base
     query = select(ProblemaRota).options(selectinload(ProblemaRota.rota))

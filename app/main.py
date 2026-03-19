@@ -392,6 +392,21 @@ _app.include_router(pages_router, tags=["Pages"])
 
 
 # Error handlers
+@_app.exception_handler(401)
+async def unauthorized_handler(request: Request, exc):
+    """Redireciona para login quando sessão admin expira (páginas).
+    API endpoints recebem 401 JSON normalmente."""
+    if request.url.path.startswith("/adoado/api/"):
+        return Response(
+            content='{"detail": "Not authenticated"}',
+            status_code=401,
+            media_type="application/json"
+        )
+    if request.url.path.startswith("/adoado"):
+        return RedirectResponse(url="/adoado/login", status_code=303)
+    return Response(content='{"detail": "Not authenticated"}', status_code=401, media_type="application/json")
+
+
 @_app.exception_handler(404)
 async def not_found_handler(request: Request, exc):
     """Handle 404 errors."""

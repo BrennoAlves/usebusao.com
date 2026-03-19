@@ -7,15 +7,15 @@ com filtros por empresa e status, e paginação.
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...database import get_db
 from ...models import Empresa, LogExecucao
-from .dependencias import ADMIN_PREFIX, templates, verify_session
+from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
@@ -43,11 +43,9 @@ async def admin_logs(
     days: int = Query(30, ge=1, le=90),
     only_with_changes: int = Query(0, ge=0, le=1),
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Página de logs do sistema com filtros e paginação."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     empresa_id_value = _parse_optional_int(empresa_id)
     status_value = (status or "").strip()

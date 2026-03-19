@@ -7,8 +7,8 @@ com filtros por empresa, rota, tipo e período.
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -16,7 +16,7 @@ from sqlalchemy.orm import selectinload
 from ...constants import get_dia_nome
 from ...database import get_db
 from ...models import Empresa, MudancaHorario, Rota
-from .dependencias import ADMIN_PREFIX, templates, verify_session
+from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
@@ -43,11 +43,9 @@ async def admin_mudancas(
     tipo: str | None = Query(None, pattern="^(adicao|remocao|alteracao)$"),
     days: int = Query(7, ge=1, le=90),
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Lista mudanças de horários com filtros para revisão operacional."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     empresa_id_value = _parse_optional_int(empresa_id)
     rota_id_value = _parse_optional_int(rota_id)

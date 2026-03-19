@@ -7,14 +7,14 @@ de horários pelo painel administrativo.
 import json
 from datetime import date, time
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...models import Empresa, Rota, EventoEspecial, HorarioEspecial, EventoRota
-from .dependencias import ADMIN_PREFIX, templates, verify_session, require_api_auth
+from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 router = APIRouter()
 
@@ -47,11 +47,9 @@ def _direcoes_rota(rota: Rota) -> list[str]:
 async def admin_eventos_page(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Lista de todos os eventos especiais."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     # Busca eventos com contagem de rotas associadas
     eventos_query = (
@@ -90,11 +88,9 @@ async def admin_eventos_page(
 @router.get("/eventos/novo", response_class=HTMLResponse)
 async def admin_evento_novo_page(
     request: Request,
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Formulário de criação de evento."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     return templates.TemplateResponse(
         "admin/evento_form.html",
@@ -112,11 +108,9 @@ async def admin_evento_detalhe_page(
     request: Request,
     evento_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Detalhe do evento com gerenciamento de rotas e horários."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     evento = (await db.execute(
         select(EventoEspecial).where(EventoEspecial.id == evento_id)
@@ -173,11 +167,9 @@ async def admin_evento_editar_page(
     request: Request,
     evento_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(get_admin_session),
 ):
     """Formulário de edição de evento."""
-    if not verify_session(admin_token):
-        return RedirectResponse(url=f"{ADMIN_PREFIX}/login", status_code=303)
 
     evento = (await db.execute(
         select(EventoEspecial).where(EventoEspecial.id == evento_id)
@@ -281,11 +273,9 @@ async def api_get_horarios_especiais(
     evento_id: int,
     rota_id: int,
     db: AsyncSession = Depends(get_db),
-    admin_token: str | None = Cookie(None),
+    _: bool = Depends(require_api_auth),
 ):
     """Retorna horários especiais de uma rota num evento (lista única para todo o evento)."""
-    if not verify_session(admin_token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
 
     horarios = (await db.execute(
         select(HorarioEspecial).where(
