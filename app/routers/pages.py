@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -687,7 +687,7 @@ import random
 import uuid
 from pathlib import Path as FsPath
 from fastapi import Form, UploadFile, File
-from ..models import Recado
+from ..models import Recado, AnimalAdocao
 from ..config import get_settings
 
 # Diretório de uploads de imagens do contato
@@ -1017,3 +1017,375 @@ async def contato_post(
             "mensagem_feedback": "Mensagem enviada! Obrigado pelo contato."
         }
     )
+
+
+# ── Adote uma Patinha ───────────────────────────────────────────────────────
+
+_ADOCAO_UPLOADS_DIR = FsPath(__file__).parent.parent / "static" / "uploads" / "adocao"
+_ADOCAO_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+_ADOCAO_MAX_FOTOS = 3
+_ADOCAO_IMAGEM_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+_ADOCAO_MAX_DIMENSION = 1200  # Max width/height in pixels
+_ADOCAO_WEBP_QUALITY = 80
+
+# Rate limiting para envio de adoção
+_adocao_attempts: dict[str, list[float]] = {}
+ADOCAO_MAX_ATTEMPTS = 1
+ADOCAO_WINDOW_SECONDS = 600  # 10 minutos
+
+
+def _check_adocao_rate_limit(ip: str) -> bool:
+    current_time = time.time()
+    if ip in _adocao_attempts:
+        _adocao_attempts[ip] = [
+            t for t in _adocao_attempts[ip]
+            if current_time - t < ADOCAO_WINDOW_SECONDS
+        ]
+    if ip in _adocao_attempts and len(_adocao_attempts[ip]) >= ADOCAO_MAX_ATTEMPTS:
+        return False
+    return True
+
+
+def _record_adocao_attempt(ip: str):
+    if ip not in _adocao_attempts:
+        _adocao_attempts[ip] = []
+    _adocao_attempts[ip].append(time.time())
+
+
+@router.get("/adote", response_class=HTMLResponse)
+async def pagina_adote(
+    request: Request,
+    page: int = Query(1, ge=1),
+    db: AsyncSession = Depends(get_db),
+):
+    """Feed público de animais para adoção."""
+    limit = 12
+    offset = (page - 1) * limit
+
+    count_query = select(func.count(AnimalAdocao.id)).where(
+        AnimalAdocao.aprovado == True,
+        AnimalAdocao.ativo == True,
+    )
+    total_items = (await db.execute(count_query)).scalar() or 0
+    total_pages = max(1, (total_items + limit - 1) // limit)
+
+    query = (
+        select(AnimalAdocao)
+        .where(AnimalAdocao.aprovado == True, AnimalAdocao.ativo == True)
+        .order_by(AnimalAdocao.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    result = await db.execute(query)
+    animais = result.scalars().all()
+
+    return templates.TemplateResponse(
+        "adote.html",
+        {
+            "request": request,
+            "page_title": "Adote uma Patinha - usebusao.com",
+            "meta_description": "Animais para adoção na região de São João del Rei. Encontre seu novo melhor amigo!",
+            "animais": animais,
+            "page": page,
+            "total_pages": total_pages,
+            "total_items": total_items,
+        }
+    )
+
+
+@router.get("/adote/enviar", response_class=HTMLResponse)
+async def pagina_adote_enviar(request: Request):
+    """Formulário para enviar animal para adoção."""
+    return templates.TemplateResponse(
+        "adote_enviar.html",
+        {
+            "request": request,
+            "page_title": "Enviar Animal para Adoção - usebusao.com",
+            "form_token": _generate_form_token(),
+            "form_data": None,
+            "sucesso": False,
+            "erro": None,
+        }
+    )
+
+
+def _adocao_js_challenge(fts: str | None) -> str:
+    """Simple numeric JS challenge that doesn't depend on crypto.subtle."""
+    if not fts or "." not in fts:
+        return ""
+    ts_str = fts.split(".", 1)[0]
+    try:
+        num = int(ts_str)
+    except ValueError:
+        return ""
+    return str((num % 99991) * 7 + 42)
+
+
+def _sanitize_text(text: str) -> str:
+    """Strip HTML tags and escape special chars."""
+    import html as _html
+    # Remove HTML tags
+    cleaned = re.sub(r'<[^>]+>', '', text)
+    # Escape remaining HTML entities
+    cleaned = _html.escape(cleaned, quote=True)
+    return cleaned.strip()
+
+
+def _sanitize_phone(phone: str) -> str:
+    """Extract only digits from phone number."""
+    return re.sub(r'\D', '', phone)
+
+
+def _processar_imagem_adocao(dados: bytes) -> bytes | None:
+    """
+    Validate, sanitize and compress an image using Pillow.
+    - Validates it's a real image (not a disguised file)
+    - Strips EXIF/metadata
+    - Resizes if larger than _ADOCAO_MAX_DIMENSION
+    - Converts to WebP for optimal size
+    Returns WebP bytes or None if invalid.
+    """
+    import io
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(dados))
+        img.verify()  # Verify it's a valid image
+
+        # Re-open after verify (verify() invalidates the image object)
+        img = Image.open(io.BytesIO(dados))
+
+        # Convert RGBA/P to RGB (WebP doesn't always handle transparency well)
+        if img.mode in ('RGBA', 'P', 'LA'):
+            bg = Image.new('RGB', img.size, (255, 255, 255))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            bg.paste(img, mask=img.split()[-1] if 'A' in img.mode else None)
+            img = bg
+        elif img.mode != 'RGB':
+            img = img.convert('RGB')
+
+        # Resize if too large
+        w, h = img.size
+        max_dim = _ADOCAO_MAX_DIMENSION
+        if w > max_dim or h > max_dim:
+            ratio = min(max_dim / w, max_dim / h)
+            img = img.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
+
+        # Save as WebP (strips all metadata)
+        output = io.BytesIO()
+        img.save(output, format='WEBP', quality=_ADOCAO_WEBP_QUALITY, method=4)
+        return output.getvalue()
+    except Exception:
+        return None
+
+
+def _validar_imagem_adocao(dados: bytes) -> bool:
+    """Check if data looks like a valid image (JPEG/PNG/WebP/AVIF)."""
+    if not dados or len(dados) < 12:
+        return False
+    # JPEG
+    if dados[:3] == b"\xff\xd8\xff":
+        return True
+    # PNG
+    if dados[:8] == b"\x89PNG\r\n\x1a\n":
+        return True
+    # WebP
+    if dados[:4] == b"RIFF" and dados[8:12] == b"WEBP":
+        return True
+    # AVIF (ftyp box with avif/avis brand)
+    if len(dados) >= 12 and dados[4:8] == b"ftyp":
+        brand = dados[8:12]
+        if brand in (b"avif", b"avis", b"mif1"):
+            return True
+    return False
+
+
+@router.post("/adote/enviar", response_class=HTMLResponse)
+async def processar_adote_enviar(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    nome_animal: str = Form(...),
+    descricao: str = Form(""),
+    cidade: str = Form(...),
+    whatsapp: str = Form(...),
+    nome_responsavel: str = Form(""),
+    honeypot_field: str = Form(""),
+    fts: str = Form(""),
+    fjsc: str = Form(""),
+    is_human: str = Form(""),
+    foto1: UploadFile | None = File(None),
+    foto2: UploadFile | None = File(None),
+    foto3: UploadFile | None = File(None),
+):
+    """Processa envio de animal para adoção."""
+    form_data = {
+        "nome_animal": nome_animal,
+        "descricao": descricao,
+        "cidade": cidade,
+        "whatsapp": whatsapp,
+        "nome_responsavel": nome_responsavel,
+    }
+
+    def _erro(msg: str):
+        return templates.TemplateResponse(
+            "adote_enviar.html",
+            {
+                "request": request,
+                "page_title": "Enviar Animal para Adoção - usebusao.com",
+                "form_token": _generate_form_token(),
+                "form_data": form_data,
+                "sucesso": False,
+                "erro": msg,
+            }
+        )
+
+    # Anti-spam checks
+    if honeypot_field:
+        return _erro("Erro no envio. Tente novamente.")
+
+    if not _verify_form_token(fts):
+        return _erro("Formulário expirado. Recarregue a página e tente novamente.")
+
+    if fjsc != _adocao_js_challenge(fts):
+        return _erro("Verificação de segurança falhou. Habilite JavaScript e tente novamente.")
+
+    if is_human != "true":
+        return _erro("Confirme que você é humano.")
+
+    # Rate limiting
+    client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    if not _check_adocao_rate_limit(client_ip):
+        return _erro("Você já enviou um animal recentemente. Aguarde alguns minutos.")
+
+    # Sanitize and validate fields
+    nome_animal = _sanitize_text(nome_animal)[:100]
+    descricao = _sanitize_text(descricao)[:1000]
+    cidade = _sanitize_text(cidade)[:100]
+    nome_responsavel = _sanitize_text(nome_responsavel)[:100]
+    whatsapp = _sanitize_phone(whatsapp)[:11]
+
+    if not nome_animal or len(nome_animal) < 2:
+        return _erro("Nome do animal deve ter pelo menos 2 caracteres.")
+
+    if not cidade or len(cidade) < 2:
+        return _erro("Informe a cidade.")
+
+    if not whatsapp or len(whatsapp) < 10 or len(whatsapp) > 11:
+        return _erro("WhatsApp inválido. Informe DDD + número (10 ou 11 dígitos).")
+
+    # Process photos with Pillow compression
+    fotos_paths: list[str] = []
+    fotos_upload = [f for f in [foto1, foto2, foto3] if f and f.filename]
+
+    if not fotos_upload:
+        return _erro("Envie pelo menos uma foto do animal.")
+
+    for foto in fotos_upload:
+        dados = await foto.read()
+
+        if len(dados) > _ADOCAO_IMAGEM_MAX_BYTES:
+            return _erro("Cada foto deve ter no máximo 5MB.")
+
+        if not _validar_imagem_adocao(dados):
+            return _erro("Formato de imagem inválido. Aceito: JPEG, PNG, WebP ou AVIF.")
+
+        # Process with Pillow: validate, resize, strip metadata, convert to WebP
+        webp_dados = _processar_imagem_adocao(dados)
+        if not webp_dados:
+            return _erro("Não foi possível processar a imagem. Tente outro arquivo.")
+
+        nome_arquivo = f"{uuid.uuid4().hex}.webp"
+        caminho = _ADOCAO_UPLOADS_DIR / nome_arquivo
+        caminho.write_bytes(webp_dados)
+        fotos_paths.append(f"uploads/adocao/{nome_arquivo}")
+
+    # Save to database
+    novo_animal = AnimalAdocao(
+        nome_animal=nome_animal,
+        descricao=descricao,
+        cidade=cidade,
+        whatsapp=whatsapp,
+        nome_responsavel=nome_responsavel,
+        aprovado=False,
+        ativo=True,
+        ip_origem=client_ip,
+    )
+    novo_animal.fotos = fotos_paths
+
+    # Gerar código de gestão
+    from ..utils.palavras_gestao import gerar_codigo_gestao
+    codigo = await gerar_codigo_gestao(db)
+    novo_animal.codigo_gestao = codigo
+
+    db.add(novo_animal)
+    await db.commit()
+
+    _record_adocao_attempt(client_ip)
+
+    return templates.TemplateResponse(
+        "adote_enviar.html",
+        {
+            "request": request,
+            "page_title": "Enviar Animal para Adoção - usebusao.com",
+            "form_token": "",
+            "form_data": None,
+            "sucesso": True,
+            "codigo_gestao": codigo,
+            "erro": None,
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Remoção self-service de post de adoção via código de gestão
+# ---------------------------------------------------------------------------
+
+_MOTIVOS_REMOCAO = [
+    "Animal foi adotado",
+    "Desisti de doar",
+    "Informações incorretas",
+    "Outro motivo",
+]
+
+
+@router.post("/adote/remover")
+async def remover_adote_selfservice(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Remove post de adoção via código de gestão (self-service)."""
+    body = await request.json()
+    codigo = (body.get("codigo") or "").strip().lower()
+    motivo = (body.get("motivo") or "").strip()
+
+    if not codigo or motivo not in _MOTIVOS_REMOCAO:
+        return JSONResponse(
+            {"success": False, "detail": "Dados inválidos."},
+            status_code=400,
+        )
+
+    result = await db.execute(
+        select(AnimalAdocao).where(
+            func.lower(AnimalAdocao.codigo_gestao) == codigo,
+            AnimalAdocao.ativo == True,  # noqa: E712
+            AnimalAdocao.aprovado == True,  # noqa: E712
+        )
+    )
+    animal = result.scalar_one_or_none()
+
+    if not animal:
+        return JSONResponse(
+            {"success": False, "detail": "Código não encontrado ou publicação já removida."},
+            status_code=404,
+        )
+
+    from datetime import datetime
+
+    animal.ativo = False
+    animal.motivo_remocao = motivo
+    animal.removido_em = datetime.utcnow()
+    animal.removido_por = "usuario"
+    await db.commit()
+
+    return JSONResponse({"success": True})

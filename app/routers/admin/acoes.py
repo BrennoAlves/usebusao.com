@@ -15,7 +15,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
-from ...models import Empresa, Rota, LogExecucao, ProblemaRota, Recado
+from ...models import Empresa, Rota, LogExecucao, ProblemaRota, Recado, AnimalAdocao
 from ...services.scheduler import trigger_manual_scraping
 from .dependencias import require_api_auth
 
@@ -89,10 +89,20 @@ async def sidebar_indicators(
         )
     ).scalar() or 0
 
+    adocao_pendentes = (
+        await db.execute(
+            select(func.count(AnimalAdocao.id)).where(
+                AnimalAdocao.aprovado.is_(False),
+                AnimalAdocao.ativo.is_(True),
+            )
+        )
+    ).scalar() or 0
+
     return JSONResponse(
         content={
             "avisos_pendentes": int(avisos_pendentes),
             "recados_nao_lidos": int(recados_nao_lidos),
+            "adocao_pendentes": int(adocao_pendentes),
         }
     )
 

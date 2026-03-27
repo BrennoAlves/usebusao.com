@@ -3,6 +3,21 @@
 {% block header %}Dashboard{% endblock %}
 
 {% block content %}
+    <!-- Seletor de período -->
+    <div class="d-flex gap-2 mb-4 flex-wrap align-items-center">
+        <span class="fw-bold text-uppercase me-1" style="font-size: 0.75rem; color: var(--brutal-purple);">
+            <i class="bi bi-calendar3"></i> Período:
+        </span>
+        {% for val, label in [(7, '7 dias'), (30, '30 dias'), (90, '90 dias'), (0, 'Tudo')] %}
+        <a href="{{ admin_prefix }}/?periodo={{ val }}"
+           class="btn btn-sm fw-bold text-uppercase"
+           style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px; font-size: 0.75rem; padding: 0.25rem 0.6rem;
+                  {% if periodo == val %}background: var(--brutal-pink); color: #fff;{% else %}background: #fff; color: #000;{% endif %}">
+            {{ label }}
+        </a>
+        {% endfor %}
+    </div>
+
     <!-- Access Stats -->
     <div class="row g-4 mb-4">
         <div class="col-6 col-md-3">
@@ -56,7 +71,7 @@
                 <div class="stat-value">{{ d2.visitantes }}</div>
                 <div class="stat-label text-dark">
                     >= 2 Dias
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes nos últimos 30 dias."></i>
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 2 dias diferentes nos últimos {{ periodo_label }}."></i>
                 </div>
                 <div class="small fw-bold mt-2 text-dark">{{ d2.taxa }}% da base de {{ base_30d }}</div>
             </div>
@@ -66,7 +81,7 @@
                 <div class="stat-value">{{ d7.visitantes }}</div>
                 <div class="stat-label text-dark">
                     >= 7 Dias
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 7 dias diferentes nos últimos 30 dias."></i>
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 7 dias diferentes nos últimos {{ periodo_label }}."></i>
                 </div>
                 <div class="small fw-bold mt-2 text-dark">{{ d7.taxa }}% da base de {{ base_30d }}</div>
             </div>
@@ -76,7 +91,7 @@
                 <div class="stat-value text-white">{{ d14.visitantes }}</div>
                 <div class="stat-label text-white">
                     >= 14 Dias
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 14 dias diferentes nos últimos 30 dias."></i>
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 14 dias diferentes nos últimos {{ periodo_label }}."></i>
                 </div>
                 <div class="small fw-bold mt-2 text-white">{{ d14.taxa }}% da base de {{ base_30d }}</div>
             </div>
@@ -86,7 +101,7 @@
                 <div class="stat-value text-white">{{ d30.visitantes }}</div>
                 <div class="stat-label text-white">
                     >= 30 Dias
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 30 dias diferentes nos últimos 30 dias."></i>
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Visitantes (ip_hash) com acesso em pelo menos 30 dias diferentes nos últimos {{ periodo_label }}."></i>
                 </div>
                 <div class="small fw-bold mt-2 text-white">{{ d30.taxa }}% da base de {{ base_30d }}</div>
             </div>
@@ -155,7 +170,7 @@
     <div class="row mb-4">
         <div class="col-12">
             <div class="content-card bg-light border-0">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-signpost-split me-2"></i>Origens de Tráfego (30 dias)</h3>
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-signpost-split me-2"></i>Origens de Tráfego ({{ periodo_label }})</h3>
                 <div class="row g-3">
                     {% for origem in acessos_por_origem %}
                     <div class="col-6 col-md-3 col-lg-2">
@@ -181,7 +196,7 @@
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="content-card">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-graph-up me-2"></i>Acessos (7 dias)</h3>
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-graph-up me-2"></i>Acessos ({{ periodo_label }})</h3>
                 <div style="position: relative; height: 280px; width: 100%;">
                     <canvas id="chartAcessos" data-stats='{{ acessos_por_dia | tojson | safe }}'></canvas>
                 </div>
@@ -189,7 +204,7 @@
         </div>
         <div class="col-lg-6">
             <div class="content-card">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-people-fill me-2"></i>Visitantes Únicos (7 dias)</h3>
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-people-fill me-2"></i>Visitantes Únicos ({{ periodo_label }})</h3>
                 <div style="position: relative; height: 280px; width: 100%;">
                     <canvas id="chartVisitantes" data-stats='{{ visitantes_por_dia | tojson | safe }}'></canvas>
                 </div>
@@ -268,7 +283,7 @@
         <!-- Top Routes Table (30 dias) -->
         <div class="col-lg-6">
             <div class="content-card h-100">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-trophy me-2"></i>Top Rotas (30 dias)</h3>
+                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-trophy me-2"></i>Top Rotas ({{ periodo_label }})</h3>
                 <div class="table-responsive">
                     <table class="table table-brutal mb-0">
                         <thead class="bg-black text-white">
@@ -399,29 +414,55 @@
         }
     };
 
+    function parseLabel(dateStr) {
+        if (!dateStr || typeof dateStr !== 'string') return '';
+        var parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        return parts[2] + '/' + parts[1];
+    }
+
     function parseLabels(data) {
-        return data.map(d => {
-            // Evita timezone shift do Date() com string YYYY-MM-DD (UTC).
-            if (!d.data || typeof d.data !== 'string') return '';
-            const parts = d.data.split('-');
-            if (parts.length !== 3) return d.data;
-            const [year, month, day] = parts;
-            if (!year || !month || !day) return d.data;
-            return `${day}/${month}`;
+        return data.map(function(d) { return parseLabel(d.data); });
+    }
+
+    // Agrega dados por semana quando há muitos pontos (>31 dias)
+    function aggregateWeekly(data, valueKey) {
+        if (data.length <= 31) return data;
+        var weeks = {};
+        var weekOrder = [];
+        data.forEach(function(d) {
+            var dt = new Date(d.data + 'T12:00:00');
+            var dayOfWeek = dt.getDay();
+            var weekStart = new Date(dt);
+            weekStart.setDate(dt.getDate() - dayOfWeek);
+            var key = weekStart.toISOString().slice(0, 10);
+            if (!weeks[key]) {
+                weeks[key] = { data: key };
+                weeks[key][valueKey] = 0;
+                weekOrder.push(key);
+            }
+            weeks[key][valueKey] += d[valueKey];
         });
+        return weekOrder.map(function(k) { return weeks[k]; });
+    }
+
+    function parseLabelsWeekly(data) {
+        return data.map(function(d) { return 'Sem ' + parseLabel(d.data); });
     }
 
     // Chart: Acessos
-    const canvasAcessos = document.getElementById('chartAcessos');
+    var canvasAcessos = document.getElementById('chartAcessos');
     if (canvasAcessos) {
-        const dataAcessos = JSON.parse(canvasAcessos.getAttribute('data-stats'));
+        var rawAcessos = JSON.parse(canvasAcessos.getAttribute('data-stats'));
+        var dataAcessos = aggregateWeekly(rawAcessos, 'acessos');
+        var isWeekly = dataAcessos.length < rawAcessos.length;
         new Chart(canvasAcessos, {
             type: 'bar',
             data: {
-                labels: parseLabels(dataAcessos),
+                labels: isWeekly ? parseLabelsWeekly(dataAcessos) : parseLabels(dataAcessos),
                 datasets: [{
                     label: 'Acessos',
-                    data: dataAcessos.map(d => d.acessos),
+                    data: dataAcessos.map(function(d) { return d.acessos; }),
                     backgroundColor: '#FF6B9D',
                     borderColor: '#000',
                     borderWidth: 2,
@@ -434,16 +475,18 @@
     }
 
     // Chart: Visitantes Únicos
-    const canvasVisitantes = document.getElementById('chartVisitantes');
+    var canvasVisitantes = document.getElementById('chartVisitantes');
     if (canvasVisitantes) {
-        const dataVisitantes = JSON.parse(canvasVisitantes.getAttribute('data-stats'));
+        var rawVisitantes = JSON.parse(canvasVisitantes.getAttribute('data-stats'));
+        var dataVisitantes = aggregateWeekly(rawVisitantes, 'visitantes');
+        var isWeeklyV = dataVisitantes.length < rawVisitantes.length;
         new Chart(canvasVisitantes, {
             type: 'line',
             data: {
-                labels: parseLabels(dataVisitantes),
+                labels: isWeeklyV ? parseLabelsWeekly(dataVisitantes) : parseLabels(dataVisitantes),
                 datasets: [{
                     label: 'Visitantes',
-                    data: dataVisitantes.map(d => d.visitantes),
+                    data: dataVisitantes.map(function(d) { return d.visitantes; }),
                     borderColor: '#000',
                     borderWidth: 3,
                     backgroundColor: 'rgba(0, 210, 211, 0.15)',
@@ -452,7 +495,7 @@
                     pointBackgroundColor: '#00D2D3',
                     pointBorderColor: '#000',
                     pointBorderWidth: 2,
-                    pointRadius: 5,
+                    pointRadius: isWeeklyV ? 4 : 5,
                     pointHoverRadius: 8
                 }]
             },

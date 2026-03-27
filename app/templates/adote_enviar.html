@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+
+{% block meta_robots %}<meta name="robots" content="noindex, follow">{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://usebusao.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Adote uma Patinha", "item": "https://usebusao.com/adote" },
+        { "@type": "ListItem", "position": 3, "name": "Cadastrar Animal", "item": "https://usebusao.com/adote/enviar" }
+    ]
+}
+</script>
+{% endblock %}
+
+{% block bottom_nav %}{% endblock %}
+
+{% block navbar %}
+<nav class="navbar sticky-top" style="background-color: var(--brutal-pink) !important; border-bottom: var(--border-width) solid var(--brutal-black); padding: 0.6rem 0;">
+    <div class="container d-flex align-items-center justify-content-between">
+        <a href="/adote" class="d-inline-flex align-items-center gap-1 text-decoration-none"
+           style="font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: #fff;">
+            <i class="bi bi-arrow-left" style="font-size: 1rem;"></i> Voltar
+        </a>
+        <span style="font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; text-transform: uppercase; letter-spacing: -0.5px; color: #fff;">
+            🐾 Cadastrar Animal
+        </span>
+        <span style="width: 80px;"></span>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<style>
+    /* Override wobbling focus animation for this form */
+    .adote-form .form-control:focus,
+    .adote-form .form-check-input:focus {
+        transform: none !important;
+        box-shadow: 0 0 0 3px var(--brutal-pink) !important;
+    }
+    .adote-form .form-control {
+        border: 3px solid #000;
+        border-radius: 8px;
+    }
+    .campo-obrigatorio::after {
+        content: " *";
+        color: var(--brutal-pink);
+        font-weight: 800;
+    }
+    .campo-opcional {
+        font-size: 0.8rem;
+        color: #999;
+        font-weight: 400;
+    }
+    .foto-preview-grid {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 0.5rem;
+    }
+    .foto-preview-item {
+        width: 100px;
+        height: 100px;
+        border: 3px solid #000;
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 3px 3px 0 0 #000;
+    }
+    .foto-preview-item img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .foto-preview-item .remove-foto {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        background: var(--brutal-pink);
+        color: #fff;
+        border: 2px solid #000;
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.7rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+    .foto-upload-box {
+        border: 3px dashed #999;
+        border-radius: 8px;
+        padding: 1.5rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.15s;
+        background: var(--brutal-cream);
+    }
+    .foto-upload-box:hover {
+        border-color: var(--brutal-pink);
+        background: #fff;
+    }
+    .foto-upload-box i {
+        font-size: 2rem;
+        color: var(--brutal-pink);
+    }
+</style>
+
+<section class="container mt-4 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+
+            <div class="text-center mb-4">
+                <h1 class="display-5 fw-bold" style="font-family: var(--font-display);">
+                    <span style="font-size: 1.1em;">🐾</span>
+                    Cadastrar Animal
+                </h1>
+                <p class="lead">Ajude um bichinho a encontrar um lar!</p>
+            </div>
+
+            {% if sucesso %}
+            <div class="p-4 text-center mb-4" style="background-color: #d4edda; border: 3px solid #000; box-shadow: 5px 5px 0 0 #000; border-radius: 8px;">
+                <i class="bi bi-check-circle-fill display-4 mb-3" style="color: #28a745;"></i>
+                <h3 class="fw-bold">Animal Cadastrado!</h3>
+                <p class="mb-0 fw-bold">Seu cadastro foi enviado e será revisado pela nossa equipe. Assim que aprovado, aparecerá na página de adoção.</p>
+
+                {% if codigo_gestao %}
+                <div class="mt-3 p-3 text-start" style="background: var(--brutal-yellow); border: 3px solid #000;
+                     box-shadow: 4px 4px 0 0 #000; border-radius: 8px;">
+                    <p class="fw-bold mb-1" style="font-size: 0.95rem;">Guarde este código para gerenciar sua publicação:</p>
+                    <div style="font-size: 2rem; font-family: var(--font-display); font-weight: 900;
+                         letter-spacing: 2px; text-transform: uppercase; color: var(--brutal-pink); text-align: center;">
+                        {{ codigo_gestao }}
+                    </div>
+                    <small class="text-muted d-block mt-2">
+                        Com este código você pode remover sua publicação quando o animal for adotado.
+                        Use o botão "Gerenciar Publicação" na página de adoção.
+                    </small>
+                </div>
+                {% endif %}
+
+                <div class="mt-3 d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="/adote" style="background: var(--brutal-yellow); border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; font-weight: 700; padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; color: #000;">Ver Animais</a>
+                    <a href="/adote/enviar" style="background: var(--brutal-pink); color: #fff; border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; font-weight: 700; padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none;">Cadastrar Outro</a>
+                </div>
+            </div>
+            {% else %}
+
+            {% if erro %}
+            <div class="alert alert-danger mb-4 fw-bold" style="border: 3px solid #000; border-radius: 8px;" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ erro }}
+            </div>
+            {% endif %}
+
+            <p class="text-muted small text-center mb-3">Campos com <strong style="color: var(--brutal-pink);">*</strong> são obrigatórios</p>
+
+            <div class="card" style="border: 3px solid #000; box-shadow: 5px 5px 0 0 #000; border-radius: 8px; background: #fff;">
+                <div class="card-body p-4">
+                    <form id="adote-form" class="adote-form" action="/adote/enviar" method="post"
+                          autocomplete="off" enctype="multipart/form-data">
+                        <!-- Honeypot -->
+                        <div style="display: none; visibility: hidden; position: absolute; left: -9999px;">
+                            <input type="text" name="honeypot_field" tabindex="-1" autocomplete="off">
+                        </div>
+
+                        <!-- Anti-spam tokens -->
+                        <input type="hidden" name="fts" value="{{ form_token }}">
+                        <input type="hidden" name="fjsc" id="fjsc" value="">
+
+                        <div class="mb-3">
+                            <label for="nome_animal" class="form-label fw-bold campo-obrigatorio">Nome do Animal</label>
+                            <input type="text" class="form-control" id="nome_animal" name="nome_animal" required
+                                   maxlength="100"
+                                   value="{{ form_data.nome_animal if form_data else '' }}"
+                                   placeholder="Ex: Luna, Thor, Pipoca...">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="descricao" class="form-label fw-bold">
+                                Sobre o Animal
+                                <span class="campo-opcional">(opcional — idade, porte, temperamento...)</span>
+                            </label>
+                            <textarea class="form-control" id="descricao" name="descricao" rows="4"
+                                      maxlength="1000"
+                                      placeholder="Conte um pouco sobre o bichinho...">{{ form_data.descricao if form_data else '' }}</textarea>
+                            <div class="form-text text-end"><span id="desc-counter">0</span>/1000</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="cidade" class="form-label fw-bold campo-obrigatorio">Cidade</label>
+                            <input type="text" class="form-control" id="cidade" name="cidade" required
+                                   maxlength="100"
+                                   value="{{ form_data.cidade if form_data else '' }}"
+                                   placeholder="Ex: São João del Rei, Tiradentes...">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="whatsapp" class="form-label fw-bold campo-obrigatorio">
+                                WhatsApp <span class="campo-opcional">(com DDD)</span>
+                            </label>
+                            <input type="tel" class="form-control" id="whatsapp" name="whatsapp" required
+                                   maxlength="15"
+                                   value="{{ form_data.whatsapp if form_data else '' }}"
+                                   placeholder="(32) 99999-9999"
+                                   inputmode="numeric">
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="nome_responsavel" class="form-label fw-bold">
+                                Seu Nome <span class="campo-opcional">(opcional)</span>
+                            </label>
+                            <input type="text" class="form-control" id="nome_responsavel" name="nome_responsavel"
+                                   maxlength="100"
+                                   value="{{ form_data.nome_responsavel if form_data else '' }}"
+                                   placeholder="Como você quer ser identificado?">
+                        </div>
+
+                        <!-- Photo uploads -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold campo-obrigatorio">
+                                Fotos do Animal
+                            </label>
+                            <small class="d-block text-muted mb-2">1 a 3 fotos &middot; JPEG, PNG, WebP ou AVIF &middot; max 5MB cada</small>
+
+                            <div class="foto-upload-box" id="foto-upload-box">
+                                <i class="bi bi-camera-fill d-block mb-1"></i>
+                                <span class="fw-bold">Clique para escolher fotos</span>
+                                <br><small class="text-muted">ou arraste as imagens aqui</small>
+                            </div>
+                            <input type="file" id="foto-input" accept="image/jpeg,image/png,image/webp,image/avif"
+                                   multiple style="display:none">
+
+                            <div class="foto-preview-grid" id="foto-preview-grid"></div>
+                        </div>
+
+                        <!-- Human check -->
+                        <div class="p-3 mb-4" style="background: var(--brutal-cream); border: 3px solid #000; border-radius: 8px; box-shadow: 3px 3px 0 0 #000;">
+                            <label class="form-check-label fw-bold d-flex align-items-center gap-3" style="cursor: pointer;">
+                                <input class="form-check-input p-2 border-3 border-dark" type="checkbox" id="is_human_check" style="width: 2rem; height: 2rem;">
+                                <span class="fs-5">Sou humano, juro de patinha</span>
+                            </label>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" id="btn-submit" class="btn btn-lg fw-bold text-uppercase"
+                                    style="background: var(--brutal-pink); color: #fff; border: 3px solid #000; box-shadow: 4px 4px 0 0 #000; font-family: var(--font-display); border-radius: 8px;">
+                                <i class="bi bi-heart-fill me-2"></i>Enviar para Adoção
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+    // ── Anti-spam JS challenge (ad-blocker safe, no crypto.subtle) ──
+    var tsInput = document.querySelector('input[name="fts"]');
+    if (tsInput && tsInput.value) {
+        var tsPart = tsInput.value.split('.')[0];
+        // Simple numeric challenge that doesn't depend on crypto APIs
+        var num = parseInt(tsPart, 10) || 0;
+        var challenge = String((num % 99991) * 7 + 42);
+        document.getElementById('fjsc').value = challenge;
+    }
+
+    // ── Description char counter ──
+    var desc = document.getElementById('descricao');
+    var counter = document.getElementById('desc-counter');
+    if (desc && counter) {
+        function updateCounter() { counter.textContent = desc.value.length; }
+        updateCounter();
+        desc.addEventListener('input', updateCounter);
+        desc.addEventListener('keyup', updateCounter);
+    }
+
+    // ── Phone mask (XX) XXXXX-XXXX ──
+    var whatsInput = document.getElementById('whatsapp');
+    if (whatsInput) {
+        whatsInput.addEventListener('input', function() {
+            var digits = this.value.replace(/\D/g, '').substring(0, 11);
+            var formatted = '';
+            if (digits.length > 0) formatted = '(' + digits.substring(0, 2);
+            if (digits.length >= 2) formatted += ') ';
+            if (digits.length > 2) formatted += digits.substring(2, 7);
+            if (digits.length > 7) formatted += '-' + digits.substring(7, 11);
+            this.value = formatted;
+        });
+    }
+
+    // ── Photo management via FormData (no DataTransfer hack) ──
+    var selectedFiles = [];
+    var MAX_FOTOS = 3;
+    var ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    var MAX_SIZE = 5 * 1024 * 1024;
+    var uploadBox = document.getElementById('foto-upload-box');
+    var fotoInput = document.getElementById('foto-input');
+    var previewGrid = document.getElementById('foto-preview-grid');
+
+    if (uploadBox && fotoInput) {
+        uploadBox.addEventListener('click', function() { fotoInput.click(); });
+        fotoInput.addEventListener('change', function() { addFiles(this.files); this.value = ''; });
+
+        // Drag and drop
+        uploadBox.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.style.borderColor = 'var(--brutal-pink)';
+            this.style.background = '#fff';
+        });
+        uploadBox.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#999';
+            this.style.background = '';
+        });
+        uploadBox.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.style.borderColor = '#999';
+            this.style.background = '';
+            addFiles(e.dataTransfer.files);
+        });
+    }
+
+    function addFiles(fileList) {
+        for (var i = 0; i < fileList.length && selectedFiles.length < MAX_FOTOS; i++) {
+            var f = fileList[i];
+            if (ACCEPTED_TYPES.indexOf(f.type) === -1) {
+                alert('"' + f.name + '" não é um formato aceito.\nFormatos: JPEG, PNG, WebP, AVIF');
+                continue;
+            }
+            if (f.size > MAX_SIZE) {
+                alert('"' + f.name + '" excede 5MB.');
+                continue;
+            }
+            selectedFiles.push(f);
+        }
+        updateUploadUI();
+    }
+
+    function removeFoto(index) {
+        selectedFiles.splice(index, 1);
+        updateUploadUI();
+    }
+    // Expose globally for onclick
+    window.removeFoto = removeFoto;
+
+    function updateUploadUI() {
+        // Toggle upload box
+        if (uploadBox) {
+            uploadBox.style.display = selectedFiles.length >= MAX_FOTOS ? 'none' : '';
+        }
+        // Render previews
+        if (!previewGrid) return;
+        previewGrid.innerHTML = '';
+        selectedFiles.forEach(function(file, idx) {
+            var div = document.createElement('div');
+            div.className = 'foto-preview-item';
+            var img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.onload = function() { URL.revokeObjectURL(this.src); };
+            var btn = document.createElement('span');
+            btn.className = 'remove-foto';
+            btn.innerHTML = '&times;';
+            btn.onclick = function() { removeFoto(idx); };
+            div.appendChild(img);
+            div.appendChild(btn);
+            previewGrid.appendChild(div);
+        });
+    }
+
+    // ── Form submission via FormData (fixes file upload) ──
+    var form = document.getElementById('adote-form');
+    var humanCheck = document.getElementById('is_human_check');
+    var submitBtn = document.getElementById('btn-submit');
+
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // Validate human check
+            if (humanCheck && !humanCheck.checked) {
+                alert('Confirme que você é humano.');
+                return;
+            }
+
+            // Validate at least 1 photo
+            if (selectedFiles.length === 0) {
+                alert('Envie pelo menos uma foto do animal.');
+                return;
+            }
+
+            // Build FormData with all fields
+            var fd = new FormData(form);
+
+            // Add human check value
+            fd.set('is_human', humanCheck && humanCheck.checked ? 'true' : '');
+
+            // Remove any old foto fields and add selected files
+            fd.delete('foto1');
+            fd.delete('foto2');
+            fd.delete('foto3');
+            for (var i = 0; i < selectedFiles.length; i++) {
+                fd.append('foto' + (i + 1), selectedFiles[i]);
+            }
+
+            // Disable button
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Enviando...';
+            }
+
+            fetch('/adote/enviar', {
+                method: 'POST',
+                body: fd
+            }).then(function(res) {
+                return res.text();
+            }).then(function(html) {
+                // Replace page with response
+                document.open();
+                document.write(html);
+                document.close();
+            }).catch(function() {
+                alert('Erro ao enviar. Tente novamente.');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="bi bi-heart-fill me-2"></i>Enviar para Adoção';
+                }
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}

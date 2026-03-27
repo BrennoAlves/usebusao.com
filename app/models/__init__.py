@@ -13,5 +13,6 @@ from .recado import Recado
 from .evento_especial import EventoEspecial
 from .horario_especial import HorarioEspecial
 from .evento_rota import EventoRota
+from .animal_adocao import AnimalAdocao
 
-__all__ = ["Empresa", "Rota", "Horario", "LogExecucao", "MudancaHorario", "Acesso", "ProblemaRota", "SyncLog", "LogLevel", "Recado", "EventoEspecial", "HorarioEspecial"]
+__all__ = ["Empresa", "Rota", "Horario", "LogExecucao", "MudancaHorario", "Acesso", "ProblemaRota", "SyncLog", "LogLevel", "Recado", "EventoEspecial", "HorarioEspecial", "AnimalAdocao"]

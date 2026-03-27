@@ -1,0 +1,680 @@
+{% extends "base.html" %}
+
+{% block meta_description %}Animais para adoção na região de São João del Rei, Tiradentes e cidades vizinhas. Encontre seu novo melhor amigo ou cadastre um animal que precisa de um lar.{% endblock %}
+{% block og_title %}Adote uma Patinha - usebusao.com{% endblock %}
+{% block og_description %}Animais para adoção na região de São João del Rei. Encontre seu novo melhor amigo!{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://usebusao.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Adote uma Patinha", "item": "https://usebusao.com/adote" }
+    ]
+}
+</script>
+{% endblock %}
+
+{% block bottom_nav %}{% endblock %}
+
+{% block navbar %}
+<nav class="navbar sticky-top" style="background-color: var(--brutal-pink) !important; border-bottom: var(--border-width) solid var(--brutal-black); padding: 0.6rem 0;">
+    <div class="container d-flex align-items-center justify-content-between">
+        <a href="/" class="d-inline-flex align-items-center gap-1 text-decoration-none"
+           style="font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: #fff;">
+            <i class="bi bi-arrow-left" style="font-size: 1rem;"></i> Início
+        </a>
+        <span style="font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; text-transform: uppercase; letter-spacing: -0.5px; color: #fff;">
+            🐾 Adote uma Patinha
+        </span>
+        <div class="d-flex gap-2">
+            <button type="button" class="d-inline-flex align-items-center gap-1 text-decoration-none"
+               style="background: #fff; color: #000; font-family: var(--font-display); font-weight: 700;
+                      font-size: 0.7rem; text-transform: uppercase; padding: 0.3rem 0.5rem;
+                      border: 2px solid #000; box-shadow: 2px 2px 0 0 #000; border-radius: 6px; cursor: pointer;"
+               data-bs-toggle="modal" data-bs-target="#gerenciarModal">
+                <i class="bi bi-key-fill"></i> <span class="d-none d-sm-inline">Gerenciar</span>
+            </button>
+            <a href="/adote/enviar" class="d-inline-flex align-items-center gap-1 text-decoration-none"
+               style="background: var(--brutal-yellow); color: #000; font-family: var(--font-display); font-weight: 700;
+                      font-size: 0.7rem; text-transform: uppercase; padding: 0.3rem 0.5rem;
+                      border: 2px solid #000; box-shadow: 2px 2px 0 0 #000; border-radius: 6px;">
+                <i class="bi bi-plus-circle-fill"></i> Cadastrar
+            </a>
+        </div>
+    </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<style>
+    /* Mission box */
+    .adote-missao {
+        max-width: 700px;
+        margin: 1.5rem auto 2rem;
+        padding: 1.2rem 1.5rem;
+        background: var(--brutal-cream);
+        border: 3px solid #000;
+        box-shadow: 5px 5px 0 0 #000;
+        border-radius: 8px;
+        text-align: left;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        color: #333;
+    }
+    .adote-missao strong { color: var(--brutal-pink); }
+
+    /* Polaroid Grid */
+    .polaroid-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 2rem;
+        padding: 1rem 0 2rem;
+    }
+    @media (max-width: 576px) {
+        .polaroid-grid {
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+    }
+
+    /* Polaroid Card */
+    .polaroid-card {
+        background: #fff;
+        border: 3px solid #000;
+        box-shadow: 5px 5px 0 0 #000;
+        padding: 10px 10px 0;
+        border-radius: 4px;
+        transition: all 0.2s ease;
+    }
+    .polaroid-card:nth-child(3n+1) { --rotation: -1.5deg; }
+    .polaroid-card:nth-child(3n+2) { --rotation: 0.8deg; }
+    .polaroid-card:nth-child(3n+3) { --rotation: -0.5deg; }
+    .polaroid-card {
+        transform: rotate(var(--rotation, 0deg));
+    }
+    .polaroid-card:hover {
+        transform: rotate(0deg) translate(-3px, -3px);
+        box-shadow: 8px 8px 0 0 #000;
+        z-index: 2;
+    }
+
+    /* Carousel inside polaroid */
+    .polaroid-carousel {
+        border: 2px solid #000;
+        border-radius: 2px;
+        overflow: hidden;
+        aspect-ratio: 4/3;
+        background: var(--brutal-cream);
+    }
+    .polaroid-carousel img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .polaroid-carousel .carousel-control-prev,
+    .polaroid-carousel .carousel-control-next {
+        width: 15%;
+        opacity: 0.7;
+        transition: opacity 0.2s;
+    }
+    .polaroid-carousel .carousel-control-prev-icon,
+    .polaroid-carousel .carousel-control-next-icon {
+        background-color: rgba(0,0,0,0.5);
+        border-radius: 50%;
+        padding: 0.6rem;
+        background-size: 60%;
+    }
+    .polaroid-card:hover .carousel-control-prev,
+    .polaroid-card:hover .carousel-control-next {
+        opacity: 1;
+    }
+    .polaroid-carousel .carousel-indicators {
+        margin-bottom: 0.3rem;
+    }
+    .polaroid-carousel .carousel-indicators [data-bs-target] {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        border: 1px solid #000;
+        background: #fff;
+        opacity: 0.7;
+    }
+    .polaroid-carousel .carousel-indicators .active {
+        background: var(--brutal-pink);
+        opacity: 1;
+    }
+
+    /* Card info area */
+    .polaroid-info {
+        padding: 0.8rem 0.3rem;
+    }
+    .polaroid-info h3 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.15rem;
+        margin-bottom: 0.2rem;
+        text-transform: uppercase;
+    }
+    .polaroid-cidade {
+        font-size: 0.8rem;
+        color: #777;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+    .polaroid-cidade i { margin-right: 3px; }
+    .polaroid-descricao {
+        font-size: 0.9rem;
+        color: #444;
+        line-height: 1.4;
+        margin-bottom: 0.8rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .btn-whatsapp {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: #25D366;
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 0.5rem 1rem;
+        border: 2px solid #000;
+        box-shadow: 3px 3px 0 0 #000;
+        border-radius: 6px;
+        text-decoration: none;
+        transition: all 0.15s;
+        text-transform: uppercase;
+    }
+    .btn-whatsapp:hover {
+        transform: translate(-1px, -1px);
+        box-shadow: 4px 4px 0 0 #000;
+        color: #fff;
+    }
+    .btn-whatsapp:active {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0 0 #000;
+    }
+    .btn-ver-pertinho {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: var(--brutal-yellow);
+        color: #000;
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 0.5rem 1rem;
+        border: 2px solid #000;
+        box-shadow: 3px 3px 0 0 #000;
+        border-radius: 6px;
+        text-transform: uppercase;
+        transition: all 0.15s;
+        cursor: pointer;
+    }
+    .btn-ver-pertinho:hover {
+        transform: translate(-1px, -1px);
+        box-shadow: 4px 4px 0 0 #000;
+    }
+
+    /* Placeholder mockup card */
+    .polaroid-card--mockup {
+        opacity: 0.85;
+    }
+    .mockup-photo {
+        width: 100%;
+        aspect-ratio: 4/3;
+        border: 2px solid #000;
+        border-radius: 2px;
+        background: repeating-linear-gradient(
+            45deg,
+            var(--brutal-cream),
+            var(--brutal-cream) 10px,
+            #f0e6d0 10px,
+            #f0e6d0 20px
+        );
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+    }
+    .mockup-badge {
+        display: inline-block;
+        background: var(--brutal-yellow);
+        border: 2px solid #000;
+        padding: 0.15rem 0.5rem;
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        border-radius: 4px;
+        margin-bottom: 0.4rem;
+    }
+
+    /* Pagination */
+    .adote-pagination {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 2rem;
+        flex-wrap: wrap;
+    }
+    .adote-pagination a, .adote-pagination span {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        height: 40px;
+        padding: 0 0.5rem;
+        font-weight: 700;
+        font-family: var(--font-display);
+        border: 2px solid #000;
+        border-radius: 6px;
+        text-decoration: none;
+        color: #000;
+        background: #fff;
+        box-shadow: 3px 3px 0 0 #000;
+        transition: all 0.15s;
+    }
+    .adote-pagination a:hover {
+        transform: translate(-1px, -1px);
+        box-shadow: 4px 4px 0 0 #000;
+    }
+    .adote-pagination .active {
+        background: var(--brutal-pink);
+        color: #fff;
+    }
+
+    /* Modal */
+    .modal-animal .modal-content {
+        border: 3px solid #000;
+        box-shadow: 8px 8px 0 0 #000;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    .modal-animal .modal-header {
+        border-bottom: 3px solid #000;
+        background: var(--brutal-cream);
+        padding: 1rem 1.25rem;
+    }
+    .modal-animal .modal-title {
+        font-family: var(--font-display);
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 1.3rem;
+    }
+    .modal-animal .modal-body { padding: 0; }
+    .modal-animal-carousel {
+        background: #eee;
+        height: 55vh;
+        min-height: 250px;
+        max-height: 500px;
+        overflow: hidden;
+        position: relative;
+    }
+    .modal-animal-carousel .carousel-inner {
+        height: 100%;
+    }
+    .modal-animal-carousel .carousel-item {
+        height: 100%;
+        position: relative;
+    }
+    .modal-animal-carousel .carousel-img-wrap {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5f5f5;
+    }
+    .modal-animal-carousel img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+    .modal-animal-carousel .carousel-control-prev,
+    .modal-animal-carousel .carousel-control-next {
+        width: 12%;
+        opacity: 0.8;
+    }
+    .modal-animal-carousel .carousel-control-prev:hover,
+    .modal-animal-carousel .carousel-control-next:hover {
+        opacity: 1;
+    }
+    .modal-animal-carousel .carousel-control-prev-icon,
+    .modal-animal-carousel .carousel-control-next-icon {
+        background-color: rgba(0,0,0,0.6);
+        border-radius: 50%;
+        padding: 0.8rem;
+        background-size: 55%;
+    }
+    .modal-animal-carousel .carousel-indicators [data-bs-target] {
+        width: 10px; height: 10px; border-radius: 50%;
+        border: 2px solid #000; background: #fff; opacity: 0.7;
+    }
+    .modal-animal-carousel .carousel-indicators .active {
+        background: var(--brutal-pink); opacity: 1;
+    }
+    .modal-animal-info {
+        padding: 1.25rem;
+    }
+    .modal-animal-info .cidade {
+        font-size: 0.9rem; color: #666; font-weight: 600; margin-bottom: 0.75rem;
+    }
+    .modal-animal-info .descricao {
+        font-size: 0.95rem; line-height: 1.6; color: #333; margin-bottom: 1rem;
+        white-space: pre-line;
+    }
+</style>
+
+<!-- Mission description -->
+<div class="adote-missao" style="margin-top: 1rem;">
+    <p class="mb-2">
+        O <strong>usebusao.com</strong> recebe milhares de visitas de pessoas da nossa região.
+        Decidimos usar esse alcance para uma causa que importa: <strong>ajudar animais a encontrarem um lar</strong>.
+    </p>
+    <p class="mb-0">
+        Aqui, protetores e tutores podem divulgar animais disponíveis para adoção.
+        Se você conhece um bichinho que precisa de um lar, cadastre pelo botão acima.
+        Todas as publicações são revisadas antes de aparecerem no site.
+    </p>
+</div>
+
+<!-- Feed -->
+{% if animais %}
+<div class="polaroid-grid">
+    {% for animal in animais %}
+    <div class="polaroid-card">
+        {% set fotos = animal.fotos %}
+        {% if fotos|length > 1 %}
+        <div id="carousel-{{ animal.id }}" class="carousel slide polaroid-carousel" data-bs-ride="false" onclick="event.stopPropagation()">
+            <div class="carousel-indicators">
+                {% for foto in fotos %}
+                <button type="button" data-bs-target="#carousel-{{ animal.id }}" data-bs-slide-to="{{ loop.index0 }}"
+                    {% if loop.first %}class="active" aria-current="true"{% endif %}
+                    aria-label="Foto {{ loop.index }}"></button>
+                {% endfor %}
+            </div>
+            <div class="carousel-inner h-100">
+                {% for foto in fotos %}
+                <div class="carousel-item h-100 {% if loop.first %}active{% endif %}">
+                    <img src="/static/{{ foto }}" alt="Foto de {{ animal.nome_animal }}" loading="lazy">
+                </div>
+                {% endfor %}
+            </div>
+            <button class="carousel-control-prev" type="button" data-bs-target="#carousel-{{ animal.id }}" data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#carousel-{{ animal.id }}" data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+            </button>
+        </div>
+        {% elif fotos|length == 1 %}
+        <div class="polaroid-carousel">
+            <img src="/static/{{ fotos[0] }}" alt="Foto de {{ animal.nome_animal }}" loading="lazy">
+        </div>
+        {% endif %}
+
+        <div class="polaroid-info">
+            <h3>{{ animal.nome_animal }}</h3>
+            <div class="polaroid-cidade">
+                <i class="bi bi-geo-alt-fill"></i>{{ animal.cidade }}
+            </div>
+            {% if animal.descricao %}
+            <p class="polaroid-descricao">{{ animal.descricao }}</p>
+            {% endif %}
+            <span class="btn-ver-pertinho" onclick="openAnimalModal({{ animal.id }})">
+                <i class="bi bi-eye-fill"></i> Ver de pertinho
+            </span>
+        </div>
+        <script>
+            if(!window._animaisData) window._animaisData={};
+            window._animaisData[{{ animal.id }}]={{ {'nome': animal.nome_animal, 'cidade': animal.cidade, 'descricao': animal.descricao or '', 'whatsapp': animal.whatsapp, 'fotos': animal.fotos} | tojson }};
+        </script>
+    </div>
+    {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<div class="adote-pagination">
+    {% if page > 1 %}
+    <a href="/adote?page={{ page - 1 }}"><i class="bi bi-chevron-left"></i></a>
+    {% endif %}
+    {% for p in range(1, total_pages + 1) %}
+        {% if p == page %}
+        <span class="active">{{ p }}</span>
+        {% elif p <= 2 or p >= total_pages - 1 or (p >= page - 1 and p <= page + 1) %}
+        <a href="/adote?page={{ p }}">{{ p }}</a>
+        {% elif p == 3 or p == total_pages - 2 %}
+        <span style="border:none;box-shadow:none;background:none;">...</span>
+        {% endif %}
+    {% endfor %}
+    {% if page < total_pages %}
+    <a href="/adote?page={{ page + 1 }}"><i class="bi bi-chevron-right"></i></a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<!-- Placeholder mockups showing how posts will look -->
+<h3 class="text-center mb-3" style="font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 1.1rem; color: #999;">
+    Exemplo de como os posts aparecem
+</h3>
+<div class="polaroid-grid" style="max-width: 700px; margin: 0 auto;">
+    <div class="polaroid-card polaroid-card--mockup">
+        <div class="mockup-photo">🐶</div>
+        <div class="polaroid-info">
+            <span class="mockup-badge">Exemplo</span>
+            <h3>Mel</h3>
+            <div class="polaroid-cidade"><i class="bi bi-geo-alt-fill"></i>São João del Rei</div>
+            <p class="polaroid-descricao">Vira-lata carinhosa, 2 anos, vacinada e castrada. Adora brincar e é ótima com crianças. Precisa de um lar com quintal.</p>
+            <span class="btn-ver-pertinho" style="opacity: 0.6;">
+                <i class="bi bi-eye-fill"></i> Ver de pertinho
+            </span>
+        </div>
+    </div>
+    <div class="polaroid-card polaroid-card--mockup">
+        <div class="mockup-photo">🐱</div>
+        <div class="polaroid-info">
+            <span class="mockup-badge">Exemplo</span>
+            <h3>Mingau</h3>
+            <div class="polaroid-cidade"><i class="bi bi-geo-alt-fill"></i>Tiradentes</div>
+            <p class="polaroid-descricao">Gatinho preto de 6 meses, brincalhão e carinhoso. Já está vermifugado. Se dá bem com outros gatos.</p>
+            <span class="btn-ver-pertinho" style="opacity: 0.6;">
+                <i class="bi bi-eye-fill"></i> Ver de pertinho
+            </span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Animal Detail Modal -->
+<div class="modal fade modal-animal" id="animalModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="animalModalTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="animalModalCarousel" class="carousel slide modal-animal-carousel" data-bs-ride="false">
+                    <div class="carousel-indicators" id="animalModalIndicators"></div>
+                    <div class="carousel-inner" id="animalModalSlides"></div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#animalModalCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#animalModalCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <div class="modal-animal-info">
+                    <div class="cidade" id="animalModalCidade"></div>
+                    <div class="descricao" id="animalModalDesc"></div>
+                    <a href="#" id="animalModalWa" target="_blank" rel="noopener" class="btn-whatsapp" style="font-size: 1rem; padding: 0.65rem 1.3rem;">
+                        <i class="bi bi-whatsapp"></i> Entrar em Contato
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openAnimalModal(id) {
+    var d = window._animaisData && window._animaisData[id];
+    if (!d) return;
+
+    document.getElementById('animalModalTitle').textContent = d.nome;
+    document.getElementById('animalModalCidade').innerHTML = '<i class="bi bi-geo-alt-fill me-1"></i>' + d.cidade;
+
+    var descEl = document.getElementById('animalModalDesc');
+    if (d.descricao) {
+        descEl.textContent = d.descricao;
+        descEl.style.display = '';
+    } else {
+        descEl.style.display = 'none';
+    }
+
+    document.getElementById('animalModalWa').href = 'https://wa.me/55' + d.whatsapp;
+
+    // Build carousel
+    var indicators = document.getElementById('animalModalIndicators');
+    var slides = document.getElementById('animalModalSlides');
+    indicators.innerHTML = '';
+    slides.innerHTML = '';
+
+    var prevBtn = document.querySelector('#animalModalCarousel .carousel-control-prev');
+    var nextBtn = document.querySelector('#animalModalCarousel .carousel-control-next');
+
+    d.fotos.forEach(function(foto, i) {
+        // Indicator
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-bs-target', '#animalModalCarousel');
+        btn.setAttribute('data-bs-slide-to', i);
+        if (i === 0) { btn.className = 'active'; btn.setAttribute('aria-current', 'true'); }
+        indicators.appendChild(btn);
+
+        // Slide
+        var item = document.createElement('div');
+        item.className = 'carousel-item' + (i === 0 ? ' active' : '');
+        var wrap = document.createElement('div');
+        wrap.className = 'carousel-img-wrap';
+        var img = document.createElement('img');
+        img.src = '/static/' + foto;
+        img.alt = d.nome;
+        wrap.appendChild(img);
+        item.appendChild(wrap);
+        slides.appendChild(item);
+    });
+
+    // Hide arrows if single photo
+    var multi = d.fotos.length > 1;
+    prevBtn.style.display = multi ? '' : 'none';
+    nextBtn.style.display = multi ? '' : 'none';
+    indicators.style.display = multi ? '' : 'none';
+
+    new bootstrap.Modal(document.getElementById('animalModal')).show();
+}
+</script>
+
+<!-- Modal Gerenciar Publicação -->
+<div class="modal fade" id="gerenciarModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border: 3px solid #000; box-shadow: 8px 8px 0 0 #000; border-radius: 10px; overflow: hidden;">
+            <div class="modal-header" style="border-bottom: 3px solid #000; background: var(--brutal-cream); padding: 1rem 1.25rem;">
+                <h5 class="modal-title" style="font-family: var(--font-display); font-weight: 800; text-transform: uppercase;">
+                    <i class="bi bi-key-fill me-1"></i> Gerenciar Publicação
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="gerenciar-step1">
+                    <p class="text-muted small mb-3">
+                        Digite o código que você recebeu ao cadastrar o animal para remover a publicação.
+                    </p>
+
+                    <label class="form-label fw-bold">Código de gerenciamento</label>
+                    <input type="text" id="gerenciar-codigo" class="form-control mb-3"
+                           style="border: 3px solid #000; border-radius: 8px; font-size: 1.2rem; text-transform: lowercase; font-weight: 700;"
+                           placeholder="Ex: girassol" autocomplete="off">
+
+                    <label class="form-label fw-bold">Motivo da remoção</label>
+                    <select id="gerenciar-motivo" class="form-select mb-3" style="border: 3px solid #000; border-radius: 8px;">
+                        <option value="">Selecione o motivo</option>
+                        <option value="Animal foi adotado">Animal foi adotado 🎉</option>
+                        <option value="Desisti de doar">Desisti de doar</option>
+                        <option value="Informações incorretas">Informações incorretas</option>
+                        <option value="Outro motivo">Outro motivo</option>
+                    </select>
+
+                    <div id="gerenciar-erro" class="text-danger fw-bold mb-2" style="display:none;"></div>
+
+                    <button id="gerenciar-submit" class="btn w-100 fw-bold text-uppercase"
+                            style="background: var(--brutal-pink); color: #fff; border: 3px solid #000;
+                                   box-shadow: 4px 4px 0 0 #000; border-radius: 8px; padding: 0.65rem;
+                                   font-family: var(--font-display);"
+                            onclick="submeterRemocao()">
+                        Remover Publicação
+                    </button>
+                </div>
+
+                <div id="gerenciar-step2" style="display:none;" class="text-center py-3">
+                    <i class="bi bi-check-circle-fill display-4" style="color: #28a745;"></i>
+                    <h4 class="fw-bold mt-3">Publicação removida!</h4>
+                    <p class="text-muted">Obrigado por manter o feed atualizado.</p>
+                    <button class="btn fw-bold" onclick="location.reload()"
+                            style="background: var(--brutal-yellow); border: 2px solid #000; box-shadow: 3px 3px 0 0 #000;
+                                   border-radius: 6px; padding: 0.4rem 1rem;">
+                        Fechar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function submeterRemocao() {
+    var codigo = document.getElementById('gerenciar-codigo').value.trim().toLowerCase();
+    var motivo = document.getElementById('gerenciar-motivo').value;
+    var erroEl = document.getElementById('gerenciar-erro');
+    var btn = document.getElementById('gerenciar-submit');
+
+    if (!codigo) { erroEl.textContent = 'Digite o código.'; erroEl.style.display = ''; return; }
+    if (!motivo) { erroEl.textContent = 'Selecione o motivo.'; erroEl.style.display = ''; return; }
+
+    erroEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Removendo...';
+
+    fetch('/adote/remover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ codigo: codigo, motivo: motivo })
+    })
+    .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+    .then(function(res) {
+        if (res.ok && res.data.success) {
+            document.getElementById('gerenciar-step1').style.display = 'none';
+            document.getElementById('gerenciar-step2').style.display = '';
+        } else {
+            erroEl.textContent = res.data.detail || 'Código inválido.';
+            erroEl.style.display = '';
+            btn.disabled = false;
+            btn.textContent = 'Remover Publicação';
+        }
+    })
+    .catch(function() {
+        erroEl.textContent = 'Erro de conexão. Tente novamente.';
+        erroEl.style.display = '';
+        btn.disabled = false;
+        btn.textContent = 'Remover Publicação';
+    });
+}
+</script>
+
+{% endblock %}

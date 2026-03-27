@@ -1,0 +1,242 @@
+{% extends "admin/base_admin.html" %}
+
+{% block title %}Adoção - Admin{% endblock %}
+
+{% block content %}
+<h2 class="page-header">
+    <i class="bi bi-heart-fill" style="color: var(--brutal-pink);"></i> Adoção
+    {% if pendentes_count > 0 %}
+    <span class="badge bg-danger" style="font-size: 0.7rem; border: 2px solid #000; box-shadow: 2px 2px 0 #000;">
+        {{ pendentes_count }} pendente{{ 's' if pendentes_count > 1 else '' }}
+    </span>
+    {% endif %}
+</h2>
+
+<!-- Filter tabs -->
+<div class="d-flex gap-2 mb-4 flex-wrap">
+    <a href="{{ admin_prefix }}/adocao?filtro=pendentes"
+       class="btn btn-sm fw-bold text-uppercase"
+       style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
+              {% if filtro == 'pendentes' %}background: var(--brutal-pink); color: #fff;{% else %}background: #fff; color: #000;{% endif %}">
+        Pendentes
+    </a>
+    <a href="{{ admin_prefix }}/adocao?filtro=aprovados"
+       class="btn btn-sm fw-bold text-uppercase"
+       style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
+              {% if filtro == 'aprovados' %}background: var(--brutal-cyan); color: #000;{% else %}background: #fff; color: #000;{% endif %}">
+        Aprovados
+    </a>
+    <a href="{{ admin_prefix }}/adocao?filtro=removidos"
+       class="btn btn-sm fw-bold text-uppercase"
+       style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
+              {% if filtro == 'removidos' %}background: var(--brutal-purple); color: #fff;{% else %}background: #fff; color: #000;{% endif %}">
+        Removidos
+    </a>
+    <a href="{{ admin_prefix }}/adocao?filtro=inativos"
+       class="btn btn-sm fw-bold text-uppercase"
+       style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
+              {% if filtro == 'inativos' %}background: #999; color: #fff;{% else %}background: #fff; color: #000;{% endif %}">
+        Inativos
+    </a>
+</div>
+
+{% if animais %}
+<div class="content-card" style="overflow-x: auto;">
+    <table class="table-brutal">
+        <thead>
+            <tr>
+                <th style="width: 80px;">Foto</th>
+                <th>Animal</th>
+                <th>Cidade</th>
+                {% if filtro == 'removidos' %}
+                <th>Motivo</th>
+                <th>Removido em</th>
+                {% else %}
+                <th>Responsável</th>
+                <th>WhatsApp</th>
+                {% endif %}
+                <th>Data</th>
+                <th style="width: 160px;">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for animal in animais %}
+            <tr>
+                <td>
+                    {% set fotos = animal.fotos %}
+                    {% if fotos %}
+                    <img src="/static/{{ fotos[0] }}" alt="{{ animal.nome_animal }}"
+                         style="width: 60px; height: 60px; object-fit: cover; border: 2px solid #000; border-radius: 4px; cursor: pointer;"
+                         onclick="showFotosModal({{ animal.id }})">
+                    {% else %}
+                    <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <strong>{{ animal.nome_animal }}</strong>
+                    {% if animal.codigo_gestao %}
+                    <br><small class="text-muted"><i class="bi bi-key"></i> {{ animal.codigo_gestao }}</small>
+                    {% endif %}
+                    <br>
+                    <small class="text-muted" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                        {{ animal.descricao }}
+                    </small>
+                </td>
+                <td>{{ animal.cidade }}</td>
+                {% if filtro == 'removidos' %}
+                <td><span class="badge" style="background: var(--brutal-purple); color: #fff; border: 1px solid #000;">{{ animal.motivo_remocao or '-' }}</span></td>
+                <td><small>{{ animal.removido_em.strftime('%d/%m/%Y %H:%M') if animal.removido_em else '-' }}</small></td>
+                {% else %}
+                <td>{{ animal.nome_responsavel }}</td>
+                <td>
+                    <a href="https://wa.me/55{{ animal.whatsapp }}"
+                       target="_blank" rel="noopener" style="color: #25D366; font-weight: 700;">
+                        {{ animal.whatsapp }}
+                    </a>
+                </td>
+                {% endif %}
+                <td>
+                    <small>{{ animal.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                    <br>
+                    <small class="text-muted">IP: {{ animal.ip_origem or '?' }}</small>
+                </td>
+                <td>
+                    <div class="d-flex gap-1 flex-wrap">
+                        {% if filtro == 'pendentes' %}
+                        <button class="btn-action" style="background: #28a745; color: #fff;" title="Aprovar"
+                                onclick="adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/aprovar')">
+                            <i class="bi bi-check-lg"></i>
+                        </button>
+                        <button class="btn-action" style="background: #dc3545; color: #fff;" title="Rejeitar e Excluir"
+                                onclick="if(confirm('Excluir este animal e suas fotos?')) adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/rejeitar')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% elif filtro == 'aprovados' %}
+                        <button class="btn-action" style="background: #ffc107; color: #000;" title="Desativar"
+                                onclick="adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/desativar')">
+                            <i class="bi bi-eye-slash"></i>
+                        </button>
+                        <button class="btn-action" style="background: #dc3545; color: #fff;" title="Excluir"
+                                onclick="if(confirm('Excluir permanentemente?')) adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/rejeitar')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% elif filtro == 'removidos' %}
+                        <button class="btn-action" style="background: #28a745; color: #fff;" title="Reativar"
+                                onclick="adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/reativar')">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                        <button class="btn-action" style="background: #dc3545; color: #fff;" title="Excluir"
+                                onclick="if(confirm('Excluir permanentemente?')) adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/rejeitar')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% elif filtro == 'inativos' %}
+                        <button class="btn-action" style="background: #28a745; color: #fff;" title="Reativar"
+                                onclick="adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/reativar')">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                        <button class="btn-action" style="background: #dc3545; color: #fff;" title="Excluir"
+                                onclick="if(confirm('Excluir permanentemente?')) adocaoAction(this, '{{ admin_prefix }}/adocao/{{ animal.id }}/rejeitar')">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+
+            <!-- Hidden photos data for modal -->
+            <script>
+                if (!window._animalFotos) window._animalFotos = {};
+                window._animalFotos[{{ animal.id }}] = {{ animal.fotos | tojson }};
+                window._animalNomes = window._animalNomes || {};
+                window._animalNomes[{{ animal.id }}] = {{ animal.nome_animal | tojson }};
+            </script>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="d-flex justify-content-center mt-3">
+    <ul class="pagination">
+        {% for p in range(1, total_pages + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="{{ admin_prefix }}/adocao?filtro={{ filtro }}&page={{ p }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="content-card text-center py-5">
+    <i class="bi bi-emoji-smile display-4 mb-3" style="color: var(--brutal-pink);"></i>
+    <h4 class="fw-bold">Nenhum animal {{ filtro }}</h4>
+    <p class="text-muted">
+        {% if filtro == 'pendentes' %}Todos os cadastros já foram revisados.
+        {% elif filtro == 'aprovados' %}Nenhum animal aprovado no momento.
+        {% elif filtro == 'removidos' %}Nenhum animal removido pelo usuário.
+        {% else %}Nenhum animal desativado.{% endif %}
+    </p>
+</div>
+{% endif %}
+
+<!-- Photos Modal -->
+<div class="modal fade" id="fotosModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border: 3px solid #000; box-shadow: 8px 8px 0 0 #000; border-radius: 8px;">
+            <div class="modal-header" style="border-bottom: 3px solid #000; background: var(--brutal-cream);">
+                <h5 class="modal-title fw-bold" id="fotosModalLabel">Fotos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="fotosModalBody" style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; padding: 1.5rem;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function adocaoAction(btn, url) {
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+    fetch(url, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.success) {
+            var row = btn.closest('tr');
+            if (row) row.style.transition = 'opacity 0.3s';
+            if (row) row.style.opacity = '0';
+            setTimeout(function() { if (row) row.remove(); }, 300);
+        } else {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+            alert('Erro ao processar ação');
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        alert('Erro de conexão');
+    });
+}
+
+function showFotosModal(animalId) {
+    var fotos = window._animalFotos[animalId] || [];
+    var nome = window._animalNomes[animalId] || 'Animal';
+    var body = document.getElementById('fotosModalBody');
+    document.getElementById('fotosModalLabel').textContent = 'Fotos - ' + nome;
+    body.innerHTML = '';
+    fotos.forEach(function(foto) {
+        var img = document.createElement('img');
+        img.src = '/static/' + foto;
+        img.alt = nome;
+        img.style.cssText = 'max-width: 300px; max-height: 300px; object-fit: cover; border: 3px solid #000; border-radius: 4px; box-shadow: 3px 3px 0 0 #000;';
+        body.appendChild(img);
+    });
+    new bootstrap.Modal(document.getElementById('fotosModal')).show();
+}
+</script>
+{% endblock %}

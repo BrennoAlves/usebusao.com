@@ -81,8 +81,22 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 async def init_db():
     """Initialize database tables."""
+    from sqlalchemy import text
+
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+        # Migrar colunas novas (SQLite ADD COLUMN, ignora se já existem)
+        for col_sql in [
+            "ALTER TABLE animais_adocao ADD COLUMN codigo_gestao VARCHAR(50)",
+            "ALTER TABLE animais_adocao ADD COLUMN motivo_remocao VARCHAR(200)",
+            "ALTER TABLE animais_adocao ADD COLUMN removido_em DATETIME",
+            "ALTER TABLE animais_adocao ADD COLUMN removido_por VARCHAR(20)",
+        ]:
+            try:
+                await conn.execute(text(col_sql))
+            except Exception:
+                pass
 
 
 async def close_db():

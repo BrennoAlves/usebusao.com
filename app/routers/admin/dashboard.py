@@ -21,14 +21,23 @@ from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
+_PERIODOS_VALIDOS = {7, 30, 90, 0}
+_PERIODO_LABELS = {7: "7 dias", 30: "30 dias", 90: "90 dias", 0: "Todo período"}
+
 
 @router.get("/", response_class=HTMLResponse)
 async def admin_dashboard(
     request: Request,
+    periodo: int = Query(30),
     db: AsyncSession = Depends(get_db),
     _: bool = Depends(get_admin_session),
 ):
     """Dashboard principal do admin com estatísticas e gráficos."""
+    if periodo not in _PERIODOS_VALIDOS:
+        periodo = 30
+
+    # Para "todo período", usar número grande (efetivamente sem filtro)
+    days = periodo if periodo > 0 else 9999
 
     # Contadores básicos
     empresas_count = (await db.execute(select(func.count(Empresa.id)))).scalar() or 0
@@ -38,15 +47,15 @@ async def admin_dashboard(
     # Estatísticas de acesso
     estatisticas_service = EstatisticasService(db)
     estatisticas_acessos = await estatisticas_service.get_estatisticas_gerais()
-    top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=30)
+    top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=days)
     top_rotas_total = await estatisticas_service.get_top_rotas_total(limit=10)
     totais_globais = await estatisticas_service.get_totais_globais()
-    acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=7)
-    visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=7)
-    acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=30)
+    acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=days)
+    visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=days)
+    acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=days)
     reincidencia_visitantes = await estatisticas_service.get_reincidencia_visitantes(
         patamares=(2, 7, 14, 30),
-        periodo_dias=30,
+        periodo_dias=min(days, 365),
     )
 
     # Últimas 10 execuções de scraping
@@ -116,6 +125,8 @@ async def admin_dashboard(
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
             "sync_logs": sync_logs,
+            "periodo": periodo,
+            "periodo_label": _PERIODO_LABELS[periodo],
             "page_title": "Dashboard - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
         }

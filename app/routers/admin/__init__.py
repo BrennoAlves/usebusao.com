@@ -20,6 +20,7 @@ from .recados import router as recados_router
 from .logs import router as logs_router
 from .eventos import router as eventos_router
 from .mudancas import router as mudancas_router
+from .adocao import router as adocao_router
 
 router = APIRouter()
 router.include_router(auth_router)
@@ -31,3 +32,4 @@ router.include_router(recados_router)
 router.include_router(logs_router)
 router.include_router(eventos_router)
 router.include_router(mudancas_router)
+router.include_router(adocao_router)

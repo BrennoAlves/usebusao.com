@@ -12,6 +12,7 @@
     {% set ads_disabled = (
         request.url.path.startswith('/adoado')
         or request.url.path.startswith('/auth')
+        or request.url.path.startswith('/adote')
         or request.url.path in ['/contato', '/sobre', '/privacidade']
     ) %}
     <link rel="canonical" href="https://usebusao.com{{ clean_path }}">
@@ -829,6 +830,7 @@
 </head>
 <body>
     <!-- Navigation -->
+    {% block navbar %}
     <nav class="navbar navbar-expand-lg sticky-top">
         <div class="container">
             <a class="navbar-brand" href="/">
@@ -843,8 +845,20 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto"></ul>
             </div>
+
+            <!-- Adote button (right side, all screen sizes) -->
+            <a href="/adote" class="d-inline-flex align-items-center gap-1 text-decoration-none"
+               style="background: var(--brutal-yellow); color: #000; font-family: var(--font-display); font-weight: 700;
+                      font-size: 0.85rem; text-transform: uppercase; padding: 0.35rem 0.75rem;
+                      border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
+                      transition: all 0.15s; white-space: nowrap;"
+               onmouseover="this.style.transform='translate(-1px,-1px)';this.style.boxShadow='4px 4px 0 0 #000'"
+               onmouseout="this.style.transform='';this.style.boxShadow='3px 3px 0 0 #000'">
+                <span style="font-size: 1rem;">🐾</span> Adote
+            </a>
         </div>
     </nav>
+    {% endblock %}
 
     <!-- Aviso de Atualização de Horário (v4) -->
     <div id="banner-v4" class="d-none">
@@ -927,6 +941,8 @@
                         <span style="color: #555;">|</span>
                         <a href="/sobre">Sobre</a>
                         <span style="color: #555;">|</span>
+                        <a href="/adote">Adote</a>
+                        <span style="color: #555;">|</span>
                         <a href="/privacidade">Privacidade</a>
                         <span style="color: #555;">|</span>
                         <a href="/contato">Contato</a>
@@ -941,7 +957,8 @@
         </div>
     </footer>
 
-    <!-- Bottom Navigation (Mobile Only) — 3 items -->
+    <!-- Bottom Navigation (Mobile Only) -->
+    {% block bottom_nav %}
     <nav class="bottom-nav">
         <a href="/" class="bottom-nav-item position-relative" id="nav-home">
             <i class="bi bi-house-door"></i>Início
@@ -953,6 +970,7 @@
             <i class="bi bi-building"></i>Empresas
         </a>
     </nav>
+    {% endblock %}
 
     <!-- Bootstrap Bundle with Popper -->
     <script src="/static/js/bootstrap.bundle.min.js" defer></script>
@@ -982,9 +1000,11 @@
             if (activeEl) {
                 activeEl.classList.add('active');
                 const i = activeEl.querySelector('i');
-                if (i.classList.contains('bi-house-door')) { i.classList.remove('bi-house-door'); i.classList.add('bi-house-door-fill'); }
-                if (i.classList.contains('bi-star')) { i.classList.remove('bi-star'); i.classList.add('bi-star-fill'); }
-                if (i.classList.contains('bi-building')) { i.classList.remove('bi-building'); i.classList.add('bi-building-fill'); }
+                if (i) {
+                    if (i.classList.contains('bi-house-door')) { i.classList.remove('bi-house-door'); i.classList.add('bi-house-door-fill'); }
+                    if (i.classList.contains('bi-star')) { i.classList.remove('bi-star'); i.classList.add('bi-star-fill'); }
+                    if (i.classList.contains('bi-building')) { i.classList.remove('bi-building'); i.classList.add('bi-building-fill'); }
+                }
             }
         }
 

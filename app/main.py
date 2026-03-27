@@ -293,6 +293,7 @@ async def robots_txt():
     content = """User-agent: *
 Allow: /
 Disallow: /adoado/
+Disallow: /adote/enviar
 Disallow: /api/
 Disallow: /busca
 Sitemap: https://usebusao.com/sitemap.xml
@@ -332,6 +333,7 @@ async def sitemap_xml():
     static_routes = [
         ("/", "daily", "1.0"),
         ("/rotas", "weekly", "0.8"),
+        ("/adote", "daily", "0.7"),
         ("/sobre", "monthly", "0.6"),
         ("/privacidade", "monthly", "0.5"),
         ("/contato", "monthly", "0.5"),
