@@ -861,13 +861,13 @@
     {% endblock %}
 
     <!-- Aviso de Atualização de Horário (v4) -->
-    <div id="banner-v4" class="d-none">
+    <div id="banner-v5" class="d-none">
         <div class="launch-banner">
             <div class="container">
                 <div class="d-flex align-items-center justify-content-between py-2 px-3 gap-3">
                     <span style="font-size: 0.92rem;">
-                        <i class="bi bi-arrow-repeat me-2"></i>
-                        <strong>Atualização!</strong> Novo horário da linha CTAN/Biquinha disponível. C: E vocês gostam de gatos?
+                        <i class="bi bi-heart-fill me-2"></i>
+                        <strong>Novidade!</strong> Agora você pode cadastrar animais para adoção! Acesse <a href="/adote" style="color: inherit; text-decoration: underline; font-weight: 700;">Adote uma Patinha</a> e ajude um bichinho a encontrar um lar.
                     </span>
                     <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV4()" style="filter: none;"></button>
                 </div>
@@ -876,7 +876,7 @@
     </div>
     <script>
         (function() {
-            var KEY = 'usebusao_banner_v4';
+            var KEY = 'usebusao_banner_v5';
             var stored = localStorage.getItem(KEY);
             var show = false;
             if (!stored) {
@@ -890,12 +890,12 @@
                 }
             }
             if (show) {
-                document.getElementById('banner-v4').classList.remove('d-none');
+                document.getElementById('banner-v5').classList.remove('d-none');
             }
         })();
         function dismissBannerV4() {
-            document.getElementById('banner-v4').classList.add('d-none');
-            localStorage.setItem('usebusao_banner_v4', Date.now().toString());
+            document.getElementById('banner-v5').classList.add('d-none');
+            localStorage.setItem('usebusao_banner_v5', Date.now().toString());
         }
     </script>
 
