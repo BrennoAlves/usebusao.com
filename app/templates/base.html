@@ -851,6 +851,33 @@
     {% endblock %}
 
 
+    <!-- Aviso: Horários Rio das Mortes atualizados -->
+    <div id="banner-v6" class="d-none">
+        <div class="launch-banner">
+            <div class="container">
+                <div class="d-flex align-items-center justify-content-between py-2 px-3 gap-3">
+                    <span style="font-size: 0.92rem;">
+                        <i class="bi bi-info-circle-fill me-2"></i>
+                        <strong>Horários atualizados!</strong> Os horários da Linha 118 (Rio das Mortes) foram corrigidos com base em comunicado oficial da empresa. Confira os novos horários =D
+                    </span>
+                    <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV6()" style="filter: none;"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function() {
+            var KEY = 'usebusao_banner_v6';
+            if (!localStorage.getItem(KEY)) {
+                document.getElementById('banner-v6').classList.remove('d-none');
+            }
+        })();
+        function dismissBannerV6() {
+            document.getElementById('banner-v6').classList.add('d-none');
+            localStorage.setItem('usebusao_banner_v6', '1');
+        }
+    </script>
+
     <!-- Breadcrumb -->
     {% block breadcrumb %}{% endblock %}
 
