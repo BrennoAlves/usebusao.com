@@ -169,6 +169,13 @@ class ScraperService:
 
                 result["rotas_updated"] += 1
 
+                # Skip schedule update if manually locked
+                if rota.horarios_fixos:
+                    logger.info(f"Route {rota_data['numero']} has horarios_fixos=True, skipping schedule update")
+                    if new_hash:
+                        rota.content_hash = new_hash
+                    continue
+
                 # Update schedules if available
                 horarios = scrape_result["horarios"].get(rota_data["numero"], [])
                 if horarios:
