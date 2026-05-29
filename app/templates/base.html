@@ -846,58 +846,10 @@
                 <ul class="navbar-nav me-auto"></ul>
             </div>
 
-            <!-- Adote button (right side, all screen sizes) -->
-            <a href="/adote" class="d-inline-flex align-items-center gap-1 text-decoration-none"
-               style="background: var(--brutal-yellow); color: #000; font-family: var(--font-display); font-weight: 700;
-                      font-size: 0.85rem; text-transform: uppercase; padding: 0.35rem 0.75rem;
-                      border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px;
-                      transition: all 0.15s; white-space: nowrap;"
-               onmouseover="this.style.transform='translate(-1px,-1px)';this.style.boxShadow='4px 4px 0 0 #000'"
-               onmouseout="this.style.transform='';this.style.boxShadow='3px 3px 0 0 #000'">
-                <span style="font-size: 1rem;">🐾</span> Adote
-            </a>
         </div>
     </nav>
     {% endblock %}
 
-    <!-- Aviso de Atualização de Horário (v4) -->
-    <div id="banner-v5" class="d-none">
-        <div class="launch-banner">
-            <div class="container">
-                <div class="d-flex align-items-center justify-content-between py-2 px-3 gap-3">
-                    <span style="font-size: 0.92rem;">
-                        <i class="bi bi-heart-fill me-2"></i>
-                        <strong>Novidade!</strong> Agora você pode cadastrar animais para adoção! Acesse <a href="/adote" style="color: inherit; text-decoration: underline; font-weight: 700;">Adote uma Patinha</a> e ajude um bichinho a encontrar um lar.
-                    </span>
-                    <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV4()" style="filter: none;"></button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script>
-        (function() {
-            var KEY = 'usebusao_banner_v5';
-            var stored = localStorage.getItem(KEY);
-            var show = false;
-            if (!stored) {
-                show = true;
-            } else {
-                // Expira em 7 dias
-                var seenAt = parseInt(stored, 10);
-                if (Date.now() - seenAt > 7 * 24 * 60 * 60 * 1000) {
-                    localStorage.removeItem(KEY);
-                    show = true;
-                }
-            }
-            if (show) {
-                document.getElementById('banner-v5').classList.remove('d-none');
-            }
-        })();
-        function dismissBannerV4() {
-            document.getElementById('banner-v5').classList.add('d-none');
-            localStorage.setItem('usebusao_banner_v5', Date.now().toString());
-        }
-    </script>
 
     <!-- Breadcrumb -->
     {% block breadcrumb %}{% endblock %}
@@ -940,8 +892,6 @@
                         <a href="/rotas">Todas as Rotas</a>
                         <span style="color: #555;">|</span>
                         <a href="/sobre">Sobre</a>
-                        <span style="color: #555;">|</span>
-                        <a href="/adote">Adote</a>
                         <span style="color: #555;">|</span>
                         <a href="/privacidade">Privacidade</a>
                         <span style="color: #555;">|</span>
