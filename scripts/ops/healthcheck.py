@@ -27,6 +27,28 @@ from pathlib import Path
 STATE_FILE = Path("/tmp/usebusao_healthcheck_state.json")
 
 
+def _fmt_time(iso: str | None = None) -> str:
+    try:
+        dt = datetime.fromisoformat(iso) if iso else datetime.now(UTC)
+        return dt.strftime("%d/%m · %H:%M UTC")
+    except (ValueError, TypeError):
+        return iso or "?"
+
+
+def _fmt_duration(since_iso: str) -> str:
+    try:
+        since = datetime.fromisoformat(since_iso)
+        total = int((datetime.now(UTC) - since).total_seconds())
+        if total < 60:
+            return f"{total}s"
+        if total < 3600:
+            return f"{total // 60} min"
+        h, m = divmod(total // 60, 60)
+        return f"{h}h {m}min" if m else f"{h}h"
+    except (ValueError, TypeError):
+        return "?"
+
+
 def _load_env() -> None:
     try:
         from dotenv import load_dotenv
@@ -119,9 +141,15 @@ def run_check(cfg: dict[str, str]) -> int:
 
     if ok:
         if was_down:
-            # Recuperação
-            down_since = state.get("down_since", "desconhecido")
-            msg = f"✅ usebusao RECUPERADO\nEsteve fora desde: {down_since}\nStatus: {detail}"
+            down_since = state.get("down_since")
+            duration = _fmt_duration(down_since) if down_since else "?"
+            msg = (
+                f"CC — usebusao\n\n"
+                f"Voltou. Não que eu estivesse preocupada.\n\n"
+                f"🟢  ONLINE\n"
+                f"⏱   ficou fora por {duration}\n"
+                f"⚙️   {detail}"
+            )
             print(msg)
             _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
 
@@ -136,20 +164,19 @@ def run_check(cfg: dict[str, str]) -> int:
     state["consecutive_failures"] = state.get("consecutive_failures", 0) + 1
 
     if not was_down:
-        # Primeira falha detectada
         state["app_down"] = True
         state["down_since"] = now
         state["last_alert_sent"] = now
         msg = (
-            f"🚨 usebusao FORA DO AR\n"
-            f"Detectado: {now}\n"
-            f"Erro: {detail}\n"
-            f"Próximo alerta em {cfg['cooldown_min']} min se não recuperar."
+            f"CC — usebusao\n\n"
+            f"O sistema parou. Estou observando.\n\n"
+            f"🔴  OFFLINE\n"
+            f"⏱   {_fmt_time(now)}\n"
+            f"⚙️   {detail}"
         )
         print(msg, file=sys.stderr)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
     else:
-        # Já estava fora — alertar novamente se cooldown passou
         last_alert = state.get("last_alert_sent")
         should_alert = True
         if last_alert:
@@ -161,11 +188,14 @@ def run_check(cfg: dict[str, str]) -> int:
 
         if should_alert:
             failures = state["consecutive_failures"]
-            down_since = state.get("down_since", "desconhecido")
+            down_since = state.get("down_since")
+            duration = _fmt_duration(down_since) if down_since else "?"
             msg = (
-                f"🚨 usebusao AINDA FORA ({failures} checks consecutivos)\n"
-                f"Fora desde: {down_since}\n"
-                f"Erro: {detail}"
+                f"CC — usebusao\n\n"
+                f"Ainda offline. Já faz algum tempo.\n\n"
+                f"🔴  OFFLINE  ·  {failures} checks\n"
+                f"⏱   fora há {duration}\n"
+                f"⚙️   {detail}"
             )
             print(msg, file=sys.stderr)
             _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
@@ -183,8 +213,8 @@ def run_test(cfg: dict[str, str]) -> int:
         return 1
 
     ok, detail = _check_health(cfg["url"])
-    status = "✅ ONLINE" if ok else f"❌ OFFLINE ({detail})"
-    msg = f"🔧 usebusao Healthcheck: teste de configuração\nApp: {status}"
+    status = f"🟢  ONLINE  ·  {detail}" if ok else f"🔴  OFFLINE  ·  {detail}"
+    msg = f"CC — usebusao\n\nContrato verificado. Estou de olho.\n\n{status}\n🕐  {_fmt_time()}"
     sent = _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
     print(f"App: {status}")
     print(f"Telegram: {'enviado' if sent else 'falhou'}")

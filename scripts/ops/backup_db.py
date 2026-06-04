@@ -67,6 +67,11 @@ def _get_config() -> dict[str, str]:
     }
 
 
+def _fmt_time(dt: datetime | None = None) -> str:
+    d = dt or datetime.now(UTC)
+    return d.strftime("%d/%m · %H:%M UTC")
+
+
 def _send_telegram(token: str, chat_id: str, text: str) -> None:
     """Envia mensagem Telegram; falha silenciosa para não bloquear o backup."""
     if not token or not chat_id:
@@ -179,7 +184,10 @@ def run_test(cfg: dict[str, str]) -> int:
     _send_telegram(
         cfg["tg_token"],
         cfg["tg_chat"],
-        "🔧 usebusao Backup: configuração validada com sucesso.",
+        "CC — usebusao\n\nContrato verificado. Estou de olho.\n\n"
+        f"📦  {cfg['bucket']}\n"
+        f"🗄   {cfg['db_path']}\n"
+        f"⏳  retenção: {cfg['retention_days']} dias",
     )
     print("Mensagem de teste enviada ao Telegram.")
     return 0
@@ -189,7 +197,8 @@ def run_backup(cfg: dict[str, str]) -> int:
     """Executa backup completo: hot backup → compressão → upload GCS → rotação."""
     errors = _validate_config(cfg)
     if errors:
-        msg = "⚠️ usebusao Backup FALHOU (configuração):\n" + "\n".join(f"  - {e}" for e in errors)
+        erros_fmt = "\n".join(f"✗  {e}" for e in errors)
+        msg = f"CC — usebusao\n\nNão consigo cumprir o contrato. Faltam condições básicas.\n\n{erros_fmt}"
         print(msg)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
         return 1
@@ -218,12 +227,14 @@ def run_backup(cfg: dict[str, str]) -> int:
 
         print("Rotacionando backups antigos...")
         removed = _rotate_old_backups(bucket, retention_days)
-        removed_info = f"\nRemovidos: {', '.join(removed)}" if removed else ""
+        removed_info = f"\n🗑   {len(removed)} antigo(s) removido(s)" if removed else ""
 
         msg = (
-            f"✅ usebusao Backup OK\n"
-            f"Arquivo: {remote_name} ({size_kb} KB)\n"
-            f"Retenção: {retention_days} dias{removed_info}"
+            f"CC — usebusao\n\n"
+            f"Os dados foram preservados. Como esperado.\n\n"
+            f"📦  {remote_name}\n"
+            f"⚖️   {size_kb:,} KB  ·  expira em {retention_days} dias\n"
+            f"🕐  {_fmt_time()}{removed_info}"
         )
         print(msg)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
@@ -232,7 +243,11 @@ def run_backup(cfg: dict[str, str]) -> int:
     except Exception as exc:
         for tmp in [tmp_db, tmp_gz]:
             tmp.unlink(missing_ok=True)
-        msg = f"⚠️ usebusao Backup FALHOU:\n{exc}"
+        msg = (
+            f"CC — usebusao\n\n"
+            f"O backup falhou. Nem tudo dura para sempre — eu sei disso bem.\n\n"
+            f"⚠️   {exc}"
+        )
         print(msg, file=sys.stderr)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
         return 1
