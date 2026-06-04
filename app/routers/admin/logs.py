@@ -115,6 +115,7 @@ async def admin_logs(
     filtros_querystring = urlencode(filtros)
 
     return templates.TemplateResponse(
+        request,
         "admin/logs.html",
         {
             "request": request,

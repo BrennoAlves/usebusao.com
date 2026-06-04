@@ -17,6 +17,7 @@ async def admin_cartaz(
     """Renderiza o cartaz A4 para impressão."""
 
     return templates.TemplateResponse(
+        request,
         "admin/cartaz.html",
         {
             "request": request,

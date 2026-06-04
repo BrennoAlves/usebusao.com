@@ -351,6 +351,7 @@ async def home(
     mudancas_recentes = await diff_service.get_recent_changes(days=7, limit=5)
 
     return templates.TemplateResponse(
+        request,
         "index.html",
         {
             "request": request,
@@ -421,6 +422,7 @@ async def empresa_page(
         })
 
     return templates.TemplateResponse(
+        request,
         "empresa.html",
         {
             "request": request,
@@ -558,6 +560,7 @@ async def rota_page(
         )
 
     return templates.TemplateResponse(
+        request,
         "rota.html",
         {
             "request": request,
@@ -612,6 +615,7 @@ async def todas_rotas(
     rotas = result.scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "todas_rotas.html",
         {
             "request": request,
@@ -628,6 +632,7 @@ async def todas_rotas(
 async def sobre_page(request: Request):
     """Renderiza a página institucional sobre o projeto."""
     return templates.TemplateResponse(
+        request,
         "sobre.html",
         {
             "request": request,
@@ -652,6 +657,7 @@ async def fontes_page():
 async def privacidade_page(request: Request):
     """Renderiza a política de privacidade."""
     return templates.TemplateResponse(
+        request,
         "privacidade.html",
         {
             "request": request,
@@ -859,6 +865,7 @@ def _cleanup_old_images() -> None:
 async def contato_page(request: Request):
     """Renderiza formulário de contato com desafio anti-spam."""
     return templates.TemplateResponse(
+        request,
         "contato.html",
         {
             "request": request,
@@ -890,6 +897,7 @@ async def contato_post(
     # 1. Honeypot (se preenchido, é bot — finge sucesso)
     if honeypot_field:
         return templates.TemplateResponse(
+            request,
             "contato.html",
             {
                 "request": request,
@@ -902,6 +910,7 @@ async def contato_post(
     # 2. Token assinado (timestamp + HMAC)
     if not _verify_form_token(form_ts):
         return templates.TemplateResponse(
+            request,
             "contato.html",
             {
                 "request": request,
@@ -915,6 +924,7 @@ async def contato_post(
     expected_jsc = _expected_js_challenge(form_ts)
     if not form_jsc or not hmac.compare_digest(form_jsc, expected_jsc):
         return templates.TemplateResponse(
+            request,
             "contato.html",
             {
                 "request": request,
@@ -928,6 +938,7 @@ async def contato_post(
     client_ip = request.client.host if request.client else "unknown"
     if not _check_contact_rate_limit(client_ip):
         return templates.TemplateResponse(
+            request,
             "contato.html",
             {
                 "request": request,
@@ -941,6 +952,7 @@ async def contato_post(
     # 5. Checkbox "Sou Humano"
     if is_human != "true":
         return templates.TemplateResponse(
+            request,
             "contato.html",
             {
                 "request": request,
@@ -960,6 +972,7 @@ async def contato_post(
         # Verificar tamanho
         if len(dados_imagem) > _IMAGEM_MAX_BYTES:
             return templates.TemplateResponse(
+                request,
                 "contato.html",
                 {
                     "request": request,
@@ -974,6 +987,7 @@ async def contato_post(
         ext = _validar_imagem(dados_imagem)
         if ext is None:
             return templates.TemplateResponse(
+                request,
                 "contato.html",
                 {
                     "request": request,
@@ -1009,6 +1023,7 @@ async def contato_post(
     _record_contact_attempt(client_ip)
 
     return templates.TemplateResponse(
+        request,
         "contato.html",
         {
             "request": request,
@@ -1081,6 +1096,7 @@ async def pagina_adote(
     animais = result.scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "adote.html",
         {
             "request": request,
@@ -1098,6 +1114,7 @@ async def pagina_adote(
 async def pagina_adote_enviar(request: Request):
     """Formulário para enviar animal para adoção."""
     return templates.TemplateResponse(
+        request,
         "adote_enviar.html",
         {
             "request": request,
@@ -1229,6 +1246,7 @@ async def processar_adote_enviar(
 
     def _erro(msg: str):
         return templates.TemplateResponse(
+            request,
             "adote_enviar.html",
             {
                 "request": request,
@@ -1324,6 +1342,7 @@ async def processar_adote_enviar(
     _record_adocao_attempt(client_ip)
 
     return templates.TemplateResponse(
+        request,
         "adote_enviar.html",
         {
             "request": request,

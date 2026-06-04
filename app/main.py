@@ -421,6 +421,7 @@ async def not_found_handler(request: Request, exc):
 
     templates = Jinja2Templates(directory=app_path / "templates")
     return templates.TemplateResponse(
+        request,
         "errors/404.html",
         {"request": request, "cache_v": CACHE_VERSION},
         status_code=404
@@ -442,6 +443,7 @@ async def server_error_handler(request: Request, exc):
 
     templates = Jinja2Templates(directory=app_path / "templates")
     return templates.TemplateResponse(
+        request,
         "errors/500.html",
         {"request": request, "cache_v": CACHE_VERSION},
         status_code=500

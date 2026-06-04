@@ -39,6 +39,7 @@ async def admin_recados(
     recados = result.scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "admin/recados.html",
         {
             "request": request,

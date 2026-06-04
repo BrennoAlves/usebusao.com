@@ -75,6 +75,7 @@ async def admin_eventos_page(
         })
 
     return templates.TemplateResponse(
+        request,
         "admin/eventos.html",
         {
             "request": request,
@@ -93,6 +94,7 @@ async def admin_evento_novo_page(
     """Formulário de criação de evento."""
 
     return templates.TemplateResponse(
+        request,
         "admin/evento_form.html",
         {
             "request": request,
@@ -150,6 +152,7 @@ async def admin_evento_detalhe_page(
     ], ensure_ascii=False)
 
     return templates.TemplateResponse(
+        request,
         "admin/evento_detalhe.html",
         {
             "request": request,
@@ -179,6 +182,7 @@ async def admin_evento_editar_page(
         raise HTTPException(status_code=404, detail="Evento não encontrado")
 
     return templates.TemplateResponse(
+        request,
         "admin/evento_form.html",
         {
             "request": request,

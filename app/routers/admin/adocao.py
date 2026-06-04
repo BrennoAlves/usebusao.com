@@ -76,6 +76,7 @@ async def admin_adocao(
     animais = result.scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "admin/adocao.html",
         {
             "request": request,

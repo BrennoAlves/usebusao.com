@@ -134,6 +134,7 @@ async def admin_horarios_page(
             }, ensure_ascii=False)
 
     return templates.TemplateResponse(
+        request,
         "admin/horarios.html",
         {
             "request": request,

@@ -103,6 +103,7 @@ async def admin_dashboard(
             next_scraping = job.next_run_time
 
     return templates.TemplateResponse(
+        request,
         "admin/dashboard.html",
         {
             "request": request,
@@ -169,6 +170,7 @@ async def admin_problemas(
     problemas = (await db.execute(query)).scalars().all()
 
     return templates.TemplateResponse(
+        request,
         "admin/problemas.html",
         {
             "request": request,

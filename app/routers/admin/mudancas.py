@@ -95,6 +95,7 @@ async def admin_mudancas(
     filtros_querystring = urlencode(filtros)
 
     return templates.TemplateResponse(
+        request,
         "admin/mudancas.html",
         {
             "request": request,

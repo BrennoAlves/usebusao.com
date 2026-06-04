@@ -28,6 +28,7 @@ router = APIRouter()
 async def admin_login_page(request: Request, error: str = ""):
     """Página de login do admin."""
     return templates.TemplateResponse(
+        request,
         "admin/login.html",
         {
             "request": request,
