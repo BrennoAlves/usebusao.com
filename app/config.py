@@ -11,11 +11,17 @@ import sys
 from datetime import datetime
 from functools import lru_cache
 
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     # Application
     app_name: str = "UseBusao"
@@ -64,10 +70,6 @@ class Settings(BaseSettings):
 
     # Keep-alive
     keep_alive_interval: int = 600  # 10 minutes in seconds
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
 
 
 @lru_cache
