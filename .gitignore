@@ -81,5 +81,6 @@ dmypy.json
 # Ruff
 .ruff_cache/
 
-# Claude Code (config local, não versionar)
+# Claude Code e config de agentes (local, não versionar)
 .claude/
+AGENTS.md
