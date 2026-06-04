@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Healthcheck periódico do UseBusão com alertas Telegram.
+Healthcheck periódico do usebusao com alertas Telegram.
 
 Uso:
   python scripts/ops/healthcheck.py           # roda verificação
@@ -121,7 +121,7 @@ def run_check(cfg: dict[str, str]) -> int:
         if was_down:
             # Recuperação
             down_since = state.get("down_since", "desconhecido")
-            msg = f"✅ UseBusão RECUPERADO\nEsteve fora desde: {down_since}\nStatus: {detail}"
+            msg = f"✅ usebusao RECUPERADO\nEsteve fora desde: {down_since}\nStatus: {detail}"
             print(msg)
             _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
 
@@ -141,7 +141,7 @@ def run_check(cfg: dict[str, str]) -> int:
         state["down_since"] = now
         state["last_alert_sent"] = now
         msg = (
-            f"🚨 UseBusão FORA DO AR\n"
+            f"🚨 usebusao FORA DO AR\n"
             f"Detectado: {now}\n"
             f"Erro: {detail}\n"
             f"Próximo alerta em {cfg['cooldown_min']} min se não recuperar."
@@ -163,7 +163,7 @@ def run_check(cfg: dict[str, str]) -> int:
             failures = state["consecutive_failures"]
             down_since = state.get("down_since", "desconhecido")
             msg = (
-                f"🚨 UseBusão AINDA FORA ({failures} checks consecutivos)\n"
+                f"🚨 usebusao AINDA FORA ({failures} checks consecutivos)\n"
                 f"Fora desde: {down_since}\n"
                 f"Erro: {detail}"
             )
@@ -184,7 +184,7 @@ def run_test(cfg: dict[str, str]) -> int:
 
     ok, detail = _check_health(cfg["url"])
     status = "✅ ONLINE" if ok else f"❌ OFFLINE ({detail})"
-    msg = f"🔧 UseBusão Healthcheck: teste de configuração\nApp: {status}"
+    msg = f"🔧 usebusao Healthcheck: teste de configuração\nApp: {status}"
     sent = _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
     print(f"App: {status}")
     print(f"Telegram: {'enviado' if sent else 'falhou'}")
@@ -201,7 +201,7 @@ def run_status() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Healthcheck periódico do UseBusão.")
+    parser = argparse.ArgumentParser(description="Healthcheck periódico do usebusao.")
     parser.add_argument("--test", action="store_true", help="Envia mensagem de teste no Telegram")
     parser.add_argument("--status", action="store_true", help="Exibe último estado salvo")
     args = parser.parse_args()

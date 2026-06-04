@@ -173,7 +173,7 @@ def run_test(cfg: dict[str, str]) -> int:
     _send_telegram(
         cfg["tg_token"],
         cfg["tg_chat"],
-        "🔧 UseBusão Backup: configuração validada com sucesso.",
+        "🔧 usebusao Backup: configuração validada com sucesso.",
     )
     print("Mensagem de teste enviada ao Telegram.")
     return 0
@@ -183,7 +183,7 @@ def run_backup(cfg: dict[str, str]) -> int:
     """Executa backup completo: hot backup → compressão → upload GCS → rotação."""
     errors = _validate_config(cfg)
     if errors:
-        msg = "⚠️ UseBusão Backup FALHOU (configuração):\n" + "\n".join(f"  - {e}" for e in errors)
+        msg = "⚠️ usebusao Backup FALHOU (configuração):\n" + "\n".join(f"  - {e}" for e in errors)
         print(msg)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
         return 1
@@ -215,7 +215,7 @@ def run_backup(cfg: dict[str, str]) -> int:
         removed_info = f"\nRemovidos: {', '.join(removed)}" if removed else ""
 
         msg = (
-            f"✅ UseBusão Backup OK\n"
+            f"✅ usebusao Backup OK\n"
             f"Arquivo: {remote_name} ({size_kb} KB)\n"
             f"Retenção: {retention_days} dias{removed_info}"
         )
@@ -226,7 +226,7 @@ def run_backup(cfg: dict[str, str]) -> int:
     except Exception as exc:
         for tmp in [tmp_db, tmp_gz]:
             tmp.unlink(missing_ok=True)
-        msg = f"⚠️ UseBusão Backup FALHOU:\n{exc}"
+        msg = f"⚠️ usebusao Backup FALHOU:\n{exc}"
         print(msg, file=sys.stderr)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
         return 1
