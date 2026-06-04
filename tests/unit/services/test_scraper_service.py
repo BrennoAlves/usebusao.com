@@ -1,4 +1,5 @@
 """Testes unitários do ScraperService."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -136,9 +137,7 @@ async def test_log_execution_persiste_log(db_session):
     )
 
     log = (
-        await db_session.execute(
-            select(LogExecucao).where(LogExecucao.empresa_id == empresa.id)
-        )
+        await db_session.execute(select(LogExecucao).where(LogExecucao.empresa_id == empresa.id))
     ).scalar_one()
     assert log.status == "success"
     assert log.operacao == "scraping"
@@ -181,8 +180,10 @@ async def test_get_scraper_retorna_none_quando_slug_sem_scraper(monkeypatch, db_
 async def test_scrape_empresa_sem_scraper_configurado(db_session, monkeypatch):
     empresa = await make_empresa(db_session, nome="Empresa Y", slug="empresa-y")
     service = ScraperService()
+
     async def _no_scraper(_empresa):
         return None
+
     monkeypatch.setattr(service, "_get_scraper", _no_scraper)
 
     result = await service._scrape_empresa(db_session, empresa)
@@ -190,9 +191,7 @@ async def test_scrape_empresa_sem_scraper_configurado(db_session, monkeypatch):
     assert result["error"] == "No scraper configured for this company"
 
     log = (
-        await db_session.execute(
-            select(LogExecucao).where(LogExecucao.empresa_id == empresa.id)
-        )
+        await db_session.execute(select(LogExecucao).where(LogExecucao.empresa_id == empresa.id))
     ).scalar_one()
     assert log.status == "error"
 
@@ -215,8 +214,10 @@ async def test_scrape_empresa_fluxo_feliz_com_hash_e_gemini(db_session, monkeypa
         "hashes": {"500": "hash-500"},
     }
     fake_scraper = _FakeScraper(payload)
+
     async def _fake_get_scraper(_empresa):
         return fake_scraper
+
     monkeypatch.setattr(service, "_get_scraper", _fake_get_scraper)
 
     class _FakeDiffService:
@@ -266,8 +267,10 @@ async def test_scrape_empresa_hash_igual_reprocessa_observacao(db_session, monke
         "horarios": {"600": []},
         "hashes": {"600": "hash-600"},
     }
+
     async def _fake_get_scraper(_empresa):
         return _FakeScraper(payload)
+
     monkeypatch.setattr(service, "_get_scraper", _fake_get_scraper)
 
     class _FakeGeminiService:
@@ -284,11 +287,15 @@ async def test_scrape_empresa_hash_igual_reprocessa_observacao(db_session, monke
 
 
 @pytest.mark.asyncio
-async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(db_session, monkeypatch):
+async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(
+    db_session, monkeypatch
+):
     empresa = await make_empresa(db_session, nome="Empresa Queda", slug="empresa-queda")
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="700", nome="A/B")
     for hora in (6, 7, 8, 9):
-        await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=datetime(2024, 1, 1, hora, 0).time())
+        await make_horario(
+            db_session, rota_id=rota.id, dia_semana=0, hora=datetime(2024, 1, 1, hora, 0).time()
+        )
 
     service = ScraperService()
     payload = {
@@ -296,8 +303,10 @@ async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(db_
         "horarios": {"700": [{"dia_semana": 0, "hora": "06:00"}]},
         "hashes": {"700": "hash-new"},
     }
+
     async def _fake_get_scraper(_empresa):
         return _FakeScraper(payload)
+
     monkeypatch.setattr(service, "_get_scraper", _fake_get_scraper)
 
     class _FakeDiffService:
@@ -318,15 +327,17 @@ async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(db_
     assert _FakeDiffService.called is False
 
     horarios_count = (
-        await db_session.execute(select(Horario).where(Horario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(Horario).where(Horario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert len(horarios_count) == 4
 
 
 @pytest.mark.asyncio
 async def test_scrape_all_empresas_agrega_sucessos_e_erros(db_session, monkeypatch):
     empresa_ok = await make_empresa(db_session, nome="Empresa OK", slug="empresa-ok")
-    empresa_err = await make_empresa(db_session, nome="Empresa ER", slug="empresa-er")
+    _empresa_err = await make_empresa(db_session, nome="Empresa ER", slug="empresa-er")
     service = ScraperService()
 
     class _SessionCtx:

@@ -1,10 +1,12 @@
 """Model de associação entre Evento Especial e Rota."""
+
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-from sqlalchemy import ForeignKey, DateTime, Integer
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import DateTime, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
 
@@ -18,10 +20,13 @@ class EventoRota(Base):
     Tabela de associação explícita entre Evento e Rota.
     Permite que uma rota faça parte de um evento mesmo sem horários cadastrados.
     """
+
     __tablename__ = "eventos_rotas"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    evento_id: Mapped[int] = mapped_column(ForeignKey("eventos_especiais.id"), nullable=False, index=True)
+    evento_id: Mapped[int] = mapped_column(
+        ForeignKey("eventos_especiais.id"), nullable=False, index=True
+    )
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 

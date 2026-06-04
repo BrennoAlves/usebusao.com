@@ -4,6 +4,7 @@ Editor de horários do painel administrativo.
 Endpoints para visualizar, editar, importar/exportar horários
 de rotas, além da integração com o Gemini AI para edição via chat.
 """
+
 import json
 from datetime import datetime
 
@@ -15,7 +16,7 @@ from sqlalchemy.orm import selectinload
 
 from ...config import get_settings
 from ...database import get_db
-from ...models import Empresa, Rota, Horario
+from ...models import Empresa, Horario, Rota
 from ...services.diff import DiffService
 from ...services.excel_service import ExcelService
 from ...services.gemini_service import GeminiService
@@ -67,26 +68,32 @@ def _expand_grouped_to_scraped(grouped: dict) -> list[dict]:
     result = []
     for entry in grouped.get("uteis", []):
         for dia in range(5):
-            result.append({
-                "dia_semana": dia,
+            result.append(
+                {
+                    "dia_semana": dia,
+                    "hora": entry["hora"],
+                    "observacao": entry.get("observacao") or None,
+                    "nota": entry.get("nota") or None,
+                }
+            )
+    for entry in grouped.get("sabado", []):
+        result.append(
+            {
+                "dia_semana": 5,
                 "hora": entry["hora"],
                 "observacao": entry.get("observacao") or None,
                 "nota": entry.get("nota") or None,
-            })
-    for entry in grouped.get("sabado", []):
-        result.append({
-            "dia_semana": 5,
-            "hora": entry["hora"],
-            "observacao": entry.get("observacao") or None,
-            "nota": entry.get("nota") or None,
-        })
+            }
+        )
     for entry in grouped.get("domingo", []):
-        result.append({
-            "dia_semana": 6,
-            "hora": entry["hora"],
-            "observacao": entry.get("observacao") or None,
-            "nota": entry.get("nota") or None,
-        })
+        result.append(
+            {
+                "dia_semana": 6,
+                "hora": entry["hora"],
+                "observacao": entry.get("observacao") or None,
+                "nota": entry.get("nota") or None,
+            }
+        )
     return result
 
 
@@ -104,34 +111,42 @@ async def admin_horarios_page(
     """Página do editor de horários com seleção de empresa e rota."""
 
     # Carrega todas as empresas ativas para o dropdown
-    empresas = (await db.execute(
-        select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)
-    )).scalars().all()
+    empresas = (
+        (await db.execute(select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)))
+        .scalars()
+        .all()
+    )
 
-    empresas_json = json.dumps([
-        {"id": e.id, "nome": e.nome, "slug": e.slug}
-        for e in empresas
-    ], ensure_ascii=False)
+    empresas_json = json.dumps(
+        [{"id": e.id, "nome": e.nome, "slug": e.slug} for e in empresas], ensure_ascii=False
+    )
 
     # Pré-carrega horários se rota_id fornecido
     horarios_json = "null"
     rota_info_json = "null"
     if rota_id:
-        rota = (await db.execute(
-            select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
-        )).scalar_one_or_none()
+        rota = (
+            await db.execute(
+                select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
+            )
+        ).scalar_one_or_none()
         if rota:
-            horarios = (await db.execute(
-                select(Horario).where(Horario.rota_id == rota_id)
-            )).scalars().all()
+            horarios = (
+                (await db.execute(select(Horario).where(Horario.rota_id == rota_id)))
+                .scalars()
+                .all()
+            )
             grouped = _group_horarios(list(horarios))
             horarios_json = json.dumps(grouped, ensure_ascii=False)
-            rota_info_json = json.dumps({
-                "id": rota.id,
-                "numero": rota.numero,
-                "nome": rota.nome,
-                "empresa_nome": rota.empresa.nome,
-            }, ensure_ascii=False)
+            rota_info_json = json.dumps(
+                {
+                    "id": rota.id,
+                    "numero": rota.numero,
+                    "nome": rota.nome,
+                    "empresa_nome": rota.empresa.nome,
+                },
+                ensure_ascii=False,
+            )
 
     return templates.TemplateResponse(
         request,
@@ -146,7 +161,7 @@ async def admin_horarios_page(
             "initial_empresa_id": empresa_id,
             "initial_rota_id": rota_id,
             "gemini_enabled": settings.gemini_enabled and bool(settings.gemini_api_key),
-        }
+        },
     )
 
 
@@ -161,16 +176,17 @@ async def api_rotas_by_empresa(
 ):
     """Retorna rotas de uma empresa para o dropdown do editor."""
 
-    rotas = (await db.execute(
-        select(Rota)
-        .where(Rota.empresa_id == empresa_id)
-        .order_by(Rota.numero, Rota.nome)
-    )).scalars().all()
+    rotas = (
+        (
+            await db.execute(
+                select(Rota).where(Rota.empresa_id == empresa_id).order_by(Rota.numero, Rota.nome)
+            )
+        )
+        .scalars()
+        .all()
+    )
 
-    return [
-        {"id": r.id, "numero": r.numero, "nome": r.nome, "ativa": r.ativa}
-        for r in rotas
-    ]
+    return [{"id": r.id, "numero": r.numero, "nome": r.nome, "ativa": r.ativa} for r in rotas]
 
 
 @router.get("/api/horarios/{rota_id}")
@@ -181,15 +197,13 @@ async def api_get_horarios(
 ):
     """Retorna horários de uma rota agrupados por tipo de dia."""
 
-    rota = (await db.execute(
-        select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id)
-    )).scalar_one_or_none()
+    rota = (
+        await db.execute(select(Rota).options(selectinload(Rota.empresa)).where(Rota.id == rota_id))
+    ).scalar_one_or_none()
     if not rota:
         raise HTTPException(status_code=404, detail="Rota not found")
 
-    horarios = (await db.execute(
-        select(Horario).where(Horario.rota_id == rota_id)
-    )).scalars().all()
+    horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
 
     grouped = _group_horarios(list(horarios))
 
@@ -244,9 +258,7 @@ async def api_export_horarios(
     if not rota:
         raise HTTPException(status_code=404, detail="Rota not found")
 
-    horarios = (await db.execute(
-        select(Horario).where(Horario.rota_id == rota_id)
-    )).scalars().all()
+    horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
 
     grouped = _group_horarios(list(horarios))
 
@@ -288,9 +300,7 @@ async def api_import_horarios_preview(
         raise HTTPException(status_code=400, detail=str(e))
 
     # Busca horários atuais para diff
-    horarios = (await db.execute(
-        select(Horario).where(Horario.rota_id == rota_id)
-    )).scalars().all()
+    horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
     current = _group_horarios(list(horarios))
 
     diff = excel_service.compute_diff(current, proposed)

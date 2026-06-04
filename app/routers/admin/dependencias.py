@@ -4,6 +4,7 @@ Dependências compartilhadas do painel administrativo.
 Contém funções de autenticação de sessão e autorização de API
 usadas como dependências do FastAPI em todos os sub-módulos admin.
 """
+
 import hashlib
 import hmac
 import secrets
@@ -11,7 +12,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import Cookie, HTTPException, Request, Response
+from fastapi import Cookie, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
 from ...config import get_settings
@@ -23,6 +24,7 @@ ADMIN_PREFIX = "/adoado"
 
 # Configuração de templates
 import time as _time
+
 app_path = Path(__file__).parent.parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
 templates.env.globals["cache_v"] = str(int(_time.time()))
@@ -46,8 +48,7 @@ def check_login_rate_limit(ip: str) -> bool:
     # Limpa tentativas antigas
     if ip in _login_attempts:
         _login_attempts[ip] = [
-            t for t in _login_attempts[ip]
-            if current_time - t < LOGIN_WINDOW_SECONDS
+            t for t in _login_attempts[ip] if current_time - t < LOGIN_WINDOW_SECONDS
         ]
 
     # Verifica limite
@@ -95,6 +96,7 @@ def invalidate_session(token: str | None):
 
 # --- Remember-me (cookie assinado stateless) ---
 
+
 def create_remember_token() -> str:
     """Cria um token remember-me assinado com HMAC.
 
@@ -140,7 +142,7 @@ def verify_remember_token(token: str | None) -> bool:
 async def get_admin_session(
     request: Request,
     admin_token: str | None = Cookie(None),
-    admin_remember: str | None = Cookie(None)
+    admin_remember: str | None = Cookie(None),
 ):
     """Dependência do FastAPI para verificar sessão admin.
 
@@ -164,7 +166,7 @@ async def get_admin_session(
 async def require_api_auth(
     request: Request,
     admin_token: str | None = Cookie(None),
-    admin_remember: str | None = Cookie(None)
+    admin_remember: str | None = Cookie(None),
 ):
     """
     Dependência para operações de escrita da API.

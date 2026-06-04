@@ -4,6 +4,7 @@ Script de seed para adicionar a Viação Presidente ao banco de dados.
 
 Uso: python -m scripts.seeding.seed_presidente
 """
+
 import asyncio
 import sys
 from pathlib import Path

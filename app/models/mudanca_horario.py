@@ -1,9 +1,11 @@
 """Model de mudança de horário detectada pelo diff entre scrapes."""
+
 from __future__ import annotations
 
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, DateTime, ForeignKey, Text
+
+from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -20,7 +22,9 @@ class MudancaHorario(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
-    data: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    data: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
     tipo: Mapped[str] = mapped_column(String(50), nullable=False)  # adicao, remocao, alteracao
     detalhes: Mapped[str | None] = mapped_column(Text, nullable=True)
     dia_semana: Mapped[int | None] = mapped_column(nullable=True)

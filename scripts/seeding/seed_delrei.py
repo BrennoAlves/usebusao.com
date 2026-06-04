@@ -4,6 +4,7 @@ Seed script to add Viacao Del Rei to the database.
 
 Run with: python -m scripts.seeding.seed_delrei
 """
+
 import asyncio
 import sys
 from pathlib import Path
@@ -54,4 +55,6 @@ if __name__ == "__main__":
     print("\nNext steps:")
     print("1. Install Playwright browsers: playwright install chromium")
     print("2. Run the scraper test: python -m pytest tests/scrapers/test_delrei_scraper.py -v")
-    print("3. Or trigger via admin API: curl -X POST -H 'X-API-Key: your-key' http://localhost:8000/admin/api/scraping/trigger")
+    print(
+        "3. Or trigger via admin API: curl -X POST -H 'X-API-Key: your-key' http://localhost:8000/admin/api/scraping/trigger"
+    )

@@ -4,6 +4,7 @@ Página de revisão de mudanças de horários.
 Permite auditar alterações registradas em `mudancas_horarios`,
 com filtros por empresa, rota, tipo e período.
 """
+
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
@@ -78,12 +79,16 @@ async def admin_mudancas(
     rotas = []
     if empresa_id_value:
         rotas = (
-            await db.execute(
-                select(Rota)
-                .where(Rota.empresa_id == empresa_id_value)
-                .order_by(Rota.numero, Rota.nome)
+            (
+                await db.execute(
+                    select(Rota)
+                    .where(Rota.empresa_id == empresa_id_value)
+                    .order_by(Rota.numero, Rota.nome)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
     filtros = {"days": days}
     if empresa_id_value is not None:
@@ -115,4 +120,3 @@ async def admin_mudancas(
             "admin_prefix": ADMIN_PREFIX,
         },
     )
-

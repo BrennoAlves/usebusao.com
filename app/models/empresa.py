@@ -1,16 +1,18 @@
 """Model de empresa de ônibus (Del Rei, DKN, Edilson, etc.)."""
+
 from __future__ import annotations
 
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime
+
+from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
 
 if TYPE_CHECKING:
-    from .rota import Rota
     from .log_execucao import LogExecucao
+    from .rota import Rota
 
 
 class Empresa(Base):

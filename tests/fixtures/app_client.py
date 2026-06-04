@@ -1,4 +1,5 @@
 """Fixtures para cliente HTTP com app isolado de banco real."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
@@ -9,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.database import Base, get_db
-from app.main import _app
+from app.main import app as _app
 from app.routers import pages as pages_router
 from app.routers.admin.dependencias import create_session
 

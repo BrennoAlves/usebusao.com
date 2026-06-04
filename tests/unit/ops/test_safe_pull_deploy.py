@@ -1,4 +1,5 @@
 """Testes unitários do script safe_pull_deploy."""
+
 from __future__ import annotations
 
 import pytest

@@ -9,9 +9,10 @@ Este script:
 
 Uso: python -m scripts.manual_scrapers.run_dkn
 """
+
 import asyncio
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Add parent directory to path for imports
@@ -73,6 +74,7 @@ async def popular_banco() -> tuple[int, int]:
 
         # Inicializar serviço de atualização segura
         from app.services.update_manager import RouteUpdateService
+
         update_service = RouteUpdateService(db, empresa)
 
         async with scraper:
@@ -81,7 +83,7 @@ async def popular_banco() -> tuple[int, int]:
         rotas_data = resultado.get("rotas", [])
         horarios_data = resultado.get("horarios", {})
 
-        print(f"\nDados coletados:")
+        print("\nDados coletados:")
         print(f"  - Rotas: {len(rotas_data)}")
         print(f"  - Horarios por rota: {len(horarios_data)}")
 
@@ -108,7 +110,7 @@ async def popular_banco() -> tuple[int, int]:
                 skip_count += 1
 
         # Atualizar ultima atualizacao da empresa
-        empresa.ultima_atualizacao = datetime.now(timezone.utc)
+        empresa.ultima_atualizacao = datetime.now(UTC)
 
         await db.commit()
 
@@ -132,5 +134,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"ERRO: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

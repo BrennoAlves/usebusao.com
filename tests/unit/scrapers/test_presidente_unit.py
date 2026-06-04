@@ -5,8 +5,11 @@ Testa o parse_rotas (parsing de HTML com Elementor Toggle) e o
 _extract_info_from_pdf (extração de nomes/labels dos PDFs da Presidente).
 O parsing de PDF em si é herdado do DelReiScraper e já tem testes.
 """
-import pytest
+
 from unittest.mock import MagicMock
+
+import pytest
+
 from app.scrapers.presidente import PresidenteScraper
 
 
@@ -370,11 +373,13 @@ class TestPresidenteScraperRegistry:
     def test_registry_viacao_presidente(self):
         """Deve retornar PresidenteScraper para slug 'viacao-presidente'."""
         from app.scrapers import get_scraper_for_empresa
+
         scraper = get_scraper_for_empresa("viacao-presidente", 99, "https://presidentesjdr.com.br/")
         assert isinstance(scraper, PresidenteScraper)
 
     def test_registry_presidente(self):
         """Deve retornar PresidenteScraper para slug 'presidente'."""
         from app.scrapers import get_scraper_for_empresa
+
         scraper = get_scraper_for_empresa("presidente", 99, "https://presidentesjdr.com.br/")
         assert isinstance(scraper, PresidenteScraper)

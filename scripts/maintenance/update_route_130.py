@@ -7,12 +7,12 @@ Usage:
     python -m scripts.maintenance.update_route_130
 """
 
-from datetime import datetime, time
+from datetime import datetime
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import get_sync_database_url
-
 
 # Horários segunda à sexta — Saída da Biquinha
 BIQUINHA = [
@@ -88,7 +88,9 @@ def update_route_130():
         print(f"Rota encontrada: id={rota_id}, numero={rota[1]}, nome={rota[2]}")
 
         # 2. Contar horários existentes
-        result = db.execute(text("SELECT COUNT(*) FROM horarios WHERE rota_id = :rid"), {"rid": rota_id})
+        result = db.execute(
+            text("SELECT COUNT(*) FROM horarios WHERE rota_id = :rid"), {"rid": rota_id}
+        )
         count_antes = result.scalar()
         print(f"Horários existentes: {count_antes}")
 
@@ -102,56 +104,72 @@ def update_route_130():
 
         for hora_str, nota in BIQUINHA:
             for dia in DIAS_UTEIS:
-                db.execute(text(
-                    "INSERT INTO horarios (rota_id, dia_semana, hora, observacao, nota, created_at, updated_at) "
-                    "VALUES (:rid, :dia, :hora, :obs, :nota, :now, :now)"
-                ), {
-                    "rid": rota_id,
-                    "dia": dia,
-                    "hora": hora_str,
-                    "obs": "Saída de BIQUINHA",
-                    "nota": nota,
-                    "now": now,
-                })
+                db.execute(
+                    text(
+                        "INSERT INTO horarios (rota_id, dia_semana, hora, observacao, nota, created_at, updated_at) "
+                        "VALUES (:rid, :dia, :hora, :obs, :nota, :now, :now)"
+                    ),
+                    {
+                        "rid": rota_id,
+                        "dia": dia,
+                        "hora": hora_str,
+                        "obs": "Saída de BIQUINHA",
+                        "nota": nota,
+                        "now": now,
+                    },
+                )
                 inseridos += 1
 
         for hora_str, nota in CTAN:
             for dia in DIAS_UTEIS:
-                db.execute(text(
-                    "INSERT INTO horarios (rota_id, dia_semana, hora, observacao, nota, created_at, updated_at) "
-                    "VALUES (:rid, :dia, :hora, :obs, :nota, :now, :now)"
-                ), {
-                    "rid": rota_id,
-                    "dia": dia,
-                    "hora": hora_str,
-                    "obs": "Saída de CTAN",
-                    "nota": nota,
-                    "now": now,
-                })
+                db.execute(
+                    text(
+                        "INSERT INTO horarios (rota_id, dia_semana, hora, observacao, nota, created_at, updated_at) "
+                        "VALUES (:rid, :dia, :hora, :obs, :nota, :now, :now)"
+                    ),
+                    {
+                        "rid": rota_id,
+                        "dia": dia,
+                        "hora": hora_str,
+                        "obs": "Saída de CTAN",
+                        "nota": nota,
+                        "now": now,
+                    },
+                )
                 inseridos += 1
 
-        print(f"Inseridos {inseridos} horários ({len(BIQUINHA)} Biquinha + {len(CTAN)} CTAN × 5 dias).")
+        print(
+            f"Inseridos {inseridos} horários ({len(BIQUINHA)} Biquinha + {len(CTAN)} CTAN × 5 dias)."
+        )
 
         # 5. Limpar content_hash para forçar re-scrape quando skip expirar
         db.execute(text("UPDATE rotas SET content_hash = NULL WHERE id = :rid"), {"rid": rota_id})
 
         # 6. Atualizar observações da rota com legendas
-        db.execute(text("UPDATE rotas SET observacoes = :obs WHERE id = :rid"), {"rid": rota_id, "obs": LEGENDAS})
+        db.execute(
+            text("UPDATE rotas SET observacoes = :obs WHERE id = :rid"),
+            {"rid": rota_id, "obs": LEGENDAS},
+        )
 
         db.commit()
         print("Commit realizado com sucesso!")
 
         # 7. Verificação
-        result = db.execute(text("SELECT COUNT(*) FROM horarios WHERE rota_id = :rid"), {"rid": rota_id})
+        result = db.execute(
+            text("SELECT COUNT(*) FROM horarios WHERE rota_id = :rid"), {"rid": rota_id}
+        )
         count_depois = result.scalar()
         print(f"\nResumo: {count_antes} → {count_depois} horários")
 
         # Mostrar amostra (segunda-feira)
         print("\n--- Amostra (segunda-feira, dia_semana=0) ---")
-        result = db.execute(text(
-            "SELECT hora, observacao, nota FROM horarios "
-            "WHERE rota_id = :rid AND dia_semana = 0 ORDER BY observacao, hora"
-        ), {"rid": rota_id})
+        result = db.execute(
+            text(
+                "SELECT hora, observacao, nota FROM horarios "
+                "WHERE rota_id = :rid AND dia_semana = 0 ORDER BY observacao, hora"
+            ),
+            {"rid": rota_id},
+        )
         for row in result:
             print(f"  {row[0]}  {row[1]:20s}  {row[2]}")
 

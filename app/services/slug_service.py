@@ -1,6 +1,7 @@
 """
 Helpers para geração de slugs únicos de rotas.
 """
+
 from __future__ import annotations
 
 import re

@@ -1,12 +1,16 @@
 """Model de problema reportado em uma rota (feedback de usuários)."""
+
 from datetime import datetime
-from sqlalchemy import String, DateTime, ForeignKey, Boolean
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
 
+
 class ProblemaRota(Base):
     """Model representing a problem reported by a user for a specific route."""
+
     __tablename__ = "problemas_rota"
 
     id: Mapped[int] = mapped_column(primary_key=True)

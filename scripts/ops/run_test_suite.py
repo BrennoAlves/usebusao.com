@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Orquestrador simples de execução de testes locais."""
+
 from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
 
 
 def run(cmd: list[str]) -> int:

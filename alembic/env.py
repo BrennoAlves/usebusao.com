@@ -1,18 +1,15 @@
+import sys
 from logging.config import fileConfig
+from pathlib import Path
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-
-import sys
-from pathlib import Path
 
 # Add the backend directory to the path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.database import Base
-from app.models import Empresa, Rota, Horario, LogExecucao, MudancaHorario, EventoEspecial, HorarioEspecial
 
 config = context.config
 

@@ -1,9 +1,10 @@
 """Service for Excel export/import of bus schedules."""
+
 import io
 import re
 
 from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 
 class ExcelService:
@@ -115,11 +116,13 @@ class ExcelService:
                 obs_val = ws.cell(row=row_idx, column=2).value
                 nota_val = ws.cell(row=row_idx, column=3).value
 
-                result[day_key].append({
-                    "hora": hora_str,
-                    "observacao": str(obs_val).strip() if obs_val else "",
-                    "nota": str(nota_val).strip() if nota_val else "",
-                })
+                result[day_key].append(
+                    {
+                        "hora": hora_str,
+                        "observacao": str(obs_val).strip() if obs_val else "",
+                        "nota": str(nota_val).strip() if nota_val else "",
+                    }
+                )
 
         return result
 
@@ -139,8 +142,9 @@ class ExcelService:
             for item in proposed.get(day_key, []):
                 if item["hora"] in current_map:
                     orig = current_map[item["hora"]]
-                    if (item.get("observacao", "") != orig.get("observacao", "") or
-                            item.get("nota", "") != orig.get("nota", "")):
+                    if item.get("observacao", "") != orig.get("observacao", "") or item.get(
+                        "nota", ""
+                    ) != orig.get("nota", ""):
                         stats["alteracoes"] += 1
 
         return stats

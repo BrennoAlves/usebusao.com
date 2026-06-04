@@ -6,6 +6,7 @@ incorrect data.
 Usage:
     python -m scripts.maintenance.clear_changes
 """
+
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 

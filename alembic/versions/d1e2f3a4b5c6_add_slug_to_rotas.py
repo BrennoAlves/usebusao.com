@@ -5,19 +5,19 @@ Revises: 22802223e7ca
 Create Date: 2026-02-27 00:00:00.000000
 
 """
-from typing import Sequence, Union
+import re
+import unicodedata
+from collections.abc import Sequence
+
+import sqlalchemy as sa
 
 from alembic import op
-import sqlalchemy as sa
-import unicodedata
-import re
-
 
 # revision identifiers, used by Alembic.
 revision: str = 'd1e2f3a4b5c6'
-down_revision: Union[str, None] = 'a1b2c3d4e5f6'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = 'a1b2c3d4e5f6'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def _gerar_slug(numero: str, nome: str) -> str:

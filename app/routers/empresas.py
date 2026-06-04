@@ -4,14 +4,14 @@ API REST de empresas de ônibus.
 Endpoints para listar, buscar, criar e atualizar empresas,
 incluindo contagem de rotas ativas por empresa.
 """
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from ..database import get_db
 from ..models import Empresa, Rota
-from ..schemas import EmpresaResponse, EmpresaCreate, EmpresaUpdate, EmpresaWithRotasCount
+from ..schemas import EmpresaCreate, EmpresaResponse, EmpresaUpdate, EmpresaWithRotasCount
 from ..schemas.rota import RotaResponse
 from .admin.dependencias import require_api_auth
 
@@ -21,8 +21,7 @@ router = APIRouter()
 async def _get_rotas_count(db: AsyncSession, empresa_id: int) -> int:
     """Count active routes for a company."""
     count_query = select(func.count(Rota.id)).where(
-        Rota.empresa_id == empresa_id,
-        Rota.ativa == True
+        Rota.empresa_id == empresa_id, Rota.ativa == True
     )
     count_result = await db.execute(count_query)
     return count_result.scalar() or 0
@@ -31,7 +30,7 @@ async def _get_rotas_count(db: AsyncSession, empresa_id: int) -> int:
 @router.get("/empresas", response_model=list[EmpresaWithRotasCount])
 async def list_empresas(
     ativa: bool | None = Query(None, description="Filter by active status"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """List all companies with route count."""
     # Subquery for route counts
@@ -43,10 +42,9 @@ async def list_empresas(
     )
 
     # Main query with LEFT JOIN to get counts in a single query
-    query = (
-        select(Empresa, func.coalesce(rotas_count_subq.c.rotas_count, 0).label("rotas_count"))
-        .outerjoin(rotas_count_subq, Empresa.id == rotas_count_subq.c.empresa_id)
-    )
+    query = select(
+        Empresa, func.coalesce(rotas_count_subq.c.rotas_count, 0).label("rotas_count")
+    ).outerjoin(rotas_count_subq, Empresa.id == rotas_count_subq.c.empresa_id)
 
     if ativa is not None:
         query = query.where(Empresa.ativa == ativa)
@@ -66,10 +64,7 @@ async def list_empresas(
 
 
 @router.get("/empresas/{slug}", response_model=EmpresaWithRotasCount)
-async def get_empresa(
-    slug: str,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_empresa(slug: str, db: AsyncSession = Depends(get_db)):
     """Get a company by slug."""
     query = select(Empresa).where(Empresa.slug == slug)
     result = await db.execute(query)
@@ -91,7 +86,7 @@ async def list_empresa_rotas(
     slug: str,
     ativa: bool | None = Query(None, description="Filter by active status"),
     tipo: str | None = Query(None, description="Filter by route type"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """List all routes for a company."""
     # First get the empresa
@@ -121,13 +116,11 @@ async def list_empresa_rotas(
 async def create_empresa(
     empresa_data: EmpresaCreate,
     db: AsyncSession = Depends(get_db),
-    _auth: bool = Depends(require_api_auth)
+    _auth: bool = Depends(require_api_auth),
 ):
     """Create a new company. Requires authentication."""
     # Check if slug already exists
-    existing = await db.execute(
-        select(Empresa).where(Empresa.slug == empresa_data.slug)
-    )
+    existing = await db.execute(select(Empresa).where(Empresa.slug == empresa_data.slug))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Slug já existe")
 
@@ -144,7 +137,7 @@ async def update_empresa(
     slug: str,
     empresa_data: EmpresaUpdate,
     db: AsyncSession = Depends(get_db),
-    _auth: bool = Depends(require_api_auth)
+    _auth: bool = Depends(require_api_auth),
 ):
     """Update a company. Requires authentication."""
     query = select(Empresa).where(Empresa.slug == slug)

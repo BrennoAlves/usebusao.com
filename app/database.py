@@ -4,12 +4,14 @@ Configuração do banco de dados (SQLAlchemy assíncrono).
 Define o engine async, factory de sessões, e funções utilitárias como
 remoção de acentos para busca SQLite e inicialização/encerramento do banco.
 """
+
 import unicodedata
-from typing import AsyncGenerator
-from sqlalchemy import create_engine, event
+from collections.abc import AsyncGenerator
+
+from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
 from .config import get_settings
 
@@ -20,7 +22,7 @@ def remove_accents(input_str: str | None) -> str | None:
     """Normalize string by removing accents."""
     if input_str is None:
         return None
-    nfkd_form = unicodedata.normalize('NFKD', str(input_str))
+    nfkd_form = unicodedata.normalize("NFKD", str(input_str))
     return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
 
@@ -34,6 +36,7 @@ def get_sync_database_url() -> str:
 
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy models."""
+
     pass
 
 
@@ -43,6 +46,7 @@ async_engine = create_async_engine(
     echo=settings.debug,
     future=True,
 )
+
 
 # Register SQLite functions
 @event.listens_for(async_engine.sync_engine, "connect")
@@ -55,6 +59,7 @@ def _on_connect(dbapi_connection, connection_record):
     except Exception as e:
         # Log error or pass if not sqlite
         print(f"Error registering sqlite functions: {e}")
+
 
 # Async session factory
 AsyncSessionLocal = async_sessionmaker(

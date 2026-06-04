@@ -1,29 +1,32 @@
 """
 Base scraper using Playwright for JavaScript-rendered pages.
 """
+
 import asyncio
 import hashlib
 import random
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any
-from ..custom_types import ScrapeResult, RotaScrapedData, HorarioScrapedData
 
 from bs4 import BeautifulSoup
-from playwright.async_api import async_playwright, Browser, Page, TimeoutError as PlaywrightTimeout
+from playwright.async_api import Browser, Page, async_playwright
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from ..config import get_settings, get_context_logger
+from ..config import get_context_logger, get_settings
+from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
 
 settings = get_settings()
 
 
 class PlaywrightScraperError(Exception):
     """Base exception for Playwright scraper errors."""
+
     pass
 
 
 class PlaywrightScraperTimeoutError(PlaywrightScraperError):
     """Raised when scraping times out."""
+
     pass
 
 
@@ -40,11 +43,9 @@ class PlaywrightBaseScraper(ABC):
         self.base_url = base_url
         self.timeout = settings.scraper_timeout * 1000  # Playwright uses ms
         self.max_retries = settings.scraper_retry_attempts
-        self.logger = get_context_logger(
-            empresa_id=empresa_id,
-            operation="scraping"
-        )
+        self.logger = get_context_logger(empresa_id=empresa_id, operation="scraping")
         from playwright.async_api import Playwright
+
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
 
@@ -53,11 +54,11 @@ class PlaywrightBaseScraper(ABC):
         self._browser = await self._playwright.chromium.launch(
             headless=True,
             args=[
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-gpu',
-            ]
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+            ],
         )
         return self
 
@@ -95,17 +96,21 @@ class PlaywrightBaseScraper(ABC):
                 page = await self._browser.new_page()
 
                 # Set user agent
-                await page.set_extra_http_headers({
-                    "User-Agent": settings.scraper_user_agent,
-                    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-                })
+                await page.set_extra_http_headers(
+                    {
+                        "User-Agent": settings.scraper_user_agent,
+                        "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+                    }
+                )
 
                 # Navigate and wait for network idle
                 await page.goto(url, wait_until="networkidle", timeout=self.timeout)
 
                 # Wait for specific selector if provided (wait for attached, not visible)
                 if wait_selector:
-                    await page.wait_for_selector(wait_selector, state="attached", timeout=self.timeout)
+                    await page.wait_for_selector(
+                        wait_selector, state="attached", timeout=self.timeout
+                    )
 
                 # Small delay to ensure dynamic content is loaded
                 await asyncio.sleep(1)
@@ -125,7 +130,9 @@ class PlaywrightBaseScraper(ABC):
                     self.logger.info(f"Waiting {wait_time:.1f}s before retry...")
                     await asyncio.sleep(wait_time)
                 else:
-                    raise PlaywrightScraperTimeoutError(f"All {self.max_retries} attempts timed out")
+                    raise PlaywrightScraperTimeoutError(
+                        f"All {self.max_retries} attempts timed out"
+                    )
 
             except Exception as e:
                 self.logger.error(f"Error on attempt {attempt + 1}: {e}")
@@ -168,7 +175,9 @@ class PlaywrightBaseScraper(ABC):
         pass
 
     @abstractmethod
-    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
+    async def parse_horarios(
+        self, html: str, rota_data: RotaScrapedData
+    ) -> list[HorarioScrapedData]:
         """
         Parse schedules from HTML content.
 
@@ -216,8 +225,7 @@ class PlaywrightBaseScraper(ABC):
                 if url:
                     try:
                         horarios_html = await self.fetch_page(
-                            url,
-                            self.get_horarios_wait_selector()
+                            url, self.get_horarios_wait_selector()
                         )
                         horarios = await self.parse_horarios(horarios_html, rota)
                         result["horarios"][rota["numero"]] = horarios

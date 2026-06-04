@@ -24,16 +24,15 @@ from __future__ import annotations
 import argparse
 import gzip
 import re
-from datetime import datetime, timezone
+import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-import sqlite3
 
 from app.services.estatisticas import EstatisticasService
 
-
 LOG_PATTERN = re.compile(
-    r'^(?P<ip>\S+) \S+ \S+ \[(?P<ts>[^\]]+)\] '
+    r"^(?P<ip>\S+) \S+ \S+ \[(?P<ts>[^\]]+)\] "
     r'"(?P<method>[A-Z]+) (?P<target>\S+) [^"]+" '
     r'(?P<status>\d{3}) \S+ "[^"]*" "(?P<ua>[^"]*)"$'
 )
@@ -57,7 +56,7 @@ def iter_log_lines(paths: list[Path]):
 def parse_nginx_timestamp(raw: str) -> datetime:
     # Exemplo: 13/Feb/2026:21:55:35 -0300
     dt_local = datetime.strptime(raw, "%d/%b/%Y:%H:%M:%S %z")
-    return dt_local.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt_local.astimezone(UTC).replace(tzinfo=None)
 
 
 def is_webview_whatsapp_telegram(user_agent: str | None) -> bool:
@@ -139,16 +138,19 @@ def already_exists(cur: sqlite3.Cursor, item: dict) -> bool:
           AND timestamp = ?
         LIMIT 1
     """
-    return cur.execute(
-        query,
-        (
-            item["rota_id"],
-            item["origem"],
-            item["ip_hash"],
-            item["user_agent"],
-            item["timestamp"],
-        ),
-    ).fetchone() is not None
+    return (
+        cur.execute(
+            query,
+            (
+                item["rota_id"],
+                item["origem"],
+                item["ip_hash"],
+                item["user_agent"],
+                item["timestamp"],
+            ),
+        ).fetchone()
+        is not None
+    )
 
 
 def resolve_rota_id(cur: sqlite3.Cursor, item: dict) -> int | None:
@@ -266,8 +268,7 @@ def main() -> None:
         logs = [Path(p) for p in args.log_path]
     else:
         logs = sorted(
-            Path("/var/log/nginx").glob("usebusao_access.log*"),
-            key=lambda p: p.stat().st_mtime
+            Path("/var/log/nginx").glob("usebusao_access.log*"), key=lambda p: p.stat().st_mtime
         )  # processa do mais antigo para o mais novo
 
     run(db_path=db_path, logs=logs, dry_run=dry_run, date_from=args.date_from)

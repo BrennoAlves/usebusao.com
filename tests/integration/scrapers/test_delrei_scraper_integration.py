@@ -8,6 +8,7 @@ Requirements:
     pip install playwright
     playwright install chromium
 """
+
 import asyncio
 import json
 import sys
@@ -29,9 +30,7 @@ from app.scrapers.delrei import DelReiScraper
 async def test_delrei_scraper():
     """Test the Del Rei scraper can fetch routes and schedules."""
     scraper = DelReiScraper(
-        empresa_id=1,
-        empresa_slug="viacao-del-rei",
-        base_url="https://viacaodelrei.com.br/linhas/"
+        empresa_id=1, empresa_slug="viacao-del-rei", base_url="https://viacaodelrei.com.br/linhas/"
     )
 
     try:
@@ -69,9 +68,7 @@ async def run_manual_test():
     print()
 
     scraper = DelReiScraper(
-        empresa_id=1,
-        empresa_slug="viacao-del-rei",
-        base_url="https://viacaodelrei.com.br/linhas/"
+        empresa_id=1, empresa_slug="viacao-del-rei", base_url="https://viacaodelrei.com.br/linhas/"
     )
 
     print(f"Base URL: {scraper.base_url}")
@@ -121,7 +118,10 @@ async def run_manual_test():
 
                 for dia in sorted(by_day.keys()):
                     times = sorted(set(by_day[dia]))
-                    print(f"    {dias[dia]}: {', '.join(times[:10])}" + (" ..." if len(times) > 10 else ""))
+                    print(
+                        f"    {dias[dia]}: {', '.join(times[:10])}"
+                        + (" ..." if len(times) > 10 else "")
+                    )
 
         if result["errors"]:
             print()
@@ -140,6 +140,7 @@ async def run_manual_test():
     except Exception as e:
         print(f"ERROR: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 

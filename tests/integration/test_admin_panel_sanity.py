@@ -1,7 +1,7 @@
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
-from app.models import LogExecucao, Recado
+from app.models import Recado
 from tests.factories import make_empresa, make_log_execucao, make_problema, make_recado, make_rota
 
 
@@ -102,10 +102,16 @@ async def test_api_sidebar_indicators_retorna_contadores_com_auth(app_client, ad
 @pytest.mark.integration
 @pytest.mark.e2e_admin
 @pytest.mark.asyncio
-async def test_sidebar_indicators_refletem_pendencias(app_client, admin_cookie, integration_db_session):
+async def test_sidebar_indicators_refletem_pendencias(
+    app_client, admin_cookie, integration_db_session
+):
     """Indicadores devem refletir avisos pendentes e recados não lidos."""
-    empresa = await make_empresa(integration_db_session, nome="Empresa Indicadores", slug="empresa-ind")
-    rota = await make_rota(integration_db_session, empresa_id=empresa.id, numero="301", nome="Linha Indicador")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Indicadores", slug="empresa-ind"
+    )
+    rota = await make_rota(
+        integration_db_session, empresa_id=empresa.id, numero="301", nome="Linha Indicador"
+    )
     await make_problema(integration_db_session, rota_id=rota.id, resolvido=False)
     await make_recado(integration_db_session, nome="Recado Novo", mensagem="Oi", lido=False)
 
@@ -119,7 +125,9 @@ async def test_sidebar_indicators_refletem_pendencias(app_client, admin_cookie, 
 @pytest.mark.integration
 @pytest.mark.e2e_admin
 @pytest.mark.asyncio
-async def test_logs_page_com_auth_exibe_filtros_e_export(app_client, admin_cookie, integration_db_session):
+async def test_logs_page_com_auth_exibe_filtros_e_export(
+    app_client, admin_cookie, integration_db_session
+):
     """Página de logs deve abrir autenticada com filtros e export funcional."""
     empresa = await make_empresa(integration_db_session, nome="Empresa Logs", slug="empresa-logs")
     await make_log_execucao(
@@ -170,9 +178,7 @@ async def test_recado_ler_excluir_atualiza_estado(app_client, admin_cookie, inte
     assert mark.json()["success"] is True
 
     after_mark = (
-        await integration_db_session.execute(
-            select(Recado.lido).where(Recado.id == recado.id)
-        )
+        await integration_db_session.execute(select(Recado.lido).where(Recado.id == recado.id))
     ).scalar_one()
     assert after_mark is True
 

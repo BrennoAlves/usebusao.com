@@ -4,15 +4,15 @@ Serviço de agendamento de scraping automático.
 Gerencia o scheduler APScheduler para executar scraping diário,
 com suporte a disparo manual e verificação de status.
 """
-from datetime import datetime, time
-from typing import Any
-from typing import ClassVar
+
+from datetime import datetime
+from typing import Any, ClassVar
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from ..config import get_settings, get_logger
+from ..config import get_logger, get_settings
 
 settings = get_settings()
 logger = get_logger()
@@ -39,7 +39,7 @@ class SchedulerManager:
                     "coalesce": True,
                     "max_instances": 1,
                     "misfire_grace_time": 3600,  # 1 hour
-                }
+                },
             )
         return self._scheduler
 

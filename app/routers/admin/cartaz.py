@@ -1,10 +1,11 @@
 """
 Router para geração de cartazes e materiais de divulgação.
 """
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
-from .dependencias import ADMIN_PREFIX, get_admin_session, templates
+from .dependencias import get_admin_session, templates
 
 router = APIRouter()
 
@@ -21,5 +22,5 @@ async def admin_cartaz(
         "admin/cartaz.html",
         {
             "request": request,
-        }
+        },
     )

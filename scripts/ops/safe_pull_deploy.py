@@ -14,6 +14,7 @@ Fluxo:
 
 Testes devem ser rodados ANTES do push (pelo agente ou CI).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -36,7 +37,7 @@ class DeployError(RuntimeError):
 
 def now_iso() -> str:
     """Timestamp UTC em ISO para logs de operação."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def run_cmd(cmd: list[str], *, cwd: Path | None = None) -> str:
@@ -170,11 +171,13 @@ def print_status(state_file: Path, log_file: Path) -> int:
 def parse_args() -> argparse.Namespace:
     """CLI arguments."""
     parser = argparse.ArgumentParser(description="Deploy seguro: pull + migrate + restart + smoke.")
-    parser.add_argument("--branch", default="main", help="Branch remota para deploy (default: main)")
+    parser.add_argument(
+        "--branch", default="main", help="Branch remota para deploy (default: main)"
+    )
     parser.add_argument("--service", default="usebusao", help="Serviço systemd para restart")
     parser.add_argument(
         "--db-path",
-        default="/home/ubuntu/horariobus/usebusao.db",
+        default="/app/usebusao/usebusao.db",
         help="Caminho do SQLite em produção",
     )
     parser.add_argument(
@@ -198,7 +201,9 @@ def parse_args() -> argparse.Namespace:
         help="Arquivo append-only de histórico do safe pull deploy",
     )
     parser.add_argument("--status", action="store_true", help="Mostra último estado e sai.")
-    parser.add_argument("--dry-run", action="store_true", help="Faz pull mas não executa migrate/restart.")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Faz pull mas não executa migrate/restart."
+    )
     return parser.parse_args()
 
 

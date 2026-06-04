@@ -1,11 +1,13 @@
 """Model de rota de ônibus com slug, observações e vínculo com empresa."""
+
 from __future__ import annotations
 
 import re
 import unicodedata
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, ForeignKey, Text
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -20,13 +22,14 @@ def gerar_slug_rota(numero: str, nome: str) -> str:
     texto = re.sub(r"[^\w\s-]", "", texto.lower())
     return re.sub(r"[-\s]+", "-", texto).strip("-")
 
+
 if TYPE_CHECKING:
+    from .acesso import Acesso
     from .empresa import Empresa
     from .horario import Horario
-    from .mudanca_horario import MudancaHorario
-    from .acesso import Acesso
-    from .problema_rota import ProblemaRota
     from .horario_especial import HorarioEspecial
+    from .mudanca_horario import MudancaHorario
+    from .problema_rota import ProblemaRota
 
 
 class Rota(Base):
@@ -41,7 +44,9 @@ class Rota(Base):
     slug: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
     origem: Mapped[str | None] = mapped_column(String(255), nullable=True)
     destino: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    tipo: Mapped[str | None] = mapped_column(String(50), nullable=True)  # urbano, intermunicipal, etc.
+    tipo: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )  # urbano, intermunicipal, etc.
     descricao: Mapped[str | None] = mapped_column(Text, nullable=True)
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

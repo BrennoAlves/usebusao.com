@@ -1,7 +1,9 @@
 """Model de animal para adoção enviado por usuários."""
+
 import json
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, Text
+
+from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -9,6 +11,7 @@ from ..database import Base
 
 class AnimalAdocao(Base):
     """Representa um animal cadastrado para adoção."""
+
     __tablename__ = "animais_adocao"
 
     id: Mapped[int] = mapped_column(primary_key=True)

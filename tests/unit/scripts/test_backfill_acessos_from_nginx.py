@@ -1,4 +1,5 @@
 """Testes do backfill de acessos por logs nginx."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -28,7 +29,7 @@ def _prepare_db(path: str) -> None:
 
 def test_build_access_candidate_aceita_rota_por_slug_em_webview():
     line = (
-        '1.1.1.1 - - [13/Feb/2026:21:55:35 -0300] '
+        "1.1.1.1 - - [13/Feb/2026:21:55:35 -0300] "
         '"GET /rota/linha-centro HTTP/1.1" 200 321 "-" "WhatsApp/2.24.1"'
     )
 
@@ -51,7 +52,7 @@ def test_run_resolve_rota_id_por_slug_e_insere(tmp_path):
     conn.close()
 
     log_path.write_text(
-        '1.1.1.1 - - [13/Feb/2026:21:55:35 -0300] '
+        "1.1.1.1 - - [13/Feb/2026:21:55:35 -0300] "
         '"GET /rota/linha-centro HTTP/1.1" 200 321 "-" "WhatsApp/2.24.1"\n',
         encoding="utf-8",
     )

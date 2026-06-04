@@ -4,28 +4,36 @@ Serviço orquestrador de scraping.
 Gerencia a execução de scrapers para cada empresa de ônibus,
 com validação de dados, retries e registro de logs de execução.
 """
+
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sqlalchemy import func
-
 from ..config import get_logger
-from ..database import AsyncSessionLocal
-from ..models import Empresa, Rota, Horario, LogExecucao, ProblemaRota
-from ..scrapers.base import BaseScraper, ScraperError
-from ..scrapers.playwright_base import PlaywrightScraperError
-from ..scrapers import get_scraper_for_empresa
-from ..scrapers.constants import SKIP_ROUTES
 from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
+from ..database import AsyncSessionLocal
+from ..models import Empresa, Horario, LogExecucao, ProblemaRota, Rota
+from ..scrapers import get_scraper_for_empresa
+from ..scrapers.base import BaseScraper, ScraperError
+from ..scrapers.constants import SKIP_ROUTES
+from ..scrapers.playwright_base import PlaywrightScraperError
 from .diff import DiffService
 from .gemini_service import GeminiService
 from .slug_service import resolve_unique_route_slug
 
 logger = get_logger()
 
-_RAW_OBS_INDICATORS = ['TELS.:', 'SITE:', 'WWW.', 'E-MAIL:', 'CLIQUE', 'Última versão', ' | ', '<br']
+_RAW_OBS_INDICATORS = [
+    "TELS.:",
+    "SITE:",
+    "WWW.",
+    "E-MAIL:",
+    "CLIQUE",
+    "Última versão",
+    " | ",
+    "<br",
+]
 
 
 def _looks_raw(text: str) -> bool:
@@ -62,12 +70,14 @@ class ScraperService:
                 except Exception as e:
                     logger.error(f"Error scraping {empresa.slug}: {e}")
                     results["errors"] += 1
-                    results["details"].append({
-                        "empresa_id": empresa.id,
-                        "empresa_slug": empresa.slug,
-                        "success": False,
-                        "error": str(e),
-                    })
+                    results["details"].append(
+                        {
+                            "empresa_id": empresa.id,
+                            "empresa_slug": empresa.slug,
+                            "success": False,
+                            "error": str(e),
+                        }
+                    )
 
         return results
 
@@ -83,16 +93,12 @@ class ScraperService:
                     "success": False,
                     "error": "Empresa not found",
                     "empresa_id": empresa_id,
-                    "empresa_slug": "", # Slug is unknown -> empty string check
+                    "empresa_slug": "",  # Slug is unknown -> empty string check
                 }
 
             return await self._scrape_empresa(db, empresa)
 
-    async def _scrape_empresa(
-        self,
-        db: AsyncSession,
-        empresa: Empresa
-    ) -> ScrapingDetail:
+    async def _scrape_empresa(self, db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
         """Internal method to scrape a company."""
         start_time = datetime.utcnow()
         result: ScrapingDetail = {
@@ -124,7 +130,9 @@ class ScraperService:
                 # Pular rotas com override manual temporário
                 skip_until = SKIP_ROUTES.get(str(rota_data.get("numero", "")))
                 if skip_until and date.today() <= skip_until:
-                    logger.info(f"Rota {rota_data['numero']} ignorada (override manual até {skip_until})")
+                    logger.info(
+                        f"Rota {rota_data['numero']} ignorada (override manual até {skip_until})"
+                    )
                     continue
 
                 if not scraper.validate_rota(rota_data):
@@ -147,7 +155,9 @@ class ScraperService:
                             processed = await gemini_service.processar_observacoes(rota.observacoes)
                             if processed and processed != rota.observacoes:
                                 rota.observacoes = processed
-                                logger.info(f"Route {rota_data['numero']} obs re-processed via Gemini")
+                                logger.info(
+                                    f"Route {rota_data['numero']} obs re-processed via Gemini"
+                                )
                         except Exception:
                             pass
                     else:
@@ -171,7 +181,9 @@ class ScraperService:
 
                 # Skip schedule update if manually locked
                 if rota.horarios_fixos:
-                    logger.info(f"Route {rota_data['numero']} has horarios_fixos=True, skipping schedule update")
+                    logger.info(
+                        f"Route {rota_data['numero']} has horarios_fixos=True, skipping schedule update"
+                    )
                     if new_hash:
                         rota.content_hash = new_hash
                     continue
@@ -200,17 +212,23 @@ class ScraperService:
                             )
                             continue
 
-                        stats = await diff_service.compare_and_update_horarios(rota.id, valid_horarios)
-                        result["horarios_updated"] += stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
+                        stats = await diff_service.compare_and_update_horarios(
+                            rota.id, valid_horarios
+                        )
+                        result["horarios_updated"] += (
+                            stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
+                        )
                     else:
                         if rota.ativa:
                             rota.ativa = False
                             result["rotas_updated"] += 1
-                            db.add(ProblemaRota(
-                                rota_id=rota.id,
-                                texto="[AUTOMÁTICO] Rota desativada: 0 horários válidos após scraping. Horários preservados — verifique o PDF.",
-                                ip_origem="sistema",
-                            ))
+                            db.add(
+                                ProblemaRota(
+                                    rota_id=rota.id,
+                                    texto="[AUTOMÁTICO] Rota desativada: 0 horários válidos após scraping. Horários preservados — verifique o PDF.",
+                                    ip_origem="sistema",
+                                )
+                            )
                 else:
                     # No schedules found — only deactivate, don't delete existing data
                     if rota.ativa:
@@ -219,20 +237,20 @@ class ScraperService:
                         )
                         rota.ativa = False
                         result["rotas_updated"] += 1
-                        db.add(ProblemaRota(
-                            rota_id=rota.id,
-                            texto="[AUTOMÁTICO] Rota desativada: scraper não retornou horários. Horários preservados — verifique o PDF.",
-                            ip_origem="sistema",
-                        ))
+                        db.add(
+                            ProblemaRota(
+                                rota_id=rota.id,
+                                texto="[AUTOMÁTICO] Rota desativada: scraper não retornou horários. Horários preservados — verifique o PDF.",
+                                ip_origem="sistema",
+                            )
+                        )
 
                 # Update content hash
                 if new_hash:
                     rota.content_hash = new_hash
 
             # Clean up any remaining raw observations for routes not in this scrape
-            all_rotas_result = await db.execute(
-                select(Rota).where(Rota.empresa_id == empresa.id)
-            )
+            all_rotas_result = await db.execute(select(Rota).where(Rota.empresa_id == empresa.id))
             for rota in all_rotas_result.scalars():
                 if rota.observacoes and _looks_raw(rota.observacoes):
                     try:
@@ -249,11 +267,13 @@ class ScraperService:
 
             result["success"] = True
             await self._log_execution(
-                db, empresa.id, "success",
+                db,
+                empresa.id,
+                "success",
                 f"Updated {result['rotas_updated']} routes, {result['horarios_updated']} schedule changes",
                 start_time,
                 result["rotas_updated"],
-                result["horarios_updated"]
+                result["horarios_updated"],
             )
 
         except (ScraperError, PlaywrightScraperError) as e:
@@ -271,9 +291,7 @@ class ScraperService:
     async def _get_scraper(self, empresa: Empresa) -> BaseScraper | None:
         """Get the appropriate scraper for a company."""
         scraper = get_scraper_for_empresa(
-            empresa_slug=empresa.slug,
-            empresa_id=empresa.id,
-            base_url=empresa.site_url or ""
+            empresa_slug=empresa.slug, empresa_id=empresa.id, base_url=empresa.site_url or ""
         )
 
         if not scraper:
@@ -295,8 +313,7 @@ class ScraperService:
             ).scalar_one_or_none()
 
         query = select(Rota).where(
-            Rota.empresa_id == empresa_id,
-            Rota.numero == rota_data["numero"]
+            Rota.empresa_id == empresa_id, Rota.numero == rota_data["numero"]
         )
         result = await db.execute(query)
         rota = result.scalar_one_or_none()
@@ -346,7 +363,7 @@ class ScraperService:
         detalhes: str,
         start_time: datetime,
         rotas: int | None = None,
-        horarios: int | None = None
+        horarios: int | None = None,
     ):
         """Log the execution result."""
         duration = (datetime.utcnow() - start_time).total_seconds()

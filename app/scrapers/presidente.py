@@ -17,12 +17,12 @@ Formato dos PDFs:
 ATENÇÃO: O site tem um aviso com link para viacaodelrei.com.br
 (algumas linhas foram transferidas). O scraper ignora esses links.
 """
+
 import re
 from urllib.parse import urljoin
 
 from ..custom_types import RotaScrapedData
 from .delrei import DelReiScraper
-from .constants import SKIP_LINE_TERMS
 
 
 class PresidenteScraper(DelReiScraper):
@@ -71,14 +71,14 @@ class PresidenteScraper(DelReiScraper):
 
             # Extrair número da rota do título
             # Formatos: "3071. CONCEIÇÃO..." ou "3825.A. SÃO JOÃO..."
-            match = re.match(r'(\d+\.?\w?)\.\s*(.+)', title_text.strip())
+            match = re.match(r"(\d+\.?\w?)\.\s*(.+)", title_text.strip())
             if not match:
                 # Tentar formato alternativo
-                match = re.match(r'(\d+)\s*[-–.]\s*(.+)', title_text.strip())
+                match = re.match(r"(\d+)\s*[-–.]\s*(.+)", title_text.strip())
                 if not match:
                     continue
 
-            numero = match.group(1).rstrip('.')
+            numero = match.group(1).rstrip(".")
 
             # Buscar link do PDF no conteúdo do toggle
             content_elem = item.select_one(".elementor-tab-content")
@@ -163,12 +163,10 @@ class PresidenteScraper(DelReiScraper):
                 info["nome"] = nome_titulo
                 # Tentar extrair origem/destino do título se não veio do SAÍDA
                 if not info["origem"]:
-                    for sep in ['\\', '/', ' - ', ' – ']:
+                    for sep in ["\\", "/", " - ", " – "]:
                         if sep in nome_titulo:
                             parts = nome_titulo.split(sep, 1)
-                            if len(parts) == 2 and all(
-                                len(p.strip()) > 2 for p in parts
-                            ):
+                            if len(parts) == 2 and all(len(p.strip()) > 2 for p in parts):
                                 info["origem"] = parts[0].strip()
                                 info["destino"] = parts[1].strip()
                                 break
@@ -186,22 +184,16 @@ class PresidenteScraper(DelReiScraper):
         Pode haver 2 labels na mesma linha (lado esquerdo e direito) ou
         em linhas separadas. Ignora labels genéricos como 'CIDADE' ou 'TREVO'.
         """
-        genericos = {'CIDADE', 'TREVO', 'BAIRRO'}
+        genericos = {"CIDADE", "TREVO", "BAIRRO"}
         saidas: list[str] = []
 
         for linha in linhas:
             # Encontrar todas as ocorrências de "SAÍDA D[E/A/O] " na linha
-            matches = list(re.finditer(
-                r'SA[IÍ]DA\s+D[AEOU]\s+', linha, flags=re.IGNORECASE
-            ))
+            matches = list(re.finditer(r"SA[IÍ]DA\s+D[AEOU]\s+", linha, flags=re.IGNORECASE))
             for i, m in enumerate(matches):
                 start = m.end()
                 # Capturar até o próximo SAÍDA ou fim da linha
-                end = (
-                    matches[i + 1].start()
-                    if i + 1 < len(matches)
-                    else len(linha)
-                )
+                end = matches[i + 1].start() if i + 1 < len(matches) else len(linha)
                 cidade = linha[start:end].strip()
 
                 if not cidade or len(cidade) < 3:
@@ -209,8 +201,9 @@ class PresidenteScraper(DelReiScraper):
 
                 # Limpar termos de cabeçalho que podem estar grudados ao final
                 cidade = re.split(
-                    r'\s+(?:SEGUNDA|SEG\b|SÁBADO|SABADO|DOMINGO|DOM\b|FERIADO)',
-                    cidade, flags=re.IGNORECASE
+                    r"\s+(?:SEGUNDA|SEG\b|SÁBADO|SABADO|DOMINGO|DOM\b|FERIADO)",
+                    cidade,
+                    flags=re.IGNORECASE,
                 )[0].strip()
 
                 # Ignorar labels genéricos
@@ -222,9 +215,7 @@ class PresidenteScraper(DelReiScraper):
 
         return saidas
 
-    def _extrair_nome_do_titulo(
-        self, linhas: list[str], numero: str
-    ) -> str | None:
+    def _extrair_nome_do_titulo(self, linhas: list[str], numero: str) -> str | None:
         """Extrai o nome da rota do título do PDF, juntando linhas quebradas.
 
         Trata títulos como:
@@ -233,17 +224,12 @@ class PresidenteScraper(DelReiScraper):
         """
         titulo_partes: list[str] = []
         capturando = False
-        schedule_terms = [
-            'SAÍDA', 'SAIDA', 'SEGUNDA', 'SEG A SEX',
-            'SÁBADO', 'SABADO', 'DOMINGO'
-        ]
+        schedule_terms = ["SAÍDA", "SAIDA", "SEGUNDA", "SEG A SEX", "SÁBADO", "SABADO", "DOMINGO"]
 
         for linha in linhas:
             linha_upper = linha.upper()
 
-            if 'LINHA' in linha_upper and (
-                re.search(r'\b' + re.escape(numero) + r'\b', linha)
-            ):
+            if "LINHA" in linha_upper and (re.search(r"\b" + re.escape(numero) + r"\b", linha)):
                 capturando = True
                 titulo_partes.append(linha)
                 continue
@@ -252,7 +238,7 @@ class PresidenteScraper(DelReiScraper):
                 # Parar quando encontrar headers de horários
                 if any(term in linha_upper for term in schedule_terms):
                     break
-                if re.match(r'^[\d:\s]+$', linha.strip()):
+                if re.match(r"^[\d:\s]+$", linha.strip()):
                     break
                 titulo_partes.append(linha)
                 if len(titulo_partes) >= 3:
@@ -261,18 +247,15 @@ class PresidenteScraper(DelReiScraper):
         if not titulo_partes:
             return None
 
-        titulo = ' '.join(titulo_partes)
+        titulo = " ".join(titulo_partes)
 
         # Extrair nome: remove "QUADRO DE HORÁRIO DA LINHA XXXX -"
         numero_escaped = re.escape(numero)
-        match = re.search(
-            r'LINHA\s*' + numero_escaped + r'\s*[-–]\s*(.+)',
-            titulo, re.IGNORECASE
-        )
+        match = re.search(r"LINHA\s*" + numero_escaped + r"\s*[-–]\s*(.+)", titulo, re.IGNORECASE)
         if match:
             nome = match.group(1).strip()
             # Limpar artefatos comuns
-            nome = re.sub(r'\s+', ' ', nome)
+            nome = re.sub(r"\s+", " ", nome)
             return nome
 
         return None

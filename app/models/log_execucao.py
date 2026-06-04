@@ -1,9 +1,11 @@
 """Model de log de execução de scraping por empresa."""
+
 from __future__ import annotations
 
 from datetime import datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, DateTime, ForeignKey, Text
+
+from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -19,8 +21,12 @@ class LogExecucao(Base):
     __tablename__ = "logs_execucao"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)
-    empresa_id: Mapped[int | None] = mapped_column(ForeignKey("empresas.id"), nullable=True, index=True)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True
+    )
+    empresa_id: Mapped[int | None] = mapped_column(
+        ForeignKey("empresas.id"), nullable=True, index=True
+    )
     status: Mapped[str] = mapped_column(String(50), nullable=False)  # success, error, warning
     operacao: Mapped[str] = mapped_column(String(100), nullable=False)  # scraping, update, etc.
     detalhes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -29,7 +35,7 @@ class LogExecucao(Base):
     horarios_atualizados: Mapped[int | None] = mapped_column(nullable=True)
 
     # Relationships
-    empresa: Mapped["Empresa | None"] = relationship("Empresa", back_populates="logs")
+    empresa: Mapped[Empresa | None] = relationship("Empresa", back_populates="logs")
 
     # Status constants (kept for backwards compatibility, prefer LogStatus enum)
     STATUS_SUCCESS = LogStatus.SUCCESS

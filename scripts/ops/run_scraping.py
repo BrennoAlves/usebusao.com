@@ -4,6 +4,7 @@ Script to run full scraping and persist to database.
 
 Run with: python -m scripts.run_scraping
 """
+
 import asyncio
 import sys
 from pathlib import Path
@@ -11,8 +12,8 @@ from pathlib import Path
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from app.services.scraper_service import ScraperService
 from app.database import init_db
+from app.services.scraper_service import ScraperService
 
 
 async def main() -> None:

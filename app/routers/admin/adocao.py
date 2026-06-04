@@ -1,16 +1,16 @@
 """Rotas do painel admin para gerenciar animais em adoção."""
-import shutil
+
 from datetime import datetime
 from pathlib import Path as FsPath
 
-from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select, func, desc, or_
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...models import AnimalAdocao
-from .dependencias import templates, get_admin_session, ADMIN_PREFIX
+from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
@@ -59,11 +59,13 @@ async def admin_adocao(
     total_pages = max(1, (total_items + limit - 1) // limit)
 
     # Count pendentes for badge
-    pendentes_count = (await db.execute(
-        select(func.count(AnimalAdocao.id)).where(
-            AnimalAdocao.aprovado == False, AnimalAdocao.ativo == True
+    pendentes_count = (
+        await db.execute(
+            select(func.count(AnimalAdocao.id)).where(
+                AnimalAdocao.aprovado == False, AnimalAdocao.ativo == True
+            )
         )
-    )).scalar() or 0
+    ).scalar() or 0
 
     query = (
         select(AnimalAdocao)
@@ -89,7 +91,7 @@ async def admin_adocao(
             "page_title": "Adoção - Admin UseBusao",
             "active_tab": "adocao",
             "admin_prefix": ADMIN_PREFIX,
-        }
+        },
     )
 
 

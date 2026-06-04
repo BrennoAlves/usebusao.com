@@ -1,10 +1,11 @@
 """Fluxos de CRUD de eventos especiais no admin."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.models import EventoRota, HorarioEspecial
 from tests.factories import make_empresa, make_evento, make_horario_especial, make_rota
@@ -61,7 +62,9 @@ async def test_admin_evento_rota_e_horarios_fluxo_completo(
     Fluxo completo:
     criar evento (factory), associar rota, salvar horários, consultar e remover rota.
     """
-    empresa = await make_empresa(integration_db_session, nome="Empresa Evento", slug="empresa-evento")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Evento", slug="empresa-evento"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,
@@ -146,7 +149,9 @@ async def test_admin_evento_horarios_rejeita_direcao_invalida(
     integration_db_session,
 ):
     """API deve rejeitar direção que não seja uma das direções reais da rota."""
-    empresa = await make_empresa(integration_db_session, nome="Empresa Direção", slug="empresa-direcao")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Direção", slug="empresa-direcao"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,
@@ -183,8 +188,12 @@ async def test_admin_evento_horarios_rejeita_direcao_invalida(
 @pytest.mark.asyncio
 async def test_admin_paginas_evento_renderizam(app_client, admin_cookie, integration_db_session):
     """Páginas de eventos devem renderizar autenticadas sem erro."""
-    empresa = await make_empresa(integration_db_session, nome="Empresa Páginas", slug="empresa-paginas")
-    rota = await make_rota(integration_db_session, empresa_id=empresa.id, numero="203", nome="Linha Páginas")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Páginas", slug="empresa-paginas"
+    )
+    rota = await make_rota(
+        integration_db_session, empresa_id=empresa.id, numero="203", nome="Linha Páginas"
+    )
     evento = await make_evento(
         integration_db_session,
         nome="Evento Páginas",

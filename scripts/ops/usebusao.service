@@ -4,17 +4,15 @@
 # Start: sudo systemctl start usebusao
 
 [Unit]
-Description=UseBusao - Sistema de Horarios de Onibus
+Description=UseBusao FastAPI
 After=network.target
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
-WorkingDirectory=/home/ubuntu/usebusao
-Environment="PATH=/home/ubuntu/usebusao/.venv/bin"
-EnvironmentFile=/home/ubuntu/usebusao/.env
-ExecStart=/home/ubuntu/usebusao/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+User=desk
+WorkingDirectory=/app/usebusao
+EnvironmentFile=/app/usebusao/.env
+ExecStart=/app/usebusao/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 Restart=always
 RestartSec=5
 

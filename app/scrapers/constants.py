@@ -16,23 +16,44 @@ SKIP_ROUTES: dict[str, date] = {
 PDF_WORD_X_TOLERANCE = 1  # Stricter tolerance to avoid merging close words
 
 # Header Keywords
-HEADER_SEG_SEX = ['SEGUNDA', 'SEG', 'SEGUNDA,', 'SEXTA-FEIRA', 'SEXTA-FEIRAS']
-HEADER_SABADO = ['SÁBADO', 'SABADO', 'SAB', 'SÁBADOS']
-HEADER_DOMINGO = ['DOMINGO', 'DOM', 'DOMINGOS']
+HEADER_SEG_SEX = ["SEGUNDA", "SEG", "SEGUNDA,", "SEXTA-FEIRA", "SEXTA-FEIRAS"]
+HEADER_SABADO = ["SÁBADO", "SABADO", "SAB", "SÁBADOS"]
+HEADER_DOMINGO = ["DOMINGO", "DOM", "DOMINGOS"]
 
 # Side Labels
-LABEL_SAIDA = ['SAÍDA', 'SAIDA']
+LABEL_SAIDA = ["SAÍDA", "SAIDA"]
 
 # Terms that indicate announcement/informational lines (to be skipped)
 SKIP_LINE_TERMS = [
-    'prezados', 'prezado', 'usuários', 'usuarios', 'informamos',
-    'a partir do dia', 'passará a vigorar', 'passara a vigorar',
-    'novo quadro', 'confira as alterações', 'confira as alteracoes',
-    'alterações abaixo', 'alteracoes abaixo', 'atenção', 'atencao',
-    'comunicado', 'aviso', 'importante', 'informativo',
-    'última versão', 'ultima versao', 'versão', 'versao',
-    'clique no link', 'clique aqui', 'acesse', 'descontinuada',
-    'será descontinuada', 'sera descontinuada',
+    "prezados",
+    "prezado",
+    "usuários",
+    "usuarios",
+    "informamos",
+    "a partir do dia",
+    "passará a vigorar",
+    "passara a vigorar",
+    "novo quadro",
+    "confira as alterações",
+    "confira as alteracoes",
+    "alterações abaixo",
+    "alteracoes abaixo",
+    "atenção",
+    "atencao",
+    "comunicado",
+    "aviso",
+    "importante",
+    "informativo",
+    "última versão",
+    "ultima versao",
+    "versão",
+    "versao",
+    "clique no link",
+    "clique aqui",
+    "acesse",
+    "descontinuada",
+    "será descontinuada",
+    "sera descontinuada",
 ]
 
 # Terms to blacklist from observations
@@ -43,19 +64,46 @@ OBSERVATION_BLACKLIST = [
 ]
 
 # Note detection tolerances (for inline time annotations like "EL/EST")
-PDF_NOTE_Y_TOLERANCE = 5   # Max vertical distance to consider same line
+PDF_NOTE_Y_TOLERANCE = 5  # Max vertical distance to consider same line
 PDF_NOTE_X_MAX_DISTANCE = 80  # Max horizontal distance to the right of a time
 
 # Words to ignore when looking for inline notes (headers, labels, etc.)
 NOTE_IGNORE_WORDS = (
-    HEADER_SEG_SEX + HEADER_SABADO + HEADER_DOMINGO +
-    LABEL_SAIDA +
-    ['SAÍDA', 'SAIDA', 'DA', 'DO', 'DE', 'E', 'A', 'À',
-     'CIDADE', 'TREVO', 'BAIRRO', 'FERIADO', 'FERIADOS',
-     'LINHA', 'HORÁRIO', 'HORARIO', 'QUADRO', 'OBS', 'OBS.',
-     'TEL', 'TELS', 'SITE', 'EMAIL', 'WWW', 'LEGENDAS:',
-     'LEGENDA:', 'LEGENDA', 'LEGENDAS']
+    HEADER_SEG_SEX
+    + HEADER_SABADO
+    + HEADER_DOMINGO
+    + LABEL_SAIDA
+    + [
+        "SAÍDA",
+        "SAIDA",
+        "DA",
+        "DO",
+        "DE",
+        "E",
+        "A",
+        "À",
+        "CIDADE",
+        "TREVO",
+        "BAIRRO",
+        "FERIADO",
+        "FERIADOS",
+        "LINHA",
+        "HORÁRIO",
+        "HORARIO",
+        "QUADRO",
+        "OBS",
+        "OBS.",
+        "TEL",
+        "TELS",
+        "SITE",
+        "EMAIL",
+        "WWW",
+        "LEGENDAS:",
+        "LEGENDA:",
+        "LEGENDA",
+        "LEGENDAS",
+    ]
 )
 
 # Footer markers that indicate end of useful legend content
-FOOTER_MARKERS = ['TEL', 'TELS', 'SITE', 'WWW', '@', '.COM', 'E-MAIL']
+FOOTER_MARKERS = ["TEL", "TELS", "SITE", "WWW", "@", ".COM", "E-MAIL"]

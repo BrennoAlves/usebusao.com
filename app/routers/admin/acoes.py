@@ -4,6 +4,7 @@ Ações administrativas do painel admin.
 Endpoints para operações como toggle de empresa/rota,
 disparo de scraping, resolução de problemas e exportação de logs.
 """
+
 import csv
 import io
 from datetime import datetime, timedelta
@@ -11,11 +12,11 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
 from openpyxl import Workbook
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
-from ...models import Empresa, Rota, LogExecucao, ProblemaRota, Recado, AnimalAdocao
+from ...models import AnimalAdocao, Empresa, LogExecucao, ProblemaRota, Recado, Rota
 from ...services.scheduler import trigger_manual_scraping
 from .dependencias import require_api_auth
 
@@ -52,9 +53,7 @@ async def listar_empresas_para_acoes_rapidas(
 ):
     """Retorna lista simples de empresas para ações rápidas do sidebar."""
 
-    empresas = (
-        await db.execute(select(Empresa).order_by(Empresa.nome))
-    ).scalars().all()
+    empresas = (await db.execute(select(Empresa).order_by(Empresa.nome))).scalars().all()
     return JSONResponse(
         content=[
             {
@@ -191,8 +190,8 @@ async def export_logs(
         query = query.where(LogExecucao.operacao == operacao_value)
     if only_with_changes_value:
         query = query.where(
-            (func.coalesce(LogExecucao.rotas_atualizadas, 0) > 0) |
-            (func.coalesce(LogExecucao.horarios_atualizados, 0) > 0)
+            (func.coalesce(LogExecucao.rotas_atualizadas, 0) > 0)
+            | (func.coalesce(LogExecucao.horarios_atualizados, 0) > 0)
         )
 
     query = query.order_by(LogExecucao.timestamp.desc())
@@ -232,7 +231,48 @@ async def export_logs(
         ]
         ws.append(headers)
         for log in logs:
-            ws.append([
+            ws.append(
+                [
+                    log.id,
+                    log.timestamp.isoformat(),
+                    log.empresa_id,
+                    log.status,
+                    log.operacao,
+                    log.detalhes,
+                    log.duracao_segundos,
+                    log.rotas_atualizadas,
+                    log.horarios_atualizados,
+                ]
+            )
+
+        output = io.BytesIO()
+        wb.save(output)
+        output.seek(0)
+        return Response(
+            content=output.getvalue(),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=logs_{days}d.xlsx"},
+        )
+
+    # CSV
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "timestamp",
+            "empresa_id",
+            "status",
+            "operacao",
+            "detalhes",
+            "duracao_segundos",
+            "rotas_atualizadas",
+            "horarios_atualizados",
+        ]
+    )
+    for log in logs:
+        writer.writerow(
+            [
                 log.id,
                 log.timestamp.isoformat(),
                 log.empresa_id,
@@ -242,46 +282,11 @@ async def export_logs(
                 log.duracao_segundos,
                 log.rotas_atualizadas,
                 log.horarios_atualizados,
-            ])
-
-        output = io.BytesIO()
-        wb.save(output)
-        output.seek(0)
-        return Response(
-            content=output.getvalue(),
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f"attachment; filename=logs_{days}d.xlsx"}
+            ]
         )
-
-    # CSV
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "id",
-        "timestamp",
-        "empresa_id",
-        "status",
-        "operacao",
-        "detalhes",
-        "duracao_segundos",
-        "rotas_atualizadas",
-        "horarios_atualizados",
-    ])
-    for log in logs:
-        writer.writerow([
-            log.id,
-            log.timestamp.isoformat(),
-            log.empresa_id,
-            log.status,
-            log.operacao,
-            log.detalhes,
-            log.duracao_segundos,
-            log.rotas_atualizadas,
-            log.horarios_atualizados,
-        ])
 
     return Response(
         content=output.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=logs_{days}d.csv"}
+        headers={"Content-Disposition": f"attachment; filename=logs_{days}d.csv"},
     )

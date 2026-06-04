@@ -1,10 +1,12 @@
 """Constantes compartilhadas do UseBusao."""
+
 from enum import IntEnum, StrEnum
 from typing import Final
 
 
 class DiaSemana(IntEnum):
     """Enum para dias da semana (0=Segunda, 6=Domingo)."""
+
     SEGUNDA = 0
     TERCA = 1
     QUARTA = 2
@@ -25,13 +27,20 @@ DIAS_SEMANA_NOMES: Final[dict[int, str]] = {
 }
 
 DIAS_SEMANA_MAP: Final[dict[str, int]] = {
-    "segunda": 0, "seg": 0,
-    "terca": 1, "ter": 1,
-    "quarta": 2, "qua": 2,
-    "quinta": 3, "qui": 3,
-    "sexta": 4, "sex": 4,
-    "sabado": 5, "sab": 5,
-    "domingo": 6, "dom": 6,
+    "segunda": 0,
+    "seg": 0,
+    "terca": 1,
+    "ter": 1,
+    "quarta": 2,
+    "qua": 2,
+    "quinta": 3,
+    "qui": 3,
+    "sexta": 4,
+    "sex": 4,
+    "sabado": 5,
+    "sab": 5,
+    "domingo": 6,
+    "dom": 6,
 }
 
 
@@ -42,6 +51,7 @@ def get_dia_nome(dia: int) -> str:
 
 class LogStatus(StrEnum):
     """Status de execucao de logs."""
+
     SUCCESS = "success"
     ERROR = "error"
     WARNING = "warning"
@@ -49,6 +59,7 @@ class LogStatus(StrEnum):
 
 class MudancaTipo(StrEnum):
     """Tipos de mudanca de horario."""
+
     ADICAO = "adicao"
     REMOCAO = "remocao"
     ALTERACAO = "alteracao"

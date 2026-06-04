@@ -1,14 +1,15 @@
 """Testes de fluxo das páginas públicas."""
+
 from __future__ import annotations
 
 import hashlib
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.models import Recado
-from app.routers.pages import _generate_form_token, _expected_js_challenge
+from app.routers.pages import _expected_js_challenge
 from tests.factories import (
     make_empresa,
     make_evento,
@@ -26,6 +27,7 @@ def _make_antispam_fields() -> dict[str, str]:
     """
     import hmac as _hmac
     import time as _time
+
     from app.routers.pages import _get_antispam_key
 
     ts = str(int(_time.time()) - 5)  # 5s atrás → passa o mínimo de 3s
@@ -254,9 +256,11 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
 
     second = await app_client.post(
         "/contato",
-        data={**{k: v for k, v in payload.items() if k not in ("fts", "fjsc")},
-              "mensagem": "Segunda tentativa rápida",
-              **_make_antispam_fields()},
+        data={
+            **{k: v for k, v in payload.items() if k not in ("fts", "fjsc")},
+            "mensagem": "Segunda tentativa rápida",
+            **_make_antispam_fields(),
+        },
     )
     assert second.status_code == 200
     assert "já enviou uma mensagem recentemente" in second.text
@@ -269,7 +273,9 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
 @pytest.mark.asyncio
 async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_session):
     """Páginas /empresa/{slug} e /rotas devem renderizar com dados."""
-    empresa = await make_empresa(integration_db_session, nome="Empresa Pública", slug="empresa-publica")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Pública", slug="empresa-publica"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,
@@ -301,7 +307,9 @@ async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_sessio
     Esse teste valida a correção do Bug #1: o dicionário rotas_data em empresa_page
     precisa incluir o campo 'slug' para o template empresa.html gerar links corretos.
     """
-    empresa = await make_empresa(integration_db_session, nome="Empresa Slug Test", slug="empresa-slug-test")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Slug Test", slug="empresa-slug-test"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,
@@ -316,7 +324,7 @@ async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_sessio
     # O link deve conter o slug da rota, não um número puro em /rota/{id}
     assert f"/rota/{rota.slug}" in resp.text
     # Garante que o ID numérico não está sendo usado como href
-    assert f"/rota/{rota.id}\"" not in resp.text
+    assert f'/rota/{rota.id}"' not in resp.text
 
 
 @pytest.mark.integration
@@ -358,7 +366,9 @@ async def test_rota_acessivel_via_slug(app_client, integration_db_session):
     Esse teste valida que o endpoint aceita slugs corretamente e que a rota
     pode ser acessada sem passar pelo fallback de ID numérico.
     """
-    empresa = await make_empresa(integration_db_session, nome="Empresa Slug Acesso", slug="empresa-slug-acesso")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Slug Acesso", slug="empresa-slug-acesso"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,
@@ -367,7 +377,9 @@ async def test_rota_acessivel_via_slug(app_client, integration_db_session):
         origem="Centro",
         destino="Bairro",
     )
-    await make_horario(integration_db_session, rota_id=rota.id, hora=time(7, 30), observacao="Saída Centro")
+    await make_horario(
+        integration_db_session, rota_id=rota.id, hora=time(7, 30), observacao="Saída Centro"
+    )
 
     # Acesso direto via slug — não deve redirecionar, deve retornar 200
     resp = await app_client.get(f"/rota/{rota.slug}")

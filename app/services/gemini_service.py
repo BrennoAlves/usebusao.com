@@ -1,8 +1,9 @@
 """Service for processing route observations using Google Gemini AI."""
+
 import json
 import re
 
-from ..config import get_settings, get_logger
+from ..config import get_logger, get_settings
 
 logger = get_logger()
 
@@ -117,7 +118,9 @@ class GeminiService:
                 return self._format_observacoes(parsed)
 
             # If parsing failed but we got text, return raw
-            logger.warning(f"Gemini returned non-JSON response: {result_text[:200]}, using raw text as fallback")
+            logger.warning(
+                f"Gemini returned non-JSON response: {result_text[:200]}, using raw text as fallback"
+            )
             return texto_bruto
 
         except Exception as e:
@@ -127,19 +130,19 @@ class GeminiService:
     def _parse_response(self, text: str) -> list[dict] | dict | None:
         """Parse Gemini JSON response, handling common formatting issues."""
         # Remove markdown code block markers if present
-        cleaned = re.sub(r'^```(?:json)?\s*', '', text, flags=re.MULTILINE)
-        cleaned = re.sub(r'\s*```$', '', cleaned, flags=re.MULTILINE)
+        cleaned = re.sub(r"^```(?:json)?\s*", "", text, flags=re.MULTILINE)
+        cleaned = re.sub(r"\s*```$", "", cleaned, flags=re.MULTILINE)
         cleaned = cleaned.strip()
 
         try:
             data = json.loads(cleaned)
-            if isinstance(data, (list, dict)):
+            if isinstance(data, list | dict):
                 return data
         except json.JSONDecodeError:
             pass
 
         # Try to find JSON array in the text
-        match = re.search(r'\[.*\]', cleaned, re.DOTALL)
+        match = re.search(r"\[.*\]", cleaned, re.DOTALL)
         if match:
             try:
                 data = json.loads(match.group())
@@ -149,7 +152,7 @@ class GeminiService:
                 pass
 
         # Try to find JSON object in the text
-        match = re.search(r'\{.*\}', cleaned, re.DOTALL)
+        match = re.search(r"\{.*\}", cleaned, re.DOTALL)
         if match:
             try:
                 data = json.loads(match.group())
@@ -211,7 +214,9 @@ class GeminiService:
                     "horarios": parsed.get("horarios"),
                 }
 
-            logger.warning(f"Gemini schedule edit returned unparseable response: {result_text[:300]}")
+            logger.warning(
+                f"Gemini schedule edit returned unparseable response: {result_text[:300]}"
+            )
             return {"explicacao": result_text, "horarios": None}
 
         except Exception as e:

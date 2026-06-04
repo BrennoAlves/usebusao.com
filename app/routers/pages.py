@@ -4,19 +4,20 @@ Rotas de páginas públicas do UseBusao.
 Renderiza as páginas do frontend: home (com busca, favoritos e rotas populares),
 detalhes de empresa, detalhes de rota com tabela de horários, e listagem geral.
 """
+
 import re
 import time
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Request, HTTPException, Query
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from sqlalchemy import select, func, or_, and_
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..database import get_db
-from ..models import Empresa, Rota, Horario, MudancaHorario, EventoEspecial, HorarioEspecial
+from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
 
@@ -27,11 +28,11 @@ def _parse_observacoes(obs_text: str | None) -> list[dict]:
         return []
 
     # Replace HTML tags with newlines
-    cleaned = re.sub(r'<br\s*/?>', '\n', obs_text)
-    cleaned = re.sub(r'<[^>]+>', '', cleaned)
+    cleaned = re.sub(r"<br\s*/?>", "\n", obs_text)
+    cleaned = re.sub(r"<[^>]+>", "", cleaned)
 
     # Split on newlines or pipe separators
-    lines = re.split(r'\n|\s*\|\s*', cleaned)
+    lines = re.split(r"\n|\s*\|\s*", cleaned)
 
     items = []
     for line in lines:
@@ -39,23 +40,21 @@ def _parse_observacoes(obs_text: str | None) -> list[dict]:
         if not line or len(line) < 3:
             continue
         # Try to split SIGLA: description (sigla is uppercase letters/numbers/slashes/dots)
-        match = re.match(
-            r'^([A-ZÀ-Ú0-9][A-ZÀ-Ú0-9/.\-\s]{1,30}?)\s*:\s+(.+)', line
-        )
+        match = re.match(r"^([A-ZÀ-Ú0-9][A-ZÀ-Ú0-9/.\-\s]{1,30}?)\s*:\s+(.+)", line)
         if match:
-            items.append({
-                "sigla": match.group(1).strip(),
-                "descricao": match.group(2).strip(),
-            })
+            items.append(
+                {
+                    "sigla": match.group(1).strip(),
+                    "descricao": match.group(2).strip(),
+                }
+            )
         else:
             items.append({"sigla": None, "descricao": line})
 
     return items
 
 
-def _build_legendas(
-    observacoes_lista: list[dict], horarios_tabela: dict
-) -> dict[str, str]:
+def _build_legendas(observacoes_lista: list[dict], horarios_tabela: dict) -> dict[str, str]:
     """Build a nota-to-description lookup from observacoes and schedule notas."""
     all_notas: set[str] = set()
     for dir_key in ("dir1", "dir2"):
@@ -74,11 +73,7 @@ def _build_legendas(
             if not item.get("sigla"):
                 continue
             sigla_upper = item["sigla"].upper()
-            if (
-                nota_upper == sigla_upper
-                or nota_upper in sigla_upper
-                or sigla_upper in nota_upper
-            ):
+            if nota_upper == sigla_upper or nota_upper in sigla_upper or sigla_upper in nota_upper:
                 legendas[nota] = item["descricao"]
                 break
 
@@ -177,13 +172,15 @@ def _agrupar_horarios_tabela(horarios, rota=None):
         else:  # Sunday/Holiday
             periodo = "domingo"
 
-        hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, 'strftime') else str(h.hora)[:5]
-        nota = getattr(h, 'nota', None)
+        hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, "strftime") else str(h.hora)[:5]
+        nota = getattr(h, "nota", None)
 
         entry = {"hora": hora_str, "nota": nota}
 
         # Avoid duplicates (check by hora + nota to keep entries with different notes)
-        if not any(e["hora"] == hora_str and e["nota"] == nota for e in resultado[direcao][periodo]):
+        if not any(
+            e["hora"] == hora_str and e["nota"] == nota for e in resultado[direcao][periodo]
+        ):
             resultado[direcao][periodo].append(entry)
 
     # Sort each list by hora
@@ -230,12 +227,12 @@ templates.env.globals["cache_v"] = str(int(time.time()))
 
 @router.get("/", response_class=HTMLResponse)
 async def home(
-    request: Request, 
+    request: Request,
     db: AsyncSession = Depends(get_db),
     source: str | None = Query(None),
     origem: str | None = Query(None),
     ref: str | None = Query(None),
-    utm_source: str | None = Query(None)
+    utm_source: str | None = Query(None),
 ):
     """Home page with search, favorites, popular routes and companies."""
     # Tracking
@@ -243,11 +240,13 @@ async def home(
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
     estatisticas = EstatisticasService(db)
-    await estatisticas.registrar_acesso(rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source)
+    await estatisticas.registrar_acesso(
+        rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source
+    )
 
     # Get companies with route count efficiently
     query = (
-        select(Empresa, func.count(Rota.id).label('rotas_count'))
+        select(Empresa, func.count(Rota.id).label("rotas_count"))
         .outerjoin(Rota, and_(Rota.empresa_id == Empresa.id, Rota.ativa == True))
         .where(Empresa.ativa == True)
         .group_by(Empresa.id)
@@ -260,62 +259,76 @@ async def home(
     for row in rows:
         empresa = row[0]
         rotas_count = row[1]
-        
-        empresas_data.append({
-            "id": empresa.id,
-            "nome": empresa.nome,
-            "slug": empresa.slug,
-            "rotas_count": rotas_count,
-            "ultima_atualizacao": empresa.ultima_atualizacao,
-        })
+
+        empresas_data.append(
+            {
+                "id": empresa.id,
+                "nome": empresa.nome,
+                "slug": empresa.slug,
+                "rotas_count": rotas_count,
+                "ultima_atualizacao": empresa.ultima_atualizacao,
+            }
+        )
 
     # Get popular routes (based on real access count)
     rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
 
     # Eventos especiais ativos para destaque na home
-    from datetime import date as date_cls, timedelta
+    from datetime import date as date_cls
+    from datetime import timedelta
+
     hoje = date_cls.today()
     amanha = hoje + timedelta(days=1)
-    eventos_ativos = (await db.execute(
-        select(EventoEspecial)
-        .where(
-            EventoEspecial.ativo == True,
-            EventoEspecial.data_inicio <= amanha,
-            EventoEspecial.data_fim >= hoje,
+    eventos_ativos = (
+        (
+            await db.execute(
+                select(EventoEspecial)
+                .where(
+                    EventoEspecial.ativo == True,
+                    EventoEspecial.data_inicio <= amanha,
+                    EventoEspecial.data_fim >= hoje,
+                )
+                .order_by(EventoEspecial.data_inicio.asc())
+            )
         )
-        .order_by(EventoEspecial.data_inicio.asc())
-    )).scalars().all()
+        .scalars()
+        .all()
+    )
 
     eventos_especiais_home = []
     for evento in eventos_ativos:
-        total_rotas_impactadas = (await db.execute(
-            select(func.count(func.distinct(HorarioEspecial.rota_id)))
-            .join(Rota, HorarioEspecial.rota_id == Rota.id)
-            .where(
-                HorarioEspecial.evento_id == evento.id,
-                Rota.ativa == True,
+        total_rotas_impactadas = (
+            await db.execute(
+                select(func.count(func.distinct(HorarioEspecial.rota_id)))
+                .join(Rota, HorarioEspecial.rota_id == Rota.id)
+                .where(
+                    HorarioEspecial.evento_id == evento.id,
+                    Rota.ativa == True,
+                )
             )
-        )).scalar() or 0
+        ).scalar() or 0
 
-        rotas_evento_rows = (await db.execute(
-            select(
-                Rota.id,
-                Rota.slug,
-                Rota.numero,
-                Rota.nome,
-                Empresa.nome.label("empresa_nome"),
-                func.count(HorarioEspecial.id).label("horarios_count"),
+        rotas_evento_rows = (
+            await db.execute(
+                select(
+                    Rota.id,
+                    Rota.slug,
+                    Rota.numero,
+                    Rota.nome,
+                    Empresa.nome.label("empresa_nome"),
+                    func.count(HorarioEspecial.id).label("horarios_count"),
+                )
+                .join(HorarioEspecial, HorarioEspecial.rota_id == Rota.id)
+                .join(Empresa, Rota.empresa_id == Empresa.id)
+                .where(
+                    HorarioEspecial.evento_id == evento.id,
+                    Rota.ativa == True,
+                )
+                .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
+                .order_by(Rota.numero, Rota.nome)
+                .limit(12)
             )
-            .join(HorarioEspecial, HorarioEspecial.rota_id == Rota.id)
-            .join(Empresa, Rota.empresa_id == Empresa.id)
-            .where(
-                HorarioEspecial.evento_id == evento.id,
-                Rota.ativa == True,
-            )
-            .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
-            .order_by(Rota.numero, Rota.nome)
-            .limit(12)
-        )).all()
+        ).all()
 
         if not rotas_evento_rows:
             continue
@@ -328,23 +341,25 @@ async def home(
         if rotas_restantes:
             rotas_resumo_texto += f" e mais {rotas_restantes}"
 
-        eventos_especiais_home.append({
-            "evento": evento,
-            "pre_evento": pre_evento,
-            "total_rotas_impactadas": total_rotas_impactadas,
-            "rotas_resumo_texto": rotas_resumo_texto,
-            "rotas": [
-                {
-                    "id": rota_id,
-                    "slug": rota_slug,
-                    "numero": numero,
-                    "nome": nome,
-                    "empresa_nome": empresa_nome,
-                    "horarios_count": horarios_count,
-                }
-                for rota_id, rota_slug, numero, nome, empresa_nome, horarios_count in rotas_evento_rows
-            ],
-        })
+        eventos_especiais_home.append(
+            {
+                "evento": evento,
+                "pre_evento": pre_evento,
+                "total_rotas_impactadas": total_rotas_impactadas,
+                "rotas_resumo_texto": rotas_resumo_texto,
+                "rotas": [
+                    {
+                        "id": rota_id,
+                        "slug": rota_slug,
+                        "numero": numero,
+                        "nome": nome,
+                        "empresa_nome": empresa_nome,
+                        "horarios_count": horarios_count,
+                    }
+                    for rota_id, rota_slug, numero, nome, empresa_nome, horarios_count in rotas_evento_rows
+                ],
+            }
+        )
 
     # Get recent changes
     diff_service = DiffService(db)
@@ -360,16 +375,12 @@ async def home(
             "eventos_especiais_home": eventos_especiais_home,
             "mudancas_recentes": mudancas_recentes,
             "page_title": "usebusao.com - Horários de Ônibus",
-        }
+        },
     )
 
 
 @router.get("/empresa/{slug}", response_class=HTMLResponse)
-async def empresa_page(
-    request: Request,
-    slug: str,
-    db: AsyncSession = Depends(get_db)
-):
+async def empresa_page(request: Request, slug: str, db: AsyncSession = Depends(get_db)):
     """Company page with list of routes."""
     # Get empresa
     query = select(Empresa).where(Empresa.slug == slug)
@@ -381,20 +392,21 @@ async def empresa_page(
 
     # Get routes with schedule count and recent changes check efficiently
     from datetime import datetime, timedelta
+
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
     # Use distinct counts because of multiple joins
     rotas_query = (
         select(
-            Rota, 
-            func.count(func.distinct(Horario.id)).label('horarios_count'),
-            func.count(func.distinct(MudancaHorario.id)).label('mudancas_count')
+            Rota,
+            func.count(func.distinct(Horario.id)).label("horarios_count"),
+            func.count(func.distinct(MudancaHorario.id)).label("mudancas_count"),
         )
         .outerjoin(Horario, Horario.rota_id == Rota.id)
-        .outerjoin(MudancaHorario, and_(
-            MudancaHorario.rota_id == Rota.id, 
-            MudancaHorario.data >= seven_days_ago
-        ))
+        .outerjoin(
+            MudancaHorario,
+            and_(MudancaHorario.rota_id == Rota.id, MudancaHorario.data >= seven_days_ago),
+        )
         .where(Rota.empresa_id == empresa.id, Rota.ativa == True)
         .group_by(Rota.id)
         .having(func.count(func.distinct(Horario.id)) > 0)
@@ -408,18 +420,20 @@ async def empresa_page(
         rota = row[0]
         horarios_count = row[1]
         mudancas_count = row[2]
-        
-        rotas_data.append({
-            "id": rota.id,
-            "slug": rota.slug,
-            "numero": rota.numero,
-            "nome": rota.nome,
-            "origem": rota.origem,
-            "destino": rota.destino,
-            "tipo": rota.tipo,
-            "tem_mudancas_recentes": mudancas_count > 0,
-            "horarios_count": horarios_count,
-        })
+
+        rotas_data.append(
+            {
+                "id": rota.id,
+                "slug": rota.slug,
+                "numero": rota.numero,
+                "nome": rota.nome,
+                "origem": rota.origem,
+                "destino": rota.destino,
+                "tipo": rota.tipo,
+                "tem_mudancas_recentes": mudancas_count > 0,
+                "horarios_count": horarios_count,
+            }
+        )
 
     return templates.TemplateResponse(
         request,
@@ -429,16 +443,12 @@ async def empresa_page(
             "empresa": empresa,
             "rotas": rotas_data,
             "page_title": f"{empresa.nome} - usebusao.com",
-        }
+        },
     )
 
 
 @router.get("/rota/{rota_slug}", response_class=HTMLResponse)
-async def rota_page(
-    request: Request,
-    rota_slug: str,
-    db: AsyncSession = Depends(get_db)
-):
+async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends(get_db)):
     """Route details page with schedules."""
     # Try to find by slug first
     query = (
@@ -480,11 +490,12 @@ async def rota_page(
         len(horarios_tabela["dir2"]["uteis"]),
         len(horarios_tabela["dir2"]["sabado"]),
         len(horarios_tabela["dir2"]["domingo"]),
-        1  # At least 1 row
+        1,  # At least 1 row
     )
 
     # Get recent changes
     from datetime import datetime, timedelta
+
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
     mudancas_query = (
@@ -506,7 +517,7 @@ async def rota_page(
         if rota.destino:
             conditions.append(Rota.origem == rota.destino)
             conditions.append(Rota.destino == rota.destino)
-        
+
         if conditions:
             rel_query = (
                 select(Rota)
@@ -523,7 +534,9 @@ async def rota_page(
     legendas = _build_legendas(observacoes_lista, horarios_tabela)
 
     # Verificar evento especial ativo para esta rota
-    from datetime import date as date_cls, timedelta
+    from datetime import date as date_cls
+    from datetime import timedelta
+
     hoje = date_cls.today()
     amanha = hoje + timedelta(days=1)
     evento_query = (
@@ -544,11 +557,9 @@ async def rota_page(
     horarios_especiais_tabela = None
     max_linhas_especial = 1
     if evento_ativo:
-        especiais_query = (
-            select(HorarioEspecial).where(
-                HorarioEspecial.evento_id == evento_ativo.id,
-                HorarioEspecial.rota_id == rota.id,
-            )
+        especiais_query = select(HorarioEspecial).where(
+            HorarioEspecial.evento_id == evento_ativo.id,
+            HorarioEspecial.rota_id == rota.id,
         )
         especiais_result = await db.execute(especiais_query)
         especiais = especiais_result.scalars().all()
@@ -577,36 +588,31 @@ async def rota_page(
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
-        }
+        },
     )
 
 
 @router.get("/rotas", response_class=HTMLResponse)
 async def todas_rotas(
-    request: Request, 
+    request: Request,
     page: int = Query(1, ge=1),
     limit: int = 50,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """List all routes page with pagination."""
     offset = (page - 1) * limit
-    
+
     # Base query for active routes
-    base_query = (
-        select(Rota)
-        .join(Empresa, Rota.empresa_id == Empresa.id)
-        .where(Rota.ativa == True)
-    )
-    
+    base_query = select(Rota).join(Empresa, Rota.empresa_id == Empresa.id).where(Rota.ativa == True)
+
     # Count total
     count_query = select(func.count()).select_from(base_query.subquery())
     total_items = (await db.execute(count_query)).scalar() or 0
     total_pages = (total_items + limit - 1) // limit
-    
+
     # Get items
     query = (
-        base_query
-        .options(selectinload(Rota.empresa))
+        base_query.options(selectinload(Rota.empresa))
         .order_by(Rota.numero)
         .limit(limit)
         .offset(offset)
@@ -624,7 +630,7 @@ async def todas_rotas(
             "total_pages": total_pages,
             "limit": limit,
             "page_title": "Todas as Rotas - usebusao.com",
-        }
+        },
     )
 
 
@@ -676,6 +682,7 @@ async def termos_page():
 async def busca_redirect(q: str = ""):
     """Redirect old search page to home. Search is now inline in the hero."""
     from fastapi.responses import RedirectResponse
+
     return RedirectResponse(url="/", status_code=301)
 
 
@@ -689,12 +696,13 @@ async def busca_redirect(q: str = ""):
 # Nas camadas 1-3, bots recebem "sucesso" falso para não saberem que falharam.
 import hashlib
 import hmac
-import random
 import uuid
 from pathlib import Path as FsPath
-from fastapi import Form, UploadFile, File
-from ..models import Recado, AnimalAdocao
+
+from fastapi import File, Form, UploadFile
+
 from ..config import get_settings
+from ..models import AnimalAdocao, Recado
 
 # Diretório de uploads de imagens do contato
 _UPLOADS_DIR = FsPath(__file__).parent.parent / "static" / "uploads" / "recados"
@@ -702,14 +710,14 @@ _UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Limites e configurações de uploads
 _IMAGEM_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
-_IMAGEM_MAX_ARQUIVOS = 200            # Rotação quando pasta excede esse número
-_IMAGEM_DIAS_EXPIRACAO = 90          # Apagar imagens mais antigas que X dias
+_IMAGEM_MAX_ARQUIVOS = 200  # Rotação quando pasta excede esse número
+_IMAGEM_DIAS_EXPIRACAO = 90  # Apagar imagens mais antigas que X dias
 
 # Magic bytes dos formatos aceitos: JPEG, PNG, WEBP
 _MAGIC_BYTES: dict[bytes, str] = {
     b"\xff\xd8\xff": "jpg",
     b"\x89PNG\r\n\x1a\n": "png",
-    b"RIFF": "webp",   # WEBP começa com RIFF....WEBP — verificado depois
+    b"RIFF": "webp",  # WEBP começa com RIFF....WEBP — verificado depois
 }
 
 # Rate limiting específico para contato (em memória)
@@ -719,8 +727,8 @@ CONTACT_MAX_ATTEMPTS = 1
 CONTACT_WINDOW_SECONDS = 600  # 10 minutos entre mensagens
 
 # Anti-spam: limites de tempo para o desafio de timestamp
-_ANTISPAM_MIN_SECONDS = 3      # Mínimo de 3s para preencher (humano)
-_ANTISPAM_MAX_SECONDS = 1800   # Máximo de 30min (token não reutilizável indefinidamente)
+_ANTISPAM_MIN_SECONDS = 3  # Mínimo de 3s para preencher (humano)
+_ANTISPAM_MAX_SECONDS = 1800  # Máximo de 30min (token não reutilizável indefinidamente)
 
 
 def _get_antispam_key() -> str:
@@ -731,9 +739,7 @@ def _get_antispam_key() -> str:
 def _generate_form_token() -> str:
     """Gera token assinado com timestamp para o formulário de contato."""
     ts = str(int(time.time()))
-    signature = hmac.new(
-        _get_antispam_key().encode(), ts.encode(), hashlib.sha256
-    ).hexdigest()
+    signature = hmac.new(_get_antispam_key().encode(), ts.encode(), hashlib.sha256).hexdigest()
     return f"{ts}.{signature}"
 
 
@@ -753,9 +759,7 @@ def _verify_form_token(token: str | None) -> bool:
         return False
 
     # Verifica HMAC
-    expected = hmac.new(
-        _get_antispam_key().encode(), ts_str.encode(), hashlib.sha256
-    ).hexdigest()
+    expected = hmac.new(_get_antispam_key().encode(), ts_str.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, expected):
         return False
 
@@ -782,8 +786,7 @@ def _check_contact_rate_limit(ip: str) -> bool:
     # Limpa tentativas antigas
     if ip in _contact_attempts:
         _contact_attempts[ip] = [
-            t for t in _contact_attempts[ip]
-            if current_time - t < CONTACT_WINDOW_SECONDS
+            t for t in _contact_attempts[ip] if current_time - t < CONTACT_WINDOW_SECONDS
         ]
 
     # Verifica limite
@@ -871,7 +874,7 @@ async def contato_page(request: Request):
             "request": request,
             "page_title": "Fale Conosco - usebusao.com",
             "form_token": _generate_form_token(),
-        }
+        },
     )
 
 
@@ -888,7 +891,7 @@ async def contato_post(
     is_human: str | None = Form(None),
     form_ts: str | None = Form(None, alias="fts"),
     form_jsc: str | None = Form(None, alias="fjsc"),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Processa envio do formulário de contato com proteção anti-spam multicamada."""
     new_token = _generate_form_token()
@@ -903,8 +906,8 @@ async def contato_post(
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
                 "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!"
-            }
+                "mensagem_feedback": "Mensagem enviada com sucesso!",
+            },
         )
 
     # 2. Token assinado (timestamp + HMAC)
@@ -916,8 +919,8 @@ async def contato_post(
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
                 "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!"
-            }
+                "mensagem_feedback": "Mensagem enviada com sucesso!",
+            },
         )
 
     # 3. Desafio JavaScript
@@ -930,8 +933,8 @@ async def contato_post(
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
                 "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!"
-            }
+                "mensagem_feedback": "Mensagem enviada com sucesso!",
+            },
         )
 
     # 4. Rate Limit
@@ -946,7 +949,7 @@ async def contato_post(
                 "erro": "Você já enviou uma mensagem recentemente. Aguarde alguns minutos.",
                 "form_data": form_data,
                 "form_token": new_token,
-            }
+            },
         )
 
     # 5. Checkbox "Sou Humano"
@@ -960,7 +963,7 @@ async def contato_post(
                 "erro": "Por favor, confirme que você é humano marcando a caixa.",
                 "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
                 "form_token": new_token,
-            }
+            },
         )
 
     # 6. Processar imagem (se enviada)
@@ -980,7 +983,7 @@ async def contato_post(
                     "erro": "A imagem deve ter no máximo 5MB.",
                     "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
                     "form_token": new_token,
-                }
+                },
             )
 
         # Validar por magic bytes — não confiar na extensão
@@ -995,7 +998,7 @@ async def contato_post(
                     "erro": "Formato de imagem inválido. Aceito apenas JPEG, PNG ou WEBP.",
                     "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
                     "form_token": new_token,
-                }
+                },
             )
 
         # Salvar com nome seguro (UUID — sem nome original do usuário)
@@ -1015,7 +1018,7 @@ async def contato_post(
         imagem_path=imagem_path_salvo,
         ip_origem=client_ip,
         user_agent=request.headers.get("user-agent"),
-        lido=False
+        lido=False,
     )
     db.add(novo_recado)
     await db.commit()
@@ -1029,8 +1032,8 @@ async def contato_post(
             "request": request,
             "page_title": "Fale Conosco - usebusao.com",
             "sucesso": True,
-            "mensagem_feedback": "Mensagem enviada! Obrigado pelo contato."
-        }
+            "mensagem_feedback": "Mensagem enviada! Obrigado pelo contato.",
+        },
     )
 
 
@@ -1054,8 +1057,7 @@ def _check_adocao_rate_limit(ip: str) -> bool:
     current_time = time.time()
     if ip in _adocao_attempts:
         _adocao_attempts[ip] = [
-            t for t in _adocao_attempts[ip]
-            if current_time - t < ADOCAO_WINDOW_SECONDS
+            t for t in _adocao_attempts[ip] if current_time - t < ADOCAO_WINDOW_SECONDS
         ]
     if ip in _adocao_attempts and len(_adocao_attempts[ip]) >= ADOCAO_MAX_ATTEMPTS:
         return False
@@ -1106,7 +1108,7 @@ async def pagina_adote(
             "page": page,
             "total_pages": total_pages,
             "total_items": total_items,
-        }
+        },
     )
 
 
@@ -1123,7 +1125,7 @@ async def pagina_adote_enviar(request: Request):
             "form_data": None,
             "sucesso": False,
             "erro": None,
-        }
+        },
     )
 
 
@@ -1142,8 +1144,9 @@ def _adocao_js_challenge(fts: str | None) -> str:
 def _sanitize_text(text: str) -> str:
     """Strip HTML tags and escape special chars."""
     import html as _html
+
     # Remove HTML tags
-    cleaned = re.sub(r'<[^>]+>', '', text)
+    cleaned = re.sub(r"<[^>]+>", "", text)
     # Escape remaining HTML entities
     cleaned = _html.escape(cleaned, quote=True)
     return cleaned.strip()
@@ -1151,7 +1154,7 @@ def _sanitize_text(text: str) -> str:
 
 def _sanitize_phone(phone: str) -> str:
     """Extract only digits from phone number."""
-    return re.sub(r'\D', '', phone)
+    return re.sub(r"\D", "", phone)
 
 
 def _processar_imagem_adocao(dados: bytes) -> bytes | None:
@@ -1164,8 +1167,10 @@ def _processar_imagem_adocao(dados: bytes) -> bytes | None:
     Returns WebP bytes or None if invalid.
     """
     import io
+
     try:
         from PIL import Image
+
         img = Image.open(io.BytesIO(dados))
         img.verify()  # Verify it's a valid image
 
@@ -1173,14 +1178,14 @@ def _processar_imagem_adocao(dados: bytes) -> bytes | None:
         img = Image.open(io.BytesIO(dados))
 
         # Convert RGBA/P to RGB (WebP doesn't always handle transparency well)
-        if img.mode in ('RGBA', 'P', 'LA'):
-            bg = Image.new('RGB', img.size, (255, 255, 255))
-            if img.mode == 'P':
-                img = img.convert('RGBA')
-            bg.paste(img, mask=img.split()[-1] if 'A' in img.mode else None)
+        if img.mode in ("RGBA", "P", "LA"):
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            if img.mode == "P":
+                img = img.convert("RGBA")
+            bg.paste(img, mask=img.split()[-1] if "A" in img.mode else None)
             img = bg
-        elif img.mode != 'RGB':
-            img = img.convert('RGB')
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
 
         # Resize if too large
         w, h = img.size
@@ -1191,7 +1196,7 @@ def _processar_imagem_adocao(dados: bytes) -> bytes | None:
 
         # Save as WebP (strips all metadata)
         output = io.BytesIO()
-        img.save(output, format='WEBP', quality=_ADOCAO_WEBP_QUALITY, method=4)
+        img.save(output, format="WEBP", quality=_ADOCAO_WEBP_QUALITY, method=4)
         return output.getvalue()
     except Exception:
         return None
@@ -1255,7 +1260,7 @@ async def processar_adote_enviar(
                 "form_data": form_data,
                 "sucesso": False,
                 "erro": msg,
-            }
+            },
         )
 
     # Anti-spam checks
@@ -1272,7 +1277,11 @@ async def processar_adote_enviar(
         return _erro("Confirme que você é humano.")
 
     # Rate limiting
-    client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    client_ip = (
+        request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
+        .split(",")[0]
+        .strip()
+    )
     if not _check_adocao_rate_limit(client_ip):
         return _erro("Você já enviou um animal recentemente. Aguarde alguns minutos.")
 
@@ -1333,6 +1342,7 @@ async def processar_adote_enviar(
 
     # Gerar código de gestão
     from ..utils.palavras_gestao import gerar_codigo_gestao
+
     codigo = await gerar_codigo_gestao(db)
     novo_animal.codigo_gestao = codigo
 
@@ -1352,7 +1362,7 @@ async def processar_adote_enviar(
             "sucesso": True,
             "codigo_gestao": codigo,
             "erro": None,
-        }
+        },
     )
 
 

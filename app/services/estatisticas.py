@@ -4,21 +4,23 @@ Serviço de estatísticas de acesso.
 Registra acessos às rotas, calcula estatísticas gerais,
 rotas mais populares, acessos por dia e visitantes únicos.
 """
+
 import hashlib
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, func, desc
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Acesso, Rota, Empresa
+from ..models import Acesso, Empresa, Rota
 from ..utils.cache import cache_1h
 
 
 class EstatisticasService:
     """Service for managing access statistics."""
+
     TZ_UTC = ZoneInfo("UTC")
     TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
@@ -138,14 +140,12 @@ class EstatisticasService:
 
         return valor
 
-
-
     async def registrar_acesso(
         self,
         rota_id: int | None = None,
         ip: str | None = None,
         user_agent: str | None = None,
-        origem: str | None = None
+        origem: str | None = None,
     ) -> Acesso | None:
         """Register a route or page access."""
         # Bot filtering
@@ -158,7 +158,7 @@ class EstatisticasService:
             rota_id=rota_id,
             ip_hash=self.hash_ip(ip) if ip else None,
             user_agent=user_agent[:255] if user_agent else None,
-            origem=origem_sanitizada
+            origem=origem_sanitizada,
         )
         self.db.add(acesso)
         await self.db.flush()
@@ -167,20 +167,14 @@ class EstatisticasService:
     async def get_acessos_por_origem(self, days: int = 30) -> list[dict]:
         """Get access count grouped by origin (source)."""
         since = datetime.utcnow() - timedelta(days=days)
-        
+
         query = (
-            select(
-                Acesso.origem,
-                func.count(Acesso.id).label("total")
-            )
-            .where(
-                Acesso.timestamp >= since,
-                Acesso.origem != None
-            )
+            select(Acesso.origem, func.count(Acesso.id).label("total"))
+            .where(Acesso.timestamp >= since, Acesso.origem != None)
             .group_by(Acesso.origem)
             .order_by(desc("total"))
         )
-        
+
         result = await self.db.execute(query)
 
         # Filtra lixo histórico e consolida por origem normalizada.
@@ -212,22 +206,12 @@ class EstatisticasService:
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
                 Empresa.slug.label("empresa_slug"),
-                total_acessos_col
+                total_acessos_col,
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .outerjoin(Acesso, Acesso.rota_id == Rota.id)
-            .where(
-                Rota.ativa == True,
-                (Acesso.timestamp >= since) | (Acesso.id == None)
-            )
-            .group_by(
-                Rota.id,
-                Rota.slug,
-                Rota.numero,
-                Rota.nome,
-                Empresa.nome,
-                Empresa.slug
-            )
+            .where(Rota.ativa == True, (Acesso.timestamp >= since) | (Acesso.id == None))
+            .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome, Empresa.slug)
             .order_by(desc(total_acessos_col))
             .limit(limit)
         )
@@ -256,37 +240,38 @@ class EstatisticasService:
         mes = self._to_utc_naive(now_sp - timedelta(days=30))
 
         # Total de acessos
-        total_acessos = (await self.db.execute(
-            select(func.count(Acesso.id))
-        )).scalar() or 0
+        total_acessos = (await self.db.execute(select(func.count(Acesso.id)))).scalar() or 0
 
         # Acessos hoje
-        acessos_hoje = (await self.db.execute(
-            select(func.count(Acesso.id)).where(Acesso.timestamp >= hoje)
-        )).scalar() or 0
+        acessos_hoje = (
+            await self.db.execute(select(func.count(Acesso.id)).where(Acesso.timestamp >= hoje))
+        ).scalar() or 0
 
         # Acessos na semana
-        acessos_semana = (await self.db.execute(
-            select(func.count(Acesso.id)).where(Acesso.timestamp >= semana)
-        )).scalar() or 0
+        acessos_semana = (
+            await self.db.execute(select(func.count(Acesso.id)).where(Acesso.timestamp >= semana))
+        ).scalar() or 0
 
         # Acessos no mês
-        acessos_mes = (await self.db.execute(
-            select(func.count(Acesso.id)).where(Acesso.timestamp >= mes)
-        )).scalar() or 0
+        acessos_mes = (
+            await self.db.execute(select(func.count(Acesso.id)).where(Acesso.timestamp >= mes))
+        ).scalar() or 0
 
         # Rotas únicas acessadas hoje
-        rotas_unicas_hoje = (await self.db.execute(
-            select(func.count(func.distinct(Acesso.rota_id))).where(Acesso.timestamp >= hoje)
-        )).scalar() or 0
+        rotas_unicas_hoje = (
+            await self.db.execute(
+                select(func.count(func.distinct(Acesso.rota_id))).where(Acesso.timestamp >= hoje)
+            )
+        ).scalar() or 0
 
         # Visitantes únicos hoje (por IP hash)
-        visitantes_unicos_hoje = (await self.db.execute(
-            select(func.count(func.distinct(Acesso.ip_hash))).where(
-                Acesso.timestamp >= hoje,
-                Acesso.ip_hash != None
+        visitantes_unicos_hoje = (
+            await self.db.execute(
+                select(func.count(func.distinct(Acesso.ip_hash))).where(
+                    Acesso.timestamp >= hoje, Acesso.ip_hash != None
+                )
             )
-        )).scalar() or 0
+        ).scalar() or 0
 
         return {
             "total_acessos": total_acessos,
@@ -318,9 +303,8 @@ class EstatisticasService:
     async def get_visitantes_por_dia(self, days: int = 7) -> list[dict]:
         """Retorna visitantes únicos por dia (por ip_hash distinto)."""
         since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
-        query = (
-            select(Acesso.timestamp, Acesso.ip_hash)
-            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+        query = select(Acesso.timestamp, Acesso.ip_hash).where(
+            Acesso.timestamp >= since, Acesso.ip_hash != None
         )
         result = await self.db.execute(query)
 
@@ -396,9 +380,8 @@ class EstatisticasService:
         )
         since = self._to_utc_naive(inicio_sp)
 
-        query = (
-            select(Acesso.timestamp, Acesso.ip_hash)
-            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+        query = select(Acesso.timestamp, Acesso.ip_hash).where(
+            Acesso.timestamp >= since, Acesso.ip_hash != None
         )
         result = await self.db.execute(query)
 
@@ -428,18 +411,12 @@ class EstatisticasService:
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
-                total_acessos_col
+                total_acessos_col,
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .join(Acesso, Acesso.rota_id == Rota.id)
             .where(Acesso.timestamp >= since)
-            .group_by(
-                Rota.id,
-                Rota.slug,
-                Rota.numero,
-                Rota.nome,
-                Empresa.nome
-            )
+            .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
             .order_by(desc(total_acessos_col))
             .limit(limit)
         )
@@ -470,17 +447,11 @@ class EstatisticasService:
                 Rota.numero,
                 Rota.nome,
                 Empresa.nome.label("empresa_nome"),
-                total_acessos_col
+                total_acessos_col,
             )
             .join(Empresa, Rota.empresa_id == Empresa.id)
             .join(Acesso, Acesso.rota_id == Rota.id)
-            .group_by(
-                Rota.id,
-                Rota.slug,
-                Rota.numero,
-                Rota.nome,
-                Empresa.nome
-            )
+            .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
             .order_by(desc(total_acessos_col))
             .limit(limit)
         )
@@ -502,14 +473,13 @@ class EstatisticasService:
 
     async def get_totais_globais(self) -> dict:
         """Contadores globais históricos: total de acessos e visitantes únicos."""
-        total_acessos = (await self.db.execute(
-            select(func.count(Acesso.id))
-        )).scalar() or 0
+        total_acessos = (await self.db.execute(select(func.count(Acesso.id)))).scalar() or 0
 
-        visitantes_unicos = (await self.db.execute(
-            select(func.count(func.distinct(Acesso.ip_hash)))
-            .where(Acesso.ip_hash != None)
-        )).scalar() or 0
+        visitantes_unicos = (
+            await self.db.execute(
+                select(func.count(func.distinct(Acesso.ip_hash))).where(Acesso.ip_hash != None)
+            )
+        ).scalar() or 0
 
         return {
             "total_acessos": total_acessos,

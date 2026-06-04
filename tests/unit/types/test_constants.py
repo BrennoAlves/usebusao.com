@@ -1,13 +1,12 @@
 """Tests for the constants module."""
-import pytest
 
 from app.constants import (
-    DiaSemana,
-    DIAS_SEMANA_NOMES,
     DIAS_SEMANA_MAP,
-    get_dia_nome,
+    DIAS_SEMANA_NOMES,
+    DiaSemana,
     LogStatus,
     MudancaTipo,
+    get_dia_nome,
 )
 
 

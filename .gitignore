@@ -73,10 +73,13 @@ test-results/
 # Scraper results (temporary)
 *_results.json
 
-# Mypy
+# Type checkers
 .mypy_cache/
 .dmypy.json
 dmypy.json
 
-# Claude Code (apenas settings locais, manter documentação)
-.claude/settings.local.json
+# Ruff
+.ruff_cache/
+
+# Claude Code (config local, não versionar)
+.claude/

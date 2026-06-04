@@ -1,9 +1,11 @@
 """Type definitions for UseBusao."""
+
 from typing import NotRequired, TypedDict
 
 
 class RotaScrapedData(TypedDict):
     """Data structure for a scraped route."""
+
     numero: str
     nome: str
     origem: NotRequired[str | None]
@@ -16,6 +18,7 @@ class RotaScrapedData(TypedDict):
 
 class HorarioScrapedData(TypedDict):
     """Data structure for a scraped schedule."""
+
     dia_semana: int
     hora: str
     observacao: NotRequired[str | None]
@@ -24,6 +27,7 @@ class HorarioScrapedData(TypedDict):
 
 class ScrapeResult(TypedDict):
     """Result from a scraping operation."""
+
     rotas: list[RotaScrapedData]
     horarios: dict[str, list[HorarioScrapedData]]
     hashes: dict[str, str]
@@ -34,6 +38,7 @@ class ScrapeResult(TypedDict):
 
 class DiffStats(TypedDict):
     """Statistics from a diff operation."""
+
     adicoes: int
     remocoes: int
     alteracoes: int
@@ -41,6 +46,7 @@ class DiffStats(TypedDict):
 
 class ScrapingDetail(TypedDict):
     """Detail of a single company scraping result."""
+
     empresa_id: int
     empresa_slug: str
     success: bool
@@ -51,6 +57,7 @@ class ScrapingDetail(TypedDict):
 
 class ScrapingResults(TypedDict):
     """Overall scraping results."""
+
     success: int
     errors: int
     details: list[ScrapingDetail]

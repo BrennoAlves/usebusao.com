@@ -4,16 +4,17 @@ Gerenciamento de eventos especiais (horários de Carnaval, Natal, etc.).
 CRUD de eventos e horários especiais por rota, com entrada manual
 de horários pelo painel administrativo.
 """
+
 import json
 from datetime import date, time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import select, func, delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
-from ...models import Empresa, Rota, EventoEspecial, HorarioEspecial, EventoRota
+from ...models import Empresa, EventoEspecial, EventoRota, HorarioEspecial, Rota
 from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 router = APIRouter()
@@ -68,11 +69,13 @@ async def admin_eventos_page(
 
     eventos_data = []
     for evento, rotas_count, horarios_count in rows:
-        eventos_data.append({
-            "evento": evento,
-            "rotas_count": rotas_count,
-            "horarios_count": horarios_count,
-        })
+        eventos_data.append(
+            {
+                "evento": evento,
+                "rotas_count": rotas_count,
+                "horarios_count": horarios_count,
+            }
+        )
 
     return templates.TemplateResponse(
         request,
@@ -82,7 +85,7 @@ async def admin_eventos_page(
             "page_title": "Horários Especiais - Admin",
             "admin_prefix": ADMIN_PREFIX,
             "eventos": eventos_data,
-        }
+        },
     )
 
 
@@ -101,7 +104,7 @@ async def admin_evento_novo_page(
             "page_title": "Novo Evento Especial - Admin",
             "admin_prefix": ADMIN_PREFIX,
             "evento": None,
-        }
+        },
     )
 
 
@@ -114,9 +117,9 @@ async def admin_evento_detalhe_page(
 ):
     """Detalhe do evento com gerenciamento de rotas e horários."""
 
-    evento = (await db.execute(
-        select(EventoEspecial).where(EventoEspecial.id == evento_id)
-    )).scalar_one_or_none()
+    evento = (
+        await db.execute(select(EventoEspecial).where(EventoEspecial.id == evento_id))
+    ).scalar_one_or_none()
 
     if not evento:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
@@ -130,7 +133,10 @@ async def admin_evento_detalhe_page(
         )
         .join(EventoRota, EventoRota.rota_id == Rota.id)
         .join(Empresa, Rota.empresa_id == Empresa.id)
-        .outerjoin(HorarioEspecial, (HorarioEspecial.rota_id == Rota.id) & (HorarioEspecial.evento_id == evento_id))
+        .outerjoin(
+            HorarioEspecial,
+            (HorarioEspecial.rota_id == Rota.id) & (HorarioEspecial.evento_id == evento_id),
+        )
         .where(EventoRota.evento_id == evento_id)
         .group_by(Rota.id, Empresa.nome, EventoRota.created_at)
         .order_by(EventoRota.created_at.desc())  # Ordem de adição
@@ -142,14 +148,13 @@ async def admin_evento_detalhe_page(
     ]
 
     # Empresas para dropdown de seleção de rota
-    empresas = (await db.execute(
-        select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)
-    )).scalars().all()
+    empresas = (
+        (await db.execute(select(Empresa).where(Empresa.ativa == True).order_by(Empresa.nome)))
+        .scalars()
+        .all()
+    )
 
-    empresas_json = json.dumps([
-        {"id": e.id, "nome": e.nome}
-        for e in empresas
-    ], ensure_ascii=False)
+    empresas_json = json.dumps([{"id": e.id, "nome": e.nome} for e in empresas], ensure_ascii=False)
 
     return templates.TemplateResponse(
         request,
@@ -161,7 +166,7 @@ async def admin_evento_detalhe_page(
             "evento": evento,
             "rotas_associadas": rotas_data,
             "empresas_json": empresas_json,
-        }
+        },
     )
 
 
@@ -174,9 +179,9 @@ async def admin_evento_editar_page(
 ):
     """Formulário de edição de evento."""
 
-    evento = (await db.execute(
-        select(EventoEspecial).where(EventoEspecial.id == evento_id)
-    )).scalar_one_or_none()
+    evento = (
+        await db.execute(select(EventoEspecial).where(EventoEspecial.id == evento_id))
+    ).scalar_one_or_none()
 
     if not evento:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
@@ -189,7 +194,7 @@ async def admin_evento_editar_page(
             "page_title": f"Editar {evento.nome} - Admin",
             "admin_prefix": ADMIN_PREFIX,
             "evento": evento,
-        }
+        },
     )
 
 
@@ -228,9 +233,9 @@ async def api_editar_evento(
     _auth=Depends(require_api_auth),
 ):
     """Atualiza metadados de um evento."""
-    evento = (await db.execute(
-        select(EventoEspecial).where(EventoEspecial.id == evento_id)
-    )).scalar_one_or_none()
+    evento = (
+        await db.execute(select(EventoEspecial).where(EventoEspecial.id == evento_id))
+    ).scalar_one_or_none()
 
     if not evento:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
@@ -260,9 +265,9 @@ async def api_excluir_evento(
     _auth=Depends(require_api_auth),
 ):
     """Exclui um evento e todos os horários associados (cascade)."""
-    evento = (await db.execute(
-        select(EventoEspecial).where(EventoEspecial.id == evento_id)
-    )).scalar_one_or_none()
+    evento = (
+        await db.execute(select(EventoEspecial).where(EventoEspecial.id == evento_id))
+    ).scalar_one_or_none()
 
     if not evento:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
@@ -281,12 +286,20 @@ async def api_get_horarios_especiais(
 ):
     """Retorna horários especiais de uma rota num evento (lista única para todo o evento)."""
 
-    horarios = (await db.execute(
-        select(HorarioEspecial).where(
-            HorarioEspecial.evento_id == evento_id,
-            HorarioEspecial.rota_id == rota_id,
-        ).order_by(HorarioEspecial.dia_semana, HorarioEspecial.hora)
-    )).scalars().all()
+    horarios = (
+        (
+            await db.execute(
+                select(HorarioEspecial)
+                .where(
+                    HorarioEspecial.evento_id == evento_id,
+                    HorarioEspecial.rota_id == rota_id,
+                )
+                .order_by(HorarioEspecial.dia_semana, HorarioEspecial.hora)
+            )
+        )
+        .scalars()
+        .all()
+    )
 
     # Evento especial usa uma lista única para todos os dias do evento.
     todos: list[dict] = []
@@ -298,11 +311,13 @@ async def api_get_horarios_especiais(
         if key in seen:
             continue
         seen.add(key)
-        todos.append({
-            "hora": hora_str,
-            "observacao": h.observacao or "",
-            "nota": h.nota or "",
-        })
+        todos.append(
+            {
+                "hora": hora_str,
+                "observacao": h.observacao or "",
+                "nota": h.nota or "",
+            }
+        )
 
     return {"todos": todos}
 
@@ -326,15 +341,13 @@ async def api_salvar_horarios_especiais(
     Compatibilidade legada: também aceita uteis/sabado/domingo e unifica em "todos".
     """
     # Verifica que evento e rota existem
-    evento = (await db.execute(
-        select(EventoEspecial).where(EventoEspecial.id == evento_id)
-    )).scalar_one_or_none()
+    evento = (
+        await db.execute(select(EventoEspecial).where(EventoEspecial.id == evento_id))
+    ).scalar_one_or_none()
     if not evento:
         raise HTTPException(status_code=404, detail="Evento não encontrado")
 
-    rota = (await db.execute(
-        select(Rota).where(Rota.id == rota_id)
-    )).scalar_one_or_none()
+    rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
     if not rota:
         raise HTTPException(status_code=404, detail="Rota não encontrada")
 
@@ -391,14 +404,16 @@ async def api_salvar_horarios_especiais(
             continue
         seen.add(key)
 
-        novos.append(HorarioEspecial(
-            evento_id=evento_id,
-            rota_id=rota_id,
-            dia_semana=0,
-            hora=hora_time,
-            observacao=observacao,
-            nota=nota,
-        ))
+        novos.append(
+            HorarioEspecial(
+                evento_id=evento_id,
+                rota_id=rota_id,
+                dia_semana=0,
+                hora=hora_time,
+                observacao=observacao,
+                nota=nota,
+            )
+        )
 
     db.add_all(novos)
     await db.commit()
@@ -418,12 +433,13 @@ async def api_associar_rota(
     rota_id = int(data.get("rota_id"))
 
     # Verifica duplicidade
-    existente = (await db.execute(
-        select(EventoRota).where(
-            EventoRota.evento_id == evento_id,
-            EventoRota.rota_id == rota_id
+    existente = (
+        await db.execute(
+            select(EventoRota).where(
+                EventoRota.evento_id == evento_id, EventoRota.rota_id == rota_id
+            )
         )
-    )).scalar_one_or_none()
+    ).scalar_one_or_none()
 
     if existente:
         return {"ok": True, "msg": "Já associada"}

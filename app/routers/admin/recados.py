@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select, func, desc
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...models import Recado
-from .dependencias import templates, get_admin_session, ADMIN_PREFIX
+from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
 router = APIRouter()
 
@@ -28,12 +28,7 @@ async def admin_recados(
     total_pages = (total_items + limit - 1) // limit
 
     # Get items
-    query = (
-        select(Recado)
-        .order_by(desc(Recado.created_at))
-        .limit(limit)
-        .offset(offset)
-    )
+    query = select(Recado).order_by(desc(Recado.created_at)).limit(limit).offset(offset)
 
     result = await db.execute(query)
     recados = result.scalars().all()
@@ -49,8 +44,8 @@ async def admin_recados(
             "total_items": total_items,
             "page_title": "Recados - Admin UseBusao",
             "active_tab": "recados",
-            "admin_prefix": ADMIN_PREFIX
-        }
+            "admin_prefix": ADMIN_PREFIX,
+        },
     )
 
 
@@ -59,23 +54,27 @@ async def marcar_como_lido(
     recado_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(get_admin_session)
+    _: bool = Depends(get_admin_session),
 ):
     """Marca um recado como lido."""
     recado = await db.get(Recado, recado_id)
     if not recado:
         # Se for AJAX, retorna 404 JSON
-        if request.headers.get("x-requested-with") == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
-             raise HTTPException(status_code=404, detail="Recado não encontrado")
+        if request.headers.get(
+            "x-requested-with"
+        ) == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
+            raise HTTPException(status_code=404, detail="Recado não encontrado")
         raise HTTPException(status_code=404, detail="Recado não encontrado")
-    
+
     recado.lido = True
     await db.commit()
-    
+
     # Resposta Híbrida
-    if request.headers.get("x-requested-with") == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
+    if request.headers.get(
+        "x-requested-with"
+    ) == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
         return {"success": True}
-        
+
     return RedirectResponse(url="/adoado/recados", status_code=303)
 
 
@@ -84,19 +83,23 @@ async def excluir_recado(
     recado_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    _: bool = Depends(get_admin_session)
+    _: bool = Depends(get_admin_session),
 ):
     """Exclui um recado permanentemente."""
     recado = await db.get(Recado, recado_id)
     if not recado:
-        if request.headers.get("x-requested-with") == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
-             raise HTTPException(status_code=404, detail="Recado não encontrado")
+        if request.headers.get(
+            "x-requested-with"
+        ) == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
+            raise HTTPException(status_code=404, detail="Recado não encontrado")
         raise HTTPException(status_code=404, detail="Recado não encontrado")
-    
+
     await db.delete(recado)
     await db.commit()
-    
-    if request.headers.get("x-requested-with") == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
+
+    if request.headers.get(
+        "x-requested-with"
+    ) == "XMLHttpRequest" or "application/json" in request.headers.get("accept", ""):
         return {"success": True}
-        
+
     return RedirectResponse(url="/adoado/recados", status_code=303)

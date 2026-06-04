@@ -1,11 +1,16 @@
 """
 Scrapers module for bus company websites.
 """
-from .base import BaseScraper, ScraperError, ScraperTimeoutError, ScraperParseError
-from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError, PlaywrightScraperTimeoutError
+
+from .base import BaseScraper, ScraperError, ScraperParseError, ScraperTimeoutError
 from .delrei import DelReiScraper
 from .dkn import DKNScraper
 from .edilson import EdilsonScraper
+from .playwright_base import (
+    PlaywrightBaseScraper,
+    PlaywrightScraperError,
+    PlaywrightScraperTimeoutError,
+)
 from .presidente import PresidenteScraper
 
 __all__ = [

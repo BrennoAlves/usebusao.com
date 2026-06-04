@@ -4,6 +4,7 @@ Rotas de autenticação do painel administrativo.
 Gerencia login, logout e redirecionamento de sessões
 para o painel admin do UseBusao.
 """
+
 from fastapi import APIRouter, Cookie, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -18,7 +19,6 @@ from .dependencias import (
     record_login_attempt,
     settings,
     templates,
-    verify_session,
 )
 
 router = APIRouter()
@@ -34,8 +34,8 @@ async def admin_login_page(request: Request, error: str = ""):
             "request": request,
             "error": error,
             "page_title": "Login - usebusao.com",
-            "admin_prefix": ADMIN_PREFIX
-        }
+            "admin_prefix": ADMIN_PREFIX,
+        },
     )
 
 
@@ -52,7 +52,7 @@ async def admin_login(
     if not check_login_rate_limit(client_ip):
         return RedirectResponse(
             url=f"{ADMIN_PREFIX}/login?error=Muitas tentativas. Aguarde 15 minutos.",
-            status_code=303
+            status_code=303,
         )
 
     if passkey == settings.admin_api_key:
@@ -60,7 +60,7 @@ async def admin_login(
         if settings.admin_api_key == "change-me-in-production" and not settings.debug:
             return RedirectResponse(
                 url=f"{ADMIN_PREFIX}/login?error=Admin não configurado. Defina ADMIN_API_KEY no .env.",
-                status_code=303
+                status_code=303,
             )
         clear_login_attempts(client_ip)
         token = create_session()
@@ -71,7 +71,7 @@ async def admin_login(
             httponly=True,
             max_age=86400,  # 24 horas
             samesite="lax",
-            secure=not settings.debug
+            secure=not settings.debug,
         )
 
         # Remember-me: cookie assinado de longa duração (30 dias)

@@ -1,9 +1,11 @@
 """Model de evento especial (Carnaval, Natal, etc.) com horários diferenciados."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Boolean, DateTime, Date, Text
+
+from sqlalchemy import Boolean, Date, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base

@@ -8,19 +8,19 @@ Monta o router principal incluindo todos os sub-módulos:
 - horarios: editor de horários, import/export, Gemini AI
 - eventos: horários especiais para eventos (Carnaval, Natal, etc.)
 """
+
 from fastapi import APIRouter
 
-from .auth import router as auth_router
-from .dashboard import router as dashboard_router
 from .acoes import router as acoes_router
-from .horarios import router as horarios_router
-from .cartaz import router as cartaz_router
-
-from .recados import router as recados_router
-from .logs import router as logs_router
-from .eventos import router as eventos_router
-from .mudancas import router as mudancas_router
 from .adocao import router as adocao_router
+from .auth import router as auth_router
+from .cartaz import router as cartaz_router
+from .dashboard import router as dashboard_router
+from .eventos import router as eventos_router
+from .horarios import router as horarios_router
+from .logs import router as logs_router
+from .mudancas import router as mudancas_router
+from .recados import router as recados_router
 
 router = APIRouter()
 router.include_router(auth_router)

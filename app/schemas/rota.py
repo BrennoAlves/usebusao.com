@@ -1,6 +1,8 @@
 """Schemas Pydantic para validação e serialização de rotas."""
+
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RotaBase(BaseModel):
@@ -10,7 +12,9 @@ class RotaBase(BaseModel):
     nome: str = Field(..., min_length=1, max_length=255, description="Nome da rota")
     origem: str | None = Field(None, max_length=255, description="Ponto de origem")
     destino: str | None = Field(None, max_length=255, description="Ponto de destino")
-    tipo: str | None = Field(None, max_length=50, description="Tipo da rota (urbano, intermunicipal, etc.)")
+    tipo: str | None = Field(
+        None, max_length=50, description="Tipo da rota (urbano, intermunicipal, etc.)"
+    )
     descricao: str | None = Field(None, description="Descrição da rota")
     ativa: bool = Field(True, description="Se a rota está ativa")
 

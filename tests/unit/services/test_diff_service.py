@@ -1,15 +1,15 @@
 """Testes unitários do DiffService."""
+
 from __future__ import annotations
 
 from datetime import time
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.models import Horario, MudancaHorario
 from app.services.diff import DiffService, _formatar_dias, _parear_por_dia
 from tests.factories import make_empresa, make_horario, make_rota
-
 
 # ── Helper functions (pure unit tests, no DB) ──
 
@@ -122,7 +122,9 @@ class TestParearPorDia:
 async def test_compare_and_update_horarios_detecta_adicao(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Diff A", slug="empresa-diff-a")
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="501", nome="Linha A")
-    await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0), observacao="Saída Centro")
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0), observacao="Saída Centro"
+    )
 
     diff = DiffService(db_session)
     stats = await diff.compare_and_update_horarios(
@@ -139,8 +141,10 @@ async def test_compare_and_update_horarios_detecta_adicao(db_session):
     assert stats["alteracoes"] == 0
 
     mudancas = (
-        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert any(m.tipo == MudancaHorario.TIPO_ADICAO for m in mudancas)
 
 
@@ -148,8 +152,12 @@ async def test_compare_and_update_horarios_detecta_adicao(db_session):
 async def test_compare_and_update_horarios_detecta_remocao(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Diff B", slug="empresa-diff-b")
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="502", nome="Linha B")
-    await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0), observacao="Saída Centro")
-    await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(7, 0), observacao="Saída Centro")
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0), observacao="Saída Centro"
+    )
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(7, 0), observacao="Saída Centro"
+    )
 
     diff = DiffService(db_session)
     stats = await diff.compare_and_update_horarios(
@@ -224,8 +232,10 @@ async def test_time_change_paired_single_day(db_session):
     assert stats["remocoes"] == 0
 
     mudancas = (
-        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 1
     m = mudancas[0]
     assert m.tipo == MudancaHorario.TIPO_ALTERACAO_HORARIO
@@ -256,8 +266,10 @@ async def test_time_change_grouped_weekdays(db_session):
     assert stats["alteracoes"] == 5
 
     mudancas = (
-        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 1
     m = mudancas[0]
     assert m.tipo == MudancaHorario.TIPO_ALTERACAO_HORARIO
@@ -285,11 +297,16 @@ async def test_time_change_seg_qui_plus_sex_different(db_session):
     assert stats["alteracoes"] == 5
 
     mudancas = (
-        await db_session.execute(
-            select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)
-            .order_by(MudancaHorario.hora_nova)
+        (
+            await db_session.execute(
+                select(MudancaHorario)
+                .where(MudancaHorario.rota_id == rota.id)
+                .order_by(MudancaHorario.hora_nova)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 2
 
     # 12:05 → 12:25 (Seg a Qui)
@@ -319,8 +336,10 @@ async def test_pure_addition_grouped(db_session):
     assert stats["adicoes"] == 5
 
     mudancas = (
-        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 1
     m = mudancas[0]
     assert m.tipo == MudancaHorario.TIPO_ADICAO
@@ -344,8 +363,10 @@ async def test_pure_removal_grouped(db_session):
     assert stats["remocoes"] == 5
 
     mudancas = (
-        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
-    ).scalars().all()
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 1
     m = mudancas[0]
     assert m.tipo == MudancaHorario.TIPO_REMOCAO
@@ -368,7 +389,7 @@ async def test_mixed_changes_additions_and_removals(db_session):
         rota.id,
         [
             {"dia_semana": 0, "hora": "12:25"},  # 12:05→12:25 (pareado)
-            {"dia_semana": 0, "hora": "22:00"},   # adição pura (longe de 06:00)
+            {"dia_semana": 0, "hora": "22:00"},  # adição pura (longe de 06:00)
         ],
     )
     await db_session.commit()
@@ -379,11 +400,16 @@ async def test_mixed_changes_additions_and_removals(db_session):
     assert stats["adicoes"] == 1
 
     mudancas = (
-        await db_session.execute(
-            select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)
-            .order_by(MudancaHorario.tipo)
+        (
+            await db_session.execute(
+                select(MudancaHorario)
+                .where(MudancaHorario.rota_id == rota.id)
+                .order_by(MudancaHorario.tipo)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     assert len(mudancas) == 3
 
     tipos = {m.tipo for m in mudancas}

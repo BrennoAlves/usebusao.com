@@ -7,31 +7,31 @@ Usage:
     python -m scripts.maintenance.reprocess_observations
     python -m scripts.maintenance.reprocess_observations --dry-run
 """
+
 import asyncio
 import re
 import sys
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.config import get_settings
 from app.database import get_sync_database_url
 from app.models import Rota
 from app.services.gemini_service import GeminiService
 
 # Patterns that indicate unclean observations
 DIRTY_PATTERNS = [
-    r'<br\s*/?>',
-    r'<[^>]+>',
-    r'(?i)www\.',
-    r'(?i)https?://',
-    r'(?i)\bTELS?\.\s*:',
-    r'(?i)\bE-?MAIL\s*:',
-    r'(?i)\bSITE\s*:',
-    r'@\w+\.',
-    r'\.com\.br',
-    r'(?i)clique\s+aqui',
-    r'(?i)acesse\s+o\s+link',
+    r"<br\s*/?>",
+    r"<[^>]+>",
+    r"(?i)www\.",
+    r"(?i)https?://",
+    r"(?i)\bTELS?\.\s*:",
+    r"(?i)\bE-?MAIL\s*:",
+    r"(?i)\bSITE\s*:",
+    r"@\w+\.",
+    r"\.com\.br",
+    r"(?i)clique\s+aqui",
+    r"(?i)acesse\s+o\s+link",
 ]
 
 
@@ -71,7 +71,7 @@ async def reprocess(dry_run: bool = False):
         for route, matches in dirty_routes:
             print(f"  [{route.id}] {route.numero} - {route.nome}")
             print(f"       Patterns: {', '.join(matches)}")
-            preview = route.observacoes[:120].replace('\n', ' ')
+            preview = route.observacoes[:120].replace("\n", " ")
             print(f"       Preview: {preview}...")
             print()
 
@@ -89,9 +89,9 @@ async def reprocess(dry_run: bool = False):
             if result and result != route.observacoes:
                 route.observacoes = result
                 print(f"    DEPOIS: {result[:100].replace(chr(10), ' ')}...")
-                print(f"    -> Atualizado!")
+                print("    -> Atualizado!")
             else:
-                print(f"    -> Sem mudanca (Gemini retornou igual ou falhou)")
+                print("    -> Sem mudanca (Gemini retornou igual ou falhou)")
             print()
 
         db.commit()

@@ -9,18 +9,19 @@ Usa pareamento inteligente: quando um horário é removido e outro
 "alteração de horário" em vez de remoção + adição separadas.
 Agrupa mudanças idênticas entre dias (ex: "Seg a Sex").
 """
+
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 from typing import Final
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ..constants import get_dia_nome
-from ..models import Horario, MudancaHorario, Rota
 from ..config import get_context_logger
+from ..constants import get_dia_nome
 from ..custom_types import DiffStats, HorarioScrapedData
+from ..models import Horario, MudancaHorario, Rota
 from ..utils.cache import cache_5m
 
 # Threshold em minutos para parear remoção + adição como alteração de horário
@@ -28,7 +29,13 @@ _PAIRING_THRESHOLD_MIN: Final[int] = 60
 
 # Abreviações dos dias para formatação compacta
 _DIAS_ABREV: Final[dict[int, str]] = {
-    0: "Seg", 1: "Ter", 2: "Qua", 3: "Qui", 4: "Sex", 5: "Sáb", 6: "Dom",
+    0: "Seg",
+    1: "Ter",
+    2: "Qua",
+    3: "Qui",
+    4: "Sex",
+    5: "Sáb",
+    6: "Dom",
 }
 
 
@@ -54,8 +61,7 @@ def _formatar_dias(dias: list[int]) -> str:
 
     # Checar se são consecutivos
     is_consecutive = all(
-        dias_sorted[i] + 1 == dias_sorted[i + 1]
-        for i in range(len(dias_sorted) - 1)
+        dias_sorted[i] + 1 == dias_sorted[i + 1] for i in range(len(dias_sorted) - 1)
     )
 
     if is_consecutive and len(dias_sorted) >= 2:
@@ -125,9 +131,7 @@ class DiffService:
         self.db = db
 
     async def compare_and_update_horarios(
-        self,
-        rota_id: int,
-        new_horarios: list[HorarioScrapedData]
+        self, rota_id: int, new_horarios: list[HorarioScrapedData]
     ) -> DiffStats:
         """
         Compare new schedules with existing ones and record changes.
@@ -258,16 +262,20 @@ class DiffService:
                 stats["alteracoes"] += 1
                 detalhes_parts = []
                 if obs_changed:
-                    detalhes_parts.append(f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'")
+                    detalhes_parts.append(
+                        f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'"
+                    )
                 if nota_changed:
-                    detalhes_parts.append(f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'")
+                    detalhes_parts.append(
+                        f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'"
+                    )
                 await self._record_change(
                     rota_id=rota_id,
                     tipo=MudancaHorario.TIPO_ALTERACAO,
                     dia_semana=key[0],
                     hora_anterior=key[1],
                     hora_nova=key[1],
-                    detalhes=" | ".join(detalhes_parts)
+                    detalhes=" | ".join(detalhes_parts),
                 )
                 logger.info(f"Modification detected: {key}")
 
@@ -285,7 +293,7 @@ class DiffService:
         dia_semana: int | None = None,
         hora_anterior: str | None = None,
         hora_nova: str | None = None,
-        detalhes: str | None = None
+        detalhes: str | None = None,
     ):
         """Record a schedule change in the database."""
         mudanca = MudancaHorario(
@@ -302,9 +310,7 @@ class DiffService:
     async def _update_horarios(self, rota_id: int, new_horarios: list[HorarioScrapedData]) -> None:
         """Replace all schedules for a route with new ones."""
         # Delete existing
-        await self.db.execute(
-            delete(Horario).where(Horario.rota_id == rota_id)
-        )
+        await self.db.execute(delete(Horario).where(Horario.rota_id == rota_id))
 
         # Add new schedules
         for h in new_horarios:
@@ -320,16 +326,11 @@ class DiffService:
     async def cleanup_old_changes(self, days: int = 30) -> None:
         """Remove changes older than specified days."""
         cutoff = datetime.utcnow() - timedelta(days=days)
-        await self.db.execute(
-            delete(MudancaHorario).where(MudancaHorario.data < cutoff)
-        )
+        await self.db.execute(delete(MudancaHorario).where(MudancaHorario.data < cutoff))
 
     @cache_5m
     async def get_recent_changes(
-        self,
-        empresa_id: int | None = None,
-        days: int = 7,
-        limit: int = 50
+        self, empresa_id: int | None = None, days: int = 7, limit: int = 50
     ) -> list[MudancaHorario]:
         """Get recent changes, optionally filtered by company."""
         cutoff = datetime.utcnow() - timedelta(days=days)

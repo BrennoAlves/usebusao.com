@@ -4,6 +4,7 @@ Classe base abstrata para todos os scrapers de empresas de ônibus.
 Implementa funcionalidades comuns: fetch HTTP com retry e backoff,
 tratamento de timeout, parsing HTML, validação de rotas e horários.
 """
+
 import asyncio
 import hashlib
 import random
@@ -13,9 +14,7 @@ from datetime import datetime
 import httpx
 from bs4 import BeautifulSoup
 
-from ..config import get_settings, get_context_logger
-from ..constants import DIAS_SEMANA_MAP
-from ..models import Rota, Horario
+from ..config import get_context_logger, get_settings
 from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
 
 settings = get_settings()
@@ -23,16 +22,19 @@ settings = get_settings()
 
 class ScraperError(Exception):
     """Base exception for scraper errors."""
+
     pass
 
 
 class ScraperTimeoutError(ScraperError):
     """Raised when scraping times out."""
+
     pass
 
 
 class ScraperParseError(ScraperError):
     """Raised when parsing fails."""
+
     pass
 
 
@@ -53,10 +55,7 @@ class BaseScraper(ABC):
         self.base_url = base_url
         self.timeout = settings.scraper_timeout
         self.max_retries = settings.scraper_retry_attempts
-        self.logger = get_context_logger(
-            empresa_id=empresa_id,
-            operation="scraping"
-        )
+        self.logger = get_context_logger(empresa_id=empresa_id, operation="scraping")
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self):
@@ -153,7 +152,9 @@ class BaseScraper(ABC):
         pass
 
     @abstractmethod
-    async def parse_horarios(self, html: str, rota_data: RotaScrapedData) -> list[HorarioScrapedData]:
+    async def parse_horarios(
+        self, html: str, rota_data: RotaScrapedData
+    ) -> list[HorarioScrapedData]:
         """
         Parse schedules from HTML content.
 
@@ -251,4 +252,3 @@ class BaseScraper(ABC):
             return False
 
         return True
-

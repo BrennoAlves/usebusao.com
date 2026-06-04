@@ -1,5 +1,7 @@
 """Schemas Pydantic para serialização de mudanças de horário detectadas."""
+
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
 
 

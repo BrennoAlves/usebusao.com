@@ -1,9 +1,10 @@
 """Testes de sanidade dos endpoints da API REST (empresas, rotas, health)."""
-import pytest
 
-from tests.factories import make_empresa, make_rota, make_horario
 from datetime import time
 
+import pytest
+
+from tests.factories import make_empresa, make_horario, make_rota
 
 # --- Smoke tests ---
 

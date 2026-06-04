@@ -1,5 +1,5 @@
 [project]
-name = "horariobus"
+name = "usebusao"
 version = "1.0.0"
 requires-python = ">=3.11"
 dependencies = [
@@ -37,5 +37,27 @@ dev = [
     "pytest>=7.4.0",
     "pytest-asyncio>=0.21.0",
     "pytest-cov>=4.1.0",
-    "mypy",
+    "ty",
+    "ruff",
+    "bandit",
+    "pre-commit",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = ["alembic/"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]
+ignore = [
+    "E501",   # line-length — controlado por ruff format
+    "E402",   # module-import-not-at-top — alguns imports condicionais são intencionais
+    "E711",   # none-comparison — corrigir incrementalmente
+    "E712",   # bool-comparison — corrigir incrementalmente
+    "UP042",  # replace-str-enum — refactor separado
+]
+
+[tool.bandit]
+exclude_dirs = ["tests", "scripts"]
+skips = ["B101"]

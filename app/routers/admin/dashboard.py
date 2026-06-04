@@ -4,17 +4,17 @@ Páginas do dashboard e problemas do painel administrativo.
 Renderiza o dashboard principal com estatísticas, gráficos e alertas,
 além da página de gerenciamento de problemas reportados.
 """
-import json
+
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ...database import get_db
-from ...models import Empresa, Rota, Horario, LogExecucao, ProblemaRota, SyncLog
+from ...models import Empresa, Horario, LogExecucao, ProblemaRota, Rota, SyncLog
 from ...services.estatisticas import EstatisticasService
 from ...services.scheduler import get_scheduler
 from .dependencias import ADMIN_PREFIX, get_admin_session, templates
@@ -64,18 +64,20 @@ async def admin_dashboard(
 
     # Contadores de sucesso/erro dos últimos 7 dias
     seven_days_ago = datetime.utcnow() - timedelta(days=7)
-    success_count = (await db.execute(
-        select(func.count(LogExecucao.id)).where(
-            LogExecucao.status == "success",
-            LogExecucao.timestamp >= seven_days_ago
+    success_count = (
+        await db.execute(
+            select(func.count(LogExecucao.id)).where(
+                LogExecucao.status == "success", LogExecucao.timestamp >= seven_days_ago
+            )
         )
-    )).scalar() or 0
-    error_count = (await db.execute(
-        select(func.count(LogExecucao.id)).where(
-            LogExecucao.status == "error",
-            LogExecucao.timestamp >= seven_days_ago
+    ).scalar() or 0
+    error_count = (
+        await db.execute(
+            select(func.count(LogExecucao.id)).where(
+                LogExecucao.status == "error", LogExecucao.timestamp >= seven_days_ago
+            )
         )
-    )).scalar() or 0
+    ).scalar() or 0
 
     # Últimos 5 problemas reportados
     problemas_query = (
@@ -87,11 +89,7 @@ async def admin_dashboard(
     ultimos_problemas = (await db.execute(problemas_query)).scalars().all()
 
     # Alertas de sync
-    sync_logs_query = (
-        select(SyncLog)
-        .order_by(SyncLog.created_at.desc())
-        .limit(10)
-    )
+    sync_logs_query = select(SyncLog).order_by(SyncLog.created_at.desc()).limit(10)
     sync_logs = (await db.execute(sync_logs_query)).scalars().all()
 
     # Info do scheduler
@@ -130,7 +128,7 @@ async def admin_dashboard(
             "periodo_label": _PERIODO_LABELS[periodo],
             "page_title": "Dashboard - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
-        }
+        },
     )
 
 
@@ -180,5 +178,5 @@ async def admin_problemas(
             "status": status,
             "page_title": "Reportes de Erros - usebusao.com",
             "admin_prefix": ADMIN_PREFIX,
-        }
+        },
     )

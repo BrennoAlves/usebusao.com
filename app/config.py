@@ -4,12 +4,13 @@ Configuração da aplicação UseBusao.
 Define todas as configurações via variáveis de ambiente usando Pydantic Settings,
 incluindo banco de dados, API, rate limiting, scraping, logging e acesso admin.
 """
-import logging
+
 import json
+import logging
 import sys
 from datetime import datetime
-from pathlib import Path
 from functools import lru_cache
+
 from pydantic_settings import BaseSettings
 
 
@@ -52,7 +53,9 @@ class Settings(BaseSettings):
     admin_api_key: str = "change-me-in-production"
 
     # Segurança
-    trusted_proxy_ips: list[str] = ["127.0.0.1"]  # IPs confiáveis para proxy headers (ex: Nginx local)
+    trusted_proxy_ips: list[str] = [
+        "127.0.0.1"
+    ]  # IPs confiáveis para proxy headers (ex: Nginx local)
     max_xlsx_rows: int = 500  # Limite de linhas por aba em uploads XLSX
     pdf_parse_timeout: int = 30  # Timeout em segundos para parsing de PDF
 
@@ -117,9 +120,7 @@ def setup_logging(debug: bool = False) -> logging.Logger:
 
     if debug:
         # Use simple format for development
-        formatter = logging.Formatter(
-            "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-        )
+        formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
     else:
         # Use JSON format for production
         formatter = JSONFormatter()
@@ -146,13 +147,11 @@ class LoggerAdapter(logging.LoggerAdapter):
 
 
 def get_context_logger(
-    empresa_id: int | None = None,
-    rota_id: int | None = None,
-    operation: str | None = None
-) -> LoggerAdapter: 
+    empresa_id: int | None = None, rota_id: int | None = None, operation: str | None = None
+) -> LoggerAdapter:
     """Get a logger with context information."""
     from typing import Any
-    
+
     extra: dict[str, Any] = {}
     if empresa_id is not None:
         extra["empresa_id"] = empresa_id

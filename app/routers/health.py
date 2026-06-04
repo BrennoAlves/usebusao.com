@@ -4,6 +4,7 @@ Endpoints de health check e ping.
 Verifica o estado do banco de dados e do scheduler,
 retornando status detalhado para monitoramento.
 """
+
 from datetime import datetime
 from typing import Any
 
@@ -12,8 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database import get_db
 from ..config import get_settings
+from ..database import get_db
 
 router = APIRouter()
 settings = get_settings()
@@ -26,7 +27,7 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         "status": "healthy",
         "timestamp": datetime.utcnow().isoformat(),
         "version": settings.app_version,
-        "checks": {}
+        "checks": {},
     }
 
     # Database check
@@ -39,10 +40,11 @@ async def health_check(db: AsyncSession = Depends(get_db)):
 
     # Scheduler check
     from ..services.scheduler import is_scheduler_running
+
     scheduler_running = is_scheduler_running()
     status["checks"]["scheduler"] = {
         "status": "healthy" if scheduler_running else "disabled",
-        "enabled": settings.scheduler_enabled
+        "enabled": settings.scheduler_enabled,
     }
 
     return status

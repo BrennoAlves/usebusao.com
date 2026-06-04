@@ -1,6 +1,8 @@
 """Schemas Pydantic para validação e serialização de horários."""
+
 from datetime import datetime, time
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HorarioBase(BaseModel):
@@ -9,7 +11,9 @@ class HorarioBase(BaseModel):
     dia_semana: int = Field(..., ge=0, le=6, description="Dia da semana (0=Segunda, 6=Domingo)")
     hora: str = Field(..., pattern=r"^\d{2}:\d{2}$", description="Hora no formato HH:MM")
     observacao: str | None = Field(None, max_length=255, description="Observação sobre o horário")
-    nota: str | None = Field(None, max_length=100, description="Anotação adjacente ao horário no PDF")
+    nota: str | None = Field(
+        None, max_length=100, description="Anotação adjacente ao horário no PDF"
+    )
 
     @field_validator("hora")
     @classmethod

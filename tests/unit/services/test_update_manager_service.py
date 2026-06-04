@@ -1,10 +1,11 @@
 """Testes unitários do RouteUpdateService."""
+
 from __future__ import annotations
 
 from datetime import time
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
 from app.models import Horario, Rota, SyncLog
 from app.models.rota import gerar_slug_rota

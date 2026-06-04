@@ -1,9 +1,11 @@
 """Model de horário de ônibus, vinculado a uma rota e dia da semana."""
+
 from __future__ import annotations
 
 from datetime import datetime, time
 from typing import TYPE_CHECKING
-from sqlalchemy import String, DateTime, ForeignKey, Time, Integer
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base

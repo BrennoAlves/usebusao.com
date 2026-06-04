@@ -1,4 +1,5 @@
 """Fluxos de slug nas APIs e URLs públicas."""
+
 from __future__ import annotations
 
 import pytest
@@ -10,7 +11,9 @@ from tests.factories import make_empresa, make_rota
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_api_create_rota_gera_slug(app_client, admin_cookie, integration_db_session):
-    empresa = await make_empresa(integration_db_session, nome="Empresa API Slug", slug="empresa-api-slug")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa API Slug", slug="empresa-api-slug"
+    )
 
     resp = await app_client.post(
         "/api/rotas",
@@ -132,7 +135,9 @@ async def test_api_colisao_extrema_aplica_fallback_numerico(
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_rota_numerica_ainda_redireciona_para_slug(app_client, integration_db_session):
-    empresa = await make_empresa(integration_db_session, nome="Empresa Redirect", slug="empresa-redirect")
+    empresa = await make_empresa(
+        integration_db_session, nome="Empresa Redirect", slug="empresa-redirect"
+    )
     rota = await make_rota(
         integration_db_session,
         empresa_id=empresa.id,

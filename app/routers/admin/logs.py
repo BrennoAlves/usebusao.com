@@ -4,12 +4,13 @@ Página de logs do painel administrativo.
 Exibe o histórico de execuções (scraping, atualizações, etc.)
 com filtros por empresa e status, e paginação.
 """
+
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -69,8 +70,8 @@ async def admin_logs(
         query = query.where(LogExecucao.operacao == operacao_value)
     if only_with_changes_value:
         query = query.where(
-            (func.coalesce(LogExecucao.rotas_atualizadas, 0) > 0) |
-            (func.coalesce(LogExecucao.horarios_atualizados, 0) > 0)
+            (func.coalesce(LogExecucao.rotas_atualizadas, 0) > 0)
+            | (func.coalesce(LogExecucao.horarios_atualizados, 0) > 0)
         )
 
     # Ordenação: mais recente primeiro
@@ -87,19 +88,21 @@ async def admin_logs(
     logs = (await db.execute(query.limit(limit).offset(offset))).scalars().all()
 
     # Empresas para o filtro select
-    empresas = (
-        await db.execute(select(Empresa).order_by(Empresa.nome))
-    ).scalars().all()
+    empresas = (await db.execute(select(Empresa).order_by(Empresa.nome))).scalars().all()
 
     # Operações disponíveis para filtro
     operacoes = (
-        await db.execute(
-            select(LogExecucao.operacao)
-            .where(LogExecucao.timestamp >= since)
-            .distinct()
-            .order_by(LogExecucao.operacao)
+        (
+            await db.execute(
+                select(LogExecucao.operacao)
+                .where(LogExecucao.timestamp >= since)
+                .distinct()
+                .order_by(LogExecucao.operacao)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     filtros = {
         "days": days,

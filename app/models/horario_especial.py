@@ -1,9 +1,11 @@
 """Model de horário especial vinculado a um evento e rota."""
+
 from __future__ import annotations
 
 from datetime import datetime, time
 from typing import TYPE_CHECKING
-from sqlalchemy import String, DateTime, ForeignKey, Time, Integer
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
@@ -21,7 +23,9 @@ class HorarioEspecial(Base):
     __tablename__ = "horarios_especiais"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    evento_id: Mapped[int] = mapped_column(ForeignKey("eventos_especiais.id"), nullable=False, index=True)
+    evento_id: Mapped[int] = mapped_column(
+        ForeignKey("eventos_especiais.id"), nullable=False, index=True
+    )
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
     dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Monday, 6=Sunday
     hora: Mapped[time] = mapped_column(Time, nullable=False)

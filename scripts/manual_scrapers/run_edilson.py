@@ -9,19 +9,20 @@ Este script:
 
 Uso: python -m scripts.popular_banco_edilson
 """
+
 import asyncio
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import AsyncSessionLocal, init_db
-from app.models import Empresa, Rota, Horario
+from app.models import Empresa, Horario, Rota
 from app.scrapers.edilson import EdilsonScraper
 
 
@@ -78,7 +79,7 @@ async def popular_banco() -> tuple[int, int]:
     async with AsyncSessionLocal() as db:
         # Criar/obter empresa
         empresa = await criar_empresa(db)
-        
+
         # Limpar dados antigos para garantir consistencia com nova logica de rotas
         await limpar_dados_antigos(db, empresa.id)
 
@@ -89,9 +90,10 @@ async def popular_banco() -> tuple[int, int]:
             empresa_slug=empresa.slug,
             base_url=empresa.site_url,
         )
-        
+
         # Inicializar serviço de atualização segura
         from app.services.update_manager import RouteUpdateService
+
         update_service = RouteUpdateService(db, empresa)
 
         async with scraper:
@@ -100,7 +102,7 @@ async def popular_banco() -> tuple[int, int]:
         rotas_data = resultado.get("rotas", [])
         horarios_data = resultado.get("horarios", {})
 
-        print(f"\nDados coletados:")
+        print("\nDados coletados:")
         print(f"  - Rotas: {len(rotas_data)}")
         print(f"  - Horarios por rota: {len(horarios_data)}")
 
@@ -111,14 +113,14 @@ async def popular_banco() -> tuple[int, int]:
         # Processar cada rota individualmente com validação
         for rota_data in rotas_data:
             numero = rota_data.get("numero")
-            
+
             horarios = horarios_data.get(numero, [])
-            
+
             print(f"  ...Processando Rota {numero} ({len(horarios)} horarios)...", end="")
-            
+
             # Tentar atualizar de forma segura
             updated = await update_service.update_route(rota_data, horarios)
-            
+
             if updated:
                 print(" OK")
                 success_count += 1
@@ -128,8 +130,8 @@ async def popular_banco() -> tuple[int, int]:
                 skip_count += 1
 
         # Atualizar ultima atualizacao da empresa
-        empresa.ultima_atualizacao = datetime.now(timezone.utc)
-        
+        empresa.ultima_atualizacao = datetime.now(UTC)
+
         await db.commit()
 
         print()
@@ -152,5 +154,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"ERRO: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

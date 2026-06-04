@@ -1,14 +1,18 @@
 """Model de recado/mensagem enviada por usuários via formulário de contato."""
+
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime
+
+from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
+
 
 class Recado(Base):
     """
     Representa uma mensagem de contato enviada pelo usuário.
     """
+
     __tablename__ = "recados"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -31,4 +35,3 @@ class Recado(Base):
 
     def __repr__(self) -> str:
         return f"<Recado(id={self.id}, nome='{self.nome}', lido={self.lido})>"
-
