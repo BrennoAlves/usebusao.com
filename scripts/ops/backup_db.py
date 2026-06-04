@@ -52,8 +52,14 @@ def _get_config() -> dict[str, str]:
             db_path = db_path[len(prefix) :]
             break
 
+    # Resolve caminhos relativos a partir da raiz do app (3 níveis acima de scripts/ops/)
+    resolved = Path(db_path)
+    if not resolved.is_absolute():
+        app_root = Path(__file__).resolve().parent.parent.parent
+        resolved = (app_root / db_path).resolve()
+
     return {
-        "db_path": db_path,
+        "db_path": str(resolved),
         "bucket": os.getenv("GCS_BACKUP_BUCKET", ""),
         "retention_days": os.getenv("GCS_BACKUP_RETENTION_DAYS", "7"),
         "tg_token": os.getenv("TELEGRAM_BOT_TOKEN", ""),
