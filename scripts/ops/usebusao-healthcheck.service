@@ -1,0 +1,26 @@
+# Systemd service para healthcheck periódico do app.
+# Ativado pelo timer usebusao-healthcheck.timer
+#
+# Instalar:
+#   sudo cp scripts/ops/usebusao-healthcheck.service /etc/systemd/system/
+#   sudo cp scripts/ops/usebusao-healthcheck.timer   /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now usebusao-healthcheck.timer
+#
+# Verificar logs:
+#   journalctl -u usebusao-healthcheck -n 50
+
+[Unit]
+Description=UseBusao - Healthcheck periódico com alerta Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=desk
+WorkingDirectory=/app/usebusao
+EnvironmentFile=/app/usebusao/.env
+ExecStart=/app/usebusao/.venv/bin/python /app/usebusao/scripts/ops/healthcheck.py
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=usebusao-healthcheck
