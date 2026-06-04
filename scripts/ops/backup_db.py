@@ -99,9 +99,9 @@ def _compress(src: Path, dest: Path) -> None:
         shutil.copyfileobj(f_in, f_out)
 
 
-def _gsutil(*args: str) -> subprocess.CompletedProcess[str]:
+def _gcloud_storage(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["gsutil", *args],
+        ["gcloud", "storage", *args],
         capture_output=True,
         text=True,
         check=False,
@@ -110,14 +110,14 @@ def _gsutil(*args: str) -> subprocess.CompletedProcess[str]:
 
 def _upload_to_gcs(gz_path: Path, bucket: str, remote_name: str) -> None:
     gcs_dest = f"gs://{bucket}/backups/{remote_name}"
-    result = _gsutil("cp", str(gz_path), gcs_dest)
+    result = _gcloud_storage("cp", str(gz_path), gcs_dest)
     if result.returncode != 0:
-        raise RuntimeError(f"gsutil cp falhou: {result.stderr.strip()}")
+        raise RuntimeError(f"gcloud storage cp falhou: {(result.stderr or result.stdout).strip()}")
 
 
 def _rotate_old_backups(bucket: str, retention_days: int) -> list[str]:
     """Remove backups com mais de retention_days dias do GCS. Retorna lista removida."""
-    result = _gsutil("ls", f"gs://{bucket}/backups/")
+    result = _gcloud_storage("ls", f"gs://{bucket}/backups/")
     if result.returncode != 0:
         return []
 
@@ -139,7 +139,7 @@ def _rotate_old_backups(bucket: str, retention_days: int) -> list[str]:
             continue
 
         if file_dt < cutoff:
-            del_result = _gsutil("rm", line)
+            del_result = _gcloud_storage("rm", line)
             if del_result.returncode == 0:
                 removed.append(filename)
 
@@ -156,8 +156,8 @@ def _validate_config(cfg: dict[str, str]) -> list[str]:
         errors.append("TELEGRAM_CHAT_ID não definido")
     if not Path(cfg["db_path"]).exists():
         errors.append(f"Banco não encontrado: {cfg['db_path']}")
-    if shutil.which("gsutil") is None:
-        errors.append("gsutil não encontrado no PATH")
+    if shutil.which("gcloud") is None:
+        errors.append("gcloud não encontrado no PATH")
     return errors
 
 
