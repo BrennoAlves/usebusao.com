@@ -429,9 +429,17 @@ function resetEndings() {
     updateEndingCounter();
 }
 
+// Mantém o terminal rolado até o fim para a resposta/escolhas ficarem sempre
+// visíveis dentro do painel de altura fixa (sem empurrar a página no mobile).
+function keepBottom() {
+    const body = document.querySelector('.terminal-body');
+    if (body) body.scrollTop = body.scrollHeight;
+}
+
 function typeWriter(text, callback) {
     outputDiv.innerHTML = '';
     choicesDiv.innerHTML = ''; // Hide choices while typing
+    keepBottom();
 
     let i = 0;
     const speed = 20; // Typing speed in ms (faster is better for UX)
@@ -440,6 +448,7 @@ function typeWriter(text, callback) {
         if (i < text.length) {
             outputDiv.innerHTML += text.charAt(i);
             i++;
+            keepBottom();
             setTimeout(type, speed);
         } else {
             // Add cursor at the end
@@ -466,13 +475,21 @@ function renderScene(sceneId) {
         }).join('');
 
         choicesDiv.innerHTML = choicesHtml;
+        keepBottom();
     });
 }
 
 // Start game (revela o terminal só quando há JS — bots não chegam aqui)
 document.addEventListener('DOMContentLoaded', () => {
     const terminal = document.getElementById('terminal');
-    if (terminal) terminal.style.display = 'block';
+    if (terminal) {
+        terminal.style.display = 'block';
+        // No mobile, traz o jogo para o topo da viewport (tira a caixa de aviso
+        // da frente) para o painel de altura fixa caber inteiro na tela.
+        if (window.matchMedia('(max-width: 600px)').matches) {
+            terminal.scrollIntoView({ block: 'start' });
+        }
+    }
     updateEndingCounter();
     renderScene('start');
 });

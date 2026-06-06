@@ -15,6 +15,11 @@
     color: #00ff00; /* Classic Terminal Green */
     position: relative;
     overflow: hidden;
+    /* Altura fixa: o terminal vira um painel estável que NÃO cresce a cada
+       resposta. O conteúdo rola dentro dele (terminal-body), não na página. */
+    display: flex;
+    flex-direction: column;
+    height: min(85vh, 600px);
 }
 
 .terminal-header {
@@ -50,8 +55,12 @@
 
 .terminal-body {
     padding: 2rem;
-    min-height: 400px;
     position: relative;
+    flex: 1 1 auto;
+    min-height: 0;          /* permite o flex encolher e o overflow funcionar */
+    overflow-y: auto;       /* rola DENTRO do terminal, sem empurrar a página */
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
 }
 
 .game-progress {
@@ -168,4 +177,18 @@
     transform: rotate(15deg);
     box-shadow: 5px 5px 0 #000;
     z-index: 20;
+}
+
+/* Mobile: terminal ocupa quase a tela toda e fica fixo; textos/botões menores. */
+@media (max-width: 600px) {
+    .terminal-window {
+        margin: 0.75rem auto;
+        height: 82vh;
+        box-shadow: 6px 6px 0 0 rgba(0, 0, 0, 0.2);
+    }
+    .terminal-body { padding: 1.1rem; }
+    .game-text { font-size: 1rem; line-height: 1.5; margin-bottom: 1.2rem; }
+    .choice-btn { padding: 0.7rem 0.85rem; font-size: 0.95rem; }
+    .choices-container { gap: 0.6rem; }
+    .sticker-404 { font-size: 2rem; top: -12px; right: -12px; padding: 0.35rem 0.7rem; }
 }
