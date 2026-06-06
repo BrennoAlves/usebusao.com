@@ -713,6 +713,10 @@ _UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 _IMAGEM_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
 _IMAGEM_MAX_ARQUIVOS = 200  # Rotação quando pasta excede esse número
 _IMAGEM_DIAS_EXPIRACAO = 90  # Apagar imagens mais antigas que X dias
+# Compressão da imagem de contato — economiza disco/egress e mantém o preview
+# inline do Telegram (abaixo do limite de 10000px de largura+altura)
+_IMAGEM_MAX_DIMENSION = 1600  # Max largura/altura em pixels
+_IMAGEM_JPEG_QUALITY = 82
 
 # Magic bytes dos formatos aceitos: JPEG, PNG, WEBP
 _MAGIC_BYTES: dict[bytes, str] = {
@@ -1002,6 +1006,15 @@ async def contato_post(
                 },
             )
 
+        # Comprimir: resize + strip EXIF + JPEG. Reduz egress e mantém o
+        # preview inline do Telegram. Se falhar, salva o original validado.
+        dados_comprimidos = _comprimir_imagem(
+            dados_imagem, _IMAGEM_MAX_DIMENSION, _IMAGEM_JPEG_QUALITY, "JPEG"
+        )
+        if dados_comprimidos is not None:
+            dados_imagem = dados_comprimidos
+            ext = "jpg"
+
         # Salvar com nome seguro (UUID — sem nome original do usuário)
         nome_arquivo = f"{uuid.uuid4().hex}.{ext}"
         caminho_arquivo = _UPLOADS_DIR / nome_arquivo
@@ -1169,14 +1182,16 @@ def _sanitize_phone(phone: str) -> str:
     return re.sub(r"\D", "", phone)
 
 
-def _processar_imagem_adocao(dados: bytes) -> bytes | None:
+def _comprimir_imagem(
+    dados: bytes, max_dim: int, quality: int, formato: str = "WEBP"
+) -> bytes | None:
     """
-    Validate, sanitize and compress an image using Pillow.
-    - Validates it's a real image (not a disguised file)
-    - Strips EXIF/metadata
-    - Resizes if larger than _ADOCAO_MAX_DIMENSION
-    - Converts to WebP for optimal size
-    Returns WebP bytes or None if invalid.
+    Valida, sanitiza e comprime uma imagem com Pillow.
+    - Valida que é uma imagem real (não um arquivo disfarçado)
+    - Remove EXIF/metadados
+    - Faz resize se maior que max_dim
+    - Recomprime no formato indicado (WEBP ou JPEG)
+    Retorna os bytes comprimidos ou None se inválida.
     """
     import io
 
@@ -1184,12 +1199,12 @@ def _processar_imagem_adocao(dados: bytes) -> bytes | None:
         from PIL import Image
 
         img = Image.open(io.BytesIO(dados))
-        img.verify()  # Verify it's a valid image
+        img.verify()  # confirma que é uma imagem válida
 
-        # Re-open after verify (verify() invalidates the image object)
+        # reabre após verify (que invalida o objeto)
         img = Image.open(io.BytesIO(dados))
 
-        # Convert RGBA/P to RGB (WebP doesn't always handle transparency well)
+        # converte RGBA/P para RGB (WebP/JPEG não lidam bem com transparência)
         if img.mode in ("RGBA", "P", "LA"):
             bg = Image.new("RGB", img.size, (255, 255, 255))
             if img.mode == "P":
@@ -1199,19 +1214,26 @@ def _processar_imagem_adocao(dados: bytes) -> bytes | None:
         elif img.mode != "RGB":
             img = img.convert("RGB")
 
-        # Resize if too large
+        # resize se maior que o limite
         w, h = img.size
-        max_dim = _ADOCAO_MAX_DIMENSION
         if w > max_dim or h > max_dim:
             ratio = min(max_dim / w, max_dim / h)
             img = img.resize((int(w * ratio), int(h * ratio)), Image.LANCZOS)
 
-        # Save as WebP (strips all metadata)
+        # salva no formato indicado (strip de todos os metadados)
         output = io.BytesIO()
-        img.save(output, format="WEBP", quality=_ADOCAO_WEBP_QUALITY, method=4)
+        if formato == "JPEG":
+            img.save(output, format="JPEG", quality=quality, optimize=True)
+        else:
+            img.save(output, format="WEBP", quality=quality, method=4)
         return output.getvalue()
     except Exception:
         return None
+
+
+def _processar_imagem_adocao(dados: bytes) -> bytes | None:
+    """Comprime imagem de adoção em WebP (wrapper de _comprimir_imagem)."""
+    return _comprimir_imagem(dados, _ADOCAO_MAX_DIMENSION, _ADOCAO_WEBP_QUALITY, "WEBP")
 
 
 def _validar_imagem_adocao(dados: bytes) -> bool:
