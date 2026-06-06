@@ -105,6 +105,23 @@
             </div>
 
             <script>
+            document.getElementById('imagem').addEventListener('change', function() {
+                var file = this.files[0];
+                var erro = document.getElementById('imagem-erro');
+                if (!erro) {
+                    erro = document.createElement('div');
+                    erro.id = 'imagem-erro';
+                    erro.className = 'text-danger small mt-1 fw-bold';
+                    this.parentNode.appendChild(erro);
+                }
+                if (file && file.size > 5 * 1024 * 1024) {
+                    erro.textContent = 'Imagem muito grande. Máximo permitido: 5MB.';
+                    this.value = '';
+                } else {
+                    erro.textContent = '';
+                }
+            });
+
             (function() {
                 var ts = document.querySelector('input[name="fts"]').value;
                 if (!ts) return;
