@@ -23,11 +23,21 @@ class TTLCache:
         self.ttl_seconds = ttl_seconds
         self._cache: dict[str, tuple[Any, datetime]] = {}
 
+    @staticmethod
+    def _eh_primitivo(valor: Any) -> bool:
+        """Só tipos estáveis entram na chave do cache."""
+        return isinstance(valor, str | int | float | bool | bytes | type(None))
+
     def __call__(self, func: Callable):
         @wraps(func)
         async def wrapper(*args, **kwargs):
-            # Create a simple key (not robust for complex objects, but fine for basic types)
-            key = f"{func.__name__}:{str(args)}:{str(kwargs)}"
+            # Monta a chave ignorando argumentos não-primitivos (ex.: self, sessão
+            # do banco). Sem isso, métodos recriados a cada request teriam um `self`
+            # com endereço de memória diferente toda vez — o cache nunca daria hit
+            # e o dicionário cresceria indefinidamente (vazamento de memória).
+            key_args = tuple(a for a in args if self._eh_primitivo(a))
+            key_kwargs = {k: v for k, v in kwargs.items() if self._eh_primitivo(v)}
+            key = f"{func.__name__}:{key_args}:{key_kwargs}"
 
             now = datetime.utcnow()
 

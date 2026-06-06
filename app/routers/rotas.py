@@ -6,11 +6,13 @@ horários agrupados por dia, mudanças recentes, próximos horários
 em tempo real, e reportar problemas nas rotas.
 """
 
+import time
 from datetime import datetime, timedelta
 from datetime import time as dt_time
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +29,33 @@ from ..utils.notificacoes import notificar_cc
 from .admin.dependencias import require_api_auth
 
 router = APIRouter()
+
+# Fuso usado pelos horários (os horários no banco são horário local brasileiro)
+TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
+
+# Rate limiting em memória para report de problemas (anti-spam).
+# O endpoint é público e dispara notificação, então precisa de freio por IP.
+# {ip: [timestamps]}
+_problema_attempts: dict[str, list[float]] = {}
+PROBLEMA_MAX_ATTEMPTS = 3
+PROBLEMA_WINDOW_SECONDS = 600  # 10 minutos
+
+
+def _check_problema_rate_limit(ip: str) -> bool:
+    """Retorna True se o IP ainda pode reportar dentro da janela de tempo."""
+    agora = time.time()
+    if ip in _problema_attempts:
+        _problema_attempts[ip] = [
+            t for t in _problema_attempts[ip] if agora - t < PROBLEMA_WINDOW_SECONDS
+        ]
+    if ip in _problema_attempts and len(_problema_attempts[ip]) >= PROBLEMA_MAX_ATTEMPTS:
+        return False
+    return True
+
+
+def _record_problema_attempt(ip: str) -> None:
+    """Registra um report bem-sucedido para fins de rate limiting."""
+    _problema_attempts.setdefault(ip, []).append(time.time())
 
 
 class SugestaoBusca(BaseModel):
@@ -343,8 +372,11 @@ async def get_proximos_horarios(
     if not rota:
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
 
-    # Get current time and day of week
-    now = datetime.now()
+    # Get current time and day of week.
+    # Usa o fuso de São Paulo (não o relógio do servidor) para que o cálculo
+    # de "próximo horário" funcione mesmo se a VM rodar em UTC. O .replace(tzinfo=None)
+    # deixa o horário "naive" para comparar com os horários do banco (também naive).
+    now = datetime.now(TZ_SAO_PAULO).replace(tzinfo=None)
     current_time = now.time()
     current_weekday = now.weekday()  # 0=Monday, 6=Sunday
 
@@ -432,7 +464,7 @@ class ProblemaCreate(BaseModel):
 async def reportar_problema(
     rota_id: int,
     problema: ProblemaCreate,
-    request: Any = None,  # Optional request object for IP logging
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ):
     """Report a problem with a route."""
@@ -443,6 +475,15 @@ async def reportar_problema(
 
     if not rota:
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
+
+    # Rate limit por IP: o endpoint é público e dispara notificação, então
+    # sem freio um bot poderia inundar o dono de notificações.
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_problema_rate_limit(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Você já reportou problemas recentemente. Aguarde alguns minutos.",
+        )
 
     # Validate length
     texto = problema.texto.strip()
@@ -456,15 +497,12 @@ async def reportar_problema(
 
     texto_limpo = re.sub(r"<[^>]*>", "", texto)
 
-    # Get IP if request is available (it might be passed via dependency injection or direct arg)
-    ip_origem = None
-    if request and hasattr(request, "client") and request.client:
-        ip_origem = request.client.host
-
-    novo_problema = ProblemaRota(rota_id=rota_id, texto=texto_limpo, ip_origem=ip_origem)
+    novo_problema = ProblemaRota(rota_id=rota_id, texto=texto_limpo, ip_origem=client_ip)
 
     db.add(novo_problema)
     await db.commit()
+
+    _record_problema_attempt(client_ip)
 
     await notificar_cc(f"Problema reportado na rota {rota.nome}.\n\n{texto_limpo}")
 

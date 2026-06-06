@@ -29,6 +29,24 @@ def event_loop():
     loop.close()
 
 
+@pytest.fixture(autouse=True)
+def _clear_ttl_caches():
+    """Limpa os caches TTL globais entre testes.
+
+    Os caches (cache_1h/cache_5m) são globais no processo e persistem entre
+    testes. Como cada teste usa um banco em memória próprio, um resultado
+    cacheado por um teste contaminaria o seguinte. Em produção (banco único)
+    o comportamento de cache compartilhado é o desejado.
+    """
+    from app.utils.cache import cache_1h, cache_5m
+
+    cache_1h._cache.clear()
+    cache_5m._cache.clear()
+    yield
+    cache_1h._cache.clear()
+    cache_5m._cache.clear()
+
+
 @pytest_asyncio.fixture
 async def db_engine():
     """Create a test database engine."""
