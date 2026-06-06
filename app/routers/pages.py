@@ -16,6 +16,8 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.utils.timeutils import utcnow
+
 from ..database import get_db
 from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
 from ..services.diff import DiffService
@@ -392,9 +394,9 @@ async def empresa_page(request: Request, slug: str, db: AsyncSession = Depends(g
         raise HTTPException(status_code=404, detail="Empresa não encontrada")
 
     # Get routes with schedule count and recent changes check efficiently
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    seven_days_ago = utcnow() - timedelta(days=7)
 
     # Use distinct counts because of multiple joins
     rotas_query = (
@@ -495,9 +497,9 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
     )
 
     # Get recent changes
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    seven_days_ago = utcnow() - timedelta(days=7)
 
     mudancas_query = (
         select(MudancaHorario)
@@ -847,7 +849,7 @@ def _cleanup_old_images() -> None:
     except Exception:
         return
 
-    limite = _dt.datetime.utcnow().timestamp() - (_IMAGEM_DIAS_EXPIRACAO * 86400)
+    limite = _dt.utcnow().timestamp() - (_IMAGEM_DIAS_EXPIRACAO * 86400)
 
     # Remove imagens expiradas
     sobreviventes = []
@@ -1442,11 +1444,9 @@ async def remover_adote_selfservice(
             status_code=404,
         )
 
-    from datetime import datetime
-
     animal.ativo = False
     animal.motivo_remocao = motivo
-    animal.removido_em = datetime.utcnow()
+    animal.removido_em = utcnow()
     animal.removido_por = "usuario"
     await db.commit()
 

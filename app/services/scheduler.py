@@ -5,12 +5,13 @@ Gerencia o scheduler APScheduler para executar scraping diário,
 com suporte a disparo manual e verificação de status.
 """
 
-from datetime import datetime
 from typing import Any, ClassVar
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+
+from app.utils.timeutils import utcnow
 
 from ..config import get_logger, get_settings
 
@@ -121,20 +122,20 @@ async def run_scraping_job() -> None:
     from .scraper_service import ScraperService
 
     logger.info("Starting scheduled scraping job")
-    start_time = datetime.utcnow()
+    start_time = utcnow()
 
     try:
         service = ScraperService()
         results = await service.scrape_all_empresas()
 
-        duration = (datetime.utcnow() - start_time).total_seconds()
+        duration = (utcnow() - start_time).total_seconds()
         logger.info(
             f"Scraping job completed in {duration:.2f}s. "
             f"Success: {results['success']}, Errors: {results['errors']}"
         )
 
     except Exception as e:
-        duration = (datetime.utcnow() - start_time).total_seconds()
+        duration = (utcnow() - start_time).total_seconds()
         logger.error(f"Scraping job failed after {duration:.2f}s: {e}")
 
 

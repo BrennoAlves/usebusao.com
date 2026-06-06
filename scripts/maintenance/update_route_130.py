@@ -7,12 +7,11 @@ Usage:
     python -m scripts.maintenance.update_route_130
 """
 
-from datetime import datetime
-
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.database import get_sync_database_url
+from app.utils.timeutils import utcnow
 
 # Horários segunda à sexta — Saída da Biquinha
 BIQUINHA = [
@@ -99,7 +98,7 @@ def update_route_130():
         print(f"Deletados {count_antes} horários.")
 
         # 4. Inserir novos horários
-        now = datetime.utcnow().isoformat()
+        now = utcnow().isoformat()
         inseridos = 0
 
         for hora_str, nota in BIQUINHA:

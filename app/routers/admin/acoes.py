@@ -7,13 +7,15 @@ disparo de scraping, resolução de problemas e exportação de logs.
 
 import csv
 import io
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
 from openpyxl import Workbook
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.utils.timeutils import utcnow
 
 from ...database import get_db
 from ...models import AnimalAdocao, Empresa, LogExecucao, ProblemaRota, Recado, Rota
@@ -180,7 +182,7 @@ async def export_logs(
     status_value = (status or "").strip()
     operacao_value = (operacao or "").strip()
     only_with_changes_value = only_with_changes == 1
-    since = datetime.utcnow() - timedelta(days=days)
+    since = utcnow() - timedelta(days=days)
     query = select(LogExecucao).where(LogExecucao.timestamp >= since)
     if empresa_id_value:
         query = query.where(LogExecucao.empresa_id == empresa_id_value)

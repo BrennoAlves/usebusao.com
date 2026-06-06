@@ -6,11 +6,12 @@ import asyncio
 import hashlib
 import random
 from abc import ABC, abstractmethod
-from datetime import datetime
 
 from bs4 import BeautifulSoup
 from playwright.async_api import Browser, Page, async_playwright
 from playwright.async_api import TimeoutError as PlaywrightTimeout
+
+from app.utils.timeutils import utcnow
 
 from ..config import get_context_logger, get_settings
 from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
@@ -208,7 +209,7 @@ class PlaywrightBaseScraper(ABC):
             "horarios": {},
             "hashes": {},
             "errors": [],
-            "started_at": datetime.utcnow().isoformat(),
+            "started_at": utcnow().isoformat(),
         }
 
         try:
@@ -244,7 +245,7 @@ class PlaywrightBaseScraper(ABC):
             self.logger.error(error_msg)
             result["errors"].append(error_msg)
 
-        result["finished_at"] = datetime.utcnow().isoformat()
+        result["finished_at"] = utcnow().isoformat()
         return result
 
     def get_wait_selector(self) -> str | None:

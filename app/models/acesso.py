@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 if TYPE_CHECKING:
@@ -25,7 +27,7 @@ class Acesso(Base):
     ip_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # Hashed IP for privacy
     user_agent: Mapped[str | None] = mapped_column(String(255))
     timestamp: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, server_default=func.now(), index=True
+        DateTime, default=utcnow, server_default=func.now(), index=True
     )
 
     # Relationship

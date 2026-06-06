@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 from functools import wraps
 from typing import Any
 
+from app.utils.timeutils import utcnow
+
 
 class TTLCache:
     """
@@ -39,7 +41,7 @@ class TTLCache:
             key_kwargs = {k: v for k, v in kwargs.items() if self._eh_primitivo(v)}
             key = f"{func.__name__}:{key_args}:{key_kwargs}"
 
-            now = datetime.utcnow()
+            now = utcnow()
 
             # Check cache
             if key in self._cache:

@@ -15,6 +15,8 @@ from pathlib import Path
 from fastapi import Cookie, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
+from app.utils.timeutils import utcnow
+
 from ...config import get_settings
 
 settings = get_settings()
@@ -74,7 +76,7 @@ def clear_login_attempts(ip: str):
 def create_session() -> str:
     """Cria uma nova sessão administrativa com validade de 24 horas."""
     token = secrets.token_urlsafe(32)
-    _admin_sessions[token] = datetime.utcnow() + timedelta(hours=24)
+    _admin_sessions[token] = utcnow() + timedelta(hours=24)
     return token
 
 
@@ -82,7 +84,7 @@ def verify_session(token: str | None) -> bool:
     """Verifica se a sessão é válida e não expirou."""
     if not token or token not in _admin_sessions:
         return False
-    if datetime.utcnow() > _admin_sessions[token]:
+    if utcnow() > _admin_sessions[token]:
         del _admin_sessions[token]
         return False
     return True

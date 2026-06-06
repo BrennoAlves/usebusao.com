@@ -5,6 +5,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 
@@ -31,7 +33,7 @@ class Recado(Base):
     lido: Mapped[bool] = mapped_column(Boolean, default=False)
     arquivado: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     def __repr__(self) -> str:
         return f"<Recado(id={self.id}, nome='{self.nome}', lido={self.lido})>"

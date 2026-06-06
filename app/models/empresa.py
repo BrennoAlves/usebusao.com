@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 if TYPE_CHECKING:
@@ -26,9 +28,9 @@ class Empresa(Base):
     site_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     ultima_atualizacao: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
     # Relationships

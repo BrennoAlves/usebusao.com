@@ -5,7 +5,7 @@ Permite auditar alterações registradas em `mudancas_horarios`,
 com filtros por empresa, rota, tipo e período.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -13,6 +13,8 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.utils.timeutils import utcnow
 
 from ...constants import get_dia_nome
 from ...database import get_db
@@ -51,7 +53,7 @@ async def admin_mudancas(
     empresa_id_value = _parse_optional_int(empresa_id)
     rota_id_value = _parse_optional_int(rota_id)
     tipo_value = (tipo or "").strip()
-    since = datetime.utcnow() - timedelta(days=days)
+    since = utcnow() - timedelta(days=days)
 
     query = (
         select(MudancaHorario)

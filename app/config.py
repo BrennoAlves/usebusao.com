@@ -8,10 +8,11 @@ incluindo banco de dados, API, rate limiting, scraping, logging e acesso admin.
 import json
 import logging
 import sys
-from datetime import datetime
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.utils.timeutils import utcnow
 
 
 class Settings(BaseSettings):
@@ -88,7 +89,7 @@ class JSONFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         log_data = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": utcnow().isoformat(),
             "level": record.levelname,
             "message": record.getMessage(),
             "module": record.module,

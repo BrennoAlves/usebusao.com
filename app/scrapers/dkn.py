@@ -13,6 +13,8 @@ import tempfile
 
 import httpx
 
+from app.utils.timeutils import utcnow
+
 from ..config import get_settings
 from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
 from .constants import (
@@ -146,7 +148,6 @@ class DKNScraper(PlaywrightBaseScraper):
         """
         Override scrape_all to handle PDF-based schedules.
         """
-        from datetime import datetime
 
         # Runtime map with SHA256 per route PDF collected in this run.
         self._pdf_hashes = {}
@@ -156,7 +157,7 @@ class DKNScraper(PlaywrightBaseScraper):
             "horarios": {},
             "hashes": {},
             "errors": [],
-            "started_at": datetime.utcnow().isoformat(),
+            "started_at": utcnow().isoformat(),
         }
 
         try:
@@ -201,7 +202,7 @@ class DKNScraper(PlaywrightBaseScraper):
             self.logger.error(error_msg)
             result["errors"].append(error_msg)
 
-        result["finished_at"] = datetime.utcnow().isoformat()
+        result["finished_at"] = utcnow().isoformat()
         return result
 
     async def _parse_pdf_horarios(

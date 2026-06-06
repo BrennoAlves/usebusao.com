@@ -1,12 +1,13 @@
 """Rotas do painel admin para gerenciar animais em adoção."""
 
-from datetime import datetime
 from pathlib import Path as FsPath
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.utils.timeutils import utcnow
 
 from ...database import get_db
 from ...models import AnimalAdocao
@@ -155,7 +156,7 @@ async def desativar_animal(
 
     animal.ativo = False
     animal.motivo_remocao = "Desativado pelo admin"
-    animal.removido_em = datetime.utcnow()
+    animal.removido_em = utcnow()
     animal.removido_por = "admin"
     await db.commit()
 

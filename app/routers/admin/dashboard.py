@@ -5,13 +5,15 @@ Renderiza o dashboard principal com estatísticas, gráficos e alertas,
 além da página de gerenciamento de problemas reportados.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.utils.timeutils import utcnow
 
 from ...database import get_db
 from ...models import Empresa, Horario, LogExecucao, ProblemaRota, Rota, SyncLog
@@ -63,7 +65,7 @@ async def admin_dashboard(
     logs = (await db.execute(logs_query)).scalars().all()
 
     # Contadores de sucesso/erro dos últimos 7 dias
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    seven_days_ago = utcnow() - timedelta(days=7)
     success_count = (
         await db.execute(
             select(func.count(LogExecucao.id)).where(

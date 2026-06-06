@@ -2,8 +2,9 @@
 
 import asyncio
 import sys
-from datetime import datetime
 from pathlib import Path
+
+from app.utils.timeutils import utcnow
 
 # Adiciona diretório raiz ao path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -32,7 +33,7 @@ async def seed_dkn():
             slug="dkn-transporte",
             site_url="https://dkntransporte.com.br/horarios",
             ativa=True,
-            created_at=datetime.utcnow(),
+            created_at=utcnow(),
         )
         db.add(empresa)
         await db.commit()

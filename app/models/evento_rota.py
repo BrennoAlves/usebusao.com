@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 if TYPE_CHECKING:
@@ -28,7 +30,7 @@ class EventoRota(Base):
         ForeignKey("eventos_especiais.id"), nullable=False, index=True
     )
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     # Relationships
     evento: Mapped[EventoEspecial] = relationship("EventoEspecial")

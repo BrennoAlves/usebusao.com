@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 
@@ -52,9 +54,9 @@ class Rota(Base):
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     horarios_fixos: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
     # Relationships

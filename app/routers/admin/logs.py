@@ -5,7 +5,7 @@ Exibe o histórico de execuções (scraping, atualizações, etc.)
 com filtros por empresa e status, e paginação.
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -13,6 +13,8 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.utils.timeutils import utcnow
 
 from ...database import get_db
 from ...models import Empresa, LogExecucao
@@ -52,7 +54,7 @@ async def admin_logs(
     status_value = (status or "").strip()
     operacao_value = (operacao or "").strip()
     only_with_changes_value = only_with_changes == 1
-    since = datetime.utcnow() - timedelta(days=days)
+    since = utcnow() - timedelta(days=days)
 
     # Query base com eager-load da empresa
     query = (

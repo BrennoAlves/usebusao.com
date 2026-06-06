@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.utils.timeutils import utcnow
+
 from ..config import get_settings
 from ..models import Acesso, Empresa, Rota
 from ..utils.cache import cache_1h
@@ -166,7 +168,7 @@ class EstatisticasService:
 
     async def get_acessos_por_origem(self, days: int = 30) -> list[dict]:
         """Get access count grouped by origin (source)."""
-        since = datetime.utcnow() - timedelta(days=days)
+        since = utcnow() - timedelta(days=days)
 
         query = (
             select(Acesso.origem, func.count(Acesso.id).label("total"))
@@ -193,7 +195,7 @@ class EstatisticasService:
     @cache_1h
     async def get_rotas_populares(self, limit: int = 6, days: int = 30) -> list[dict]:
         """Get most popular routes based on access count."""
-        since = datetime.utcnow() - timedelta(days=days)
+        since = utcnow() - timedelta(days=days)
 
         total_acessos_col = func.count(Acesso.id).label("total_acessos")
 
@@ -400,7 +402,7 @@ class EstatisticasService:
 
     async def get_top_rotas(self, limit: int = 10, days: int = 30) -> list[dict]:
         """Get top routes with access count for admin."""
-        since = datetime.utcnow() - timedelta(days=days)
+        since = utcnow() - timedelta(days=days)
 
         total_acessos_col = func.count(Acesso.id).label("total_acessos")
 

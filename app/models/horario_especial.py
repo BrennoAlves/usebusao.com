@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 if TYPE_CHECKING:
@@ -31,9 +33,9 @@ class HorarioEspecial(Base):
     hora: Mapped[time] = mapped_column(Time, nullable=False)
     observacao: Mapped[str | None] = mapped_column(String(255), nullable=True)
     nota: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
     # Relationships

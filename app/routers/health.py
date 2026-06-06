@@ -5,13 +5,14 @@ Verifica o estado do banco de dados e do scheduler,
 retornando status detalhado para monitoramento.
 """
 
-from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.utils.timeutils import utcnow
 
 from ..config import get_settings
 from ..database import get_db
@@ -25,7 +26,7 @@ async def health_check(db: AsyncSession = Depends(get_db)):
     """Health check endpoint with detailed status."""
     status: dict[str, Any] = {
         "status": "healthy",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": utcnow().isoformat(),
         "version": settings.app_version,
         "checks": {},
     }
@@ -53,4 +54,4 @@ async def health_check(db: AsyncSession = Depends(get_db)):
 @router.get("/ping")
 async def ping():
     """Simple ping endpoint for keep-alive."""
-    return {"pong": True, "timestamp": datetime.utcnow().isoformat()}
+    return {"pong": True, "timestamp": utcnow().isoformat()}

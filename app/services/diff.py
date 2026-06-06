@@ -18,6 +18,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.utils.timeutils import utcnow
+
 from ..config import get_context_logger
 from ..constants import get_dia_nome
 from ..custom_types import DiffStats, HorarioScrapedData
@@ -298,7 +300,7 @@ class DiffService:
         """Record a schedule change in the database."""
         mudanca = MudancaHorario(
             rota_id=rota_id,
-            data=datetime.utcnow(),
+            data=utcnow(),
             tipo=tipo,
             dia_semana=dia_semana,
             hora_anterior=hora_anterior,
@@ -325,7 +327,7 @@ class DiffService:
 
     async def cleanup_old_changes(self, days: int = 30) -> None:
         """Remove changes older than specified days."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
         await self.db.execute(delete(MudancaHorario).where(MudancaHorario.data < cutoff))
 
     @cache_5m
@@ -333,7 +335,7 @@ class DiffService:
         self, empresa_id: int | None = None, days: int = 7, limit: int = 50
     ) -> list[MudancaHorario]:
         """Get recent changes, optionally filtered by company."""
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow() - timedelta(days=days)
         query = (
             select(MudancaHorario)
             .options(selectinload(MudancaHorario.rota).selectinload(Rota.empresa))

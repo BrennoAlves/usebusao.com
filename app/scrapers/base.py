@@ -9,10 +9,11 @@ import asyncio
 import hashlib
 import random
 from abc import ABC, abstractmethod
-from datetime import datetime
 
 import httpx
 from bs4 import BeautifulSoup
+
+from app.utils.timeutils import utcnow
 
 from ..config import get_context_logger, get_settings
 from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
@@ -185,7 +186,7 @@ class BaseScraper(ABC):
             "horarios": {},
             "hashes": {},
             "errors": [],
-            "started_at": datetime.utcnow().isoformat(),
+            "started_at": utcnow().isoformat(),
         }
 
         try:
@@ -219,7 +220,7 @@ class BaseScraper(ABC):
             self.logger.error(error_msg)
             result["errors"].append(error_msg)
 
-        result["finished_at"] = datetime.utcnow().isoformat()
+        result["finished_at"] = utcnow().isoformat()
         return result
 
     def validate_rota(self, rota: RotaScrapedData) -> bool:

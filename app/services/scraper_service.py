@@ -10,6 +10,8 @@ from datetime import date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.utils.timeutils import utcnow
+
 from ..config import get_logger
 from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
 from ..database import AsyncSessionLocal
@@ -100,7 +102,7 @@ class ScraperService:
 
     async def _scrape_empresa(self, db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
         """Internal method to scrape a company."""
-        start_time = datetime.utcnow()
+        start_time = utcnow()
         result: ScrapingDetail = {
             "empresa_id": empresa.id,
             "empresa_slug": empresa.slug,
@@ -262,7 +264,7 @@ class ScraperService:
                         pass
 
             # Update empresa timestamp
-            empresa.ultima_atualizacao = datetime.utcnow()
+            empresa.ultima_atualizacao = utcnow()
             await db.commit()
 
             result["success"] = True
@@ -366,7 +368,7 @@ class ScraperService:
         horarios: int | None = None,
     ):
         """Log the execution result."""
-        duration = (datetime.utcnow() - start_time).total_seconds()
+        duration = (utcnow() - start_time).total_seconds()
 
         log = LogExecucao(
             empresa_id=empresa_id,

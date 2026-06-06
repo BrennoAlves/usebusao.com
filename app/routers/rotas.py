@@ -18,6 +18,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.utils.timeutils import utcnow
+
 from ..constants import get_dia_nome
 from ..database import get_db, remove_accents
 from ..models import Empresa, Horario, MudancaHorario, ProblemaRota, Rota
@@ -154,7 +156,7 @@ async def _get_rota_with_relations(db: AsyncSession, rota_id: int) -> Rota | Non
 
 async def _has_recent_changes(db: AsyncSession, rota_id: int, days: int = 7) -> bool:
     """Check if a route has changes in the last N days."""
-    cutoff = datetime.utcnow() - timedelta(days=days)
+    cutoff = utcnow() - timedelta(days=days)
     query = select(func.count(MudancaHorario.id)).where(
         MudancaHorario.rota_id == rota_id, MudancaHorario.data >= cutoff
     )
@@ -256,7 +258,7 @@ async def get_rota_mudancas(
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
 
     # Get changes
-    since_date = datetime.utcnow() - timedelta(days=dias)
+    since_date = utcnow() - timedelta(days=dias)
     query = (
         select(MudancaHorario)
         .where(MudancaHorario.rota_id == rota_id, MudancaHorario.data >= since_date)

@@ -6,6 +6,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.utils.timeutils import utcnow
+
 from ..database import Base
 
 
@@ -39,7 +41,7 @@ class AnimalAdocao(Base):
     # Security metadata
     ip_origem: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     @property
     def fotos(self) -> list[str]:

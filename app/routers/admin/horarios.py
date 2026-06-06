@@ -6,13 +6,14 @@ de rotas, além da integração com o Gemini AI para edição via chat.
 """
 
 import json
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+
+from app.utils.timeutils import utcnow
 
 from ...config import get_settings
 from ...database import get_db
@@ -265,7 +266,7 @@ async def api_export_horarios(
     excel_service = ExcelService()
     xlsx_bytes = excel_service.export_to_xlsx(grouped)
 
-    filename = f"horarios_{rota.numero}_{datetime.utcnow().strftime('%Y%m%d')}.xlsx"
+    filename = f"horarios_{rota.numero}_{utcnow().strftime('%Y%m%d')}.xlsx"
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
