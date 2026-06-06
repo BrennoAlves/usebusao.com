@@ -23,6 +23,7 @@ from ..schemas.horario import HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
 from ..schemas.rota import RotaCreate, RotaDetalhada, RotaResponse, RotaUpdate
 from ..services.slug_service import resolve_unique_route_slug
+from ..utils.notificacoes import notificar_cc
 from .admin.dependencias import require_api_auth
 
 router = APIRouter()
@@ -464,5 +465,7 @@ async def reportar_problema(
 
     db.add(novo_problema)
     await db.commit()
+
+    await notificar_cc(f"Problema reportado na rota {rota.nome}.\n\n{texto_limpo}")
 
     return {"message": "Problema reportado com sucesso. Obrigado!"}

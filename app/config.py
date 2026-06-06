@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # Keep-alive
     keep_alive_interval: int = 600  # 10 minutes in seconds
 
+    # cc — gateway de notificações
+    cc_notify_url: str = ""
+    cc_notify_token: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

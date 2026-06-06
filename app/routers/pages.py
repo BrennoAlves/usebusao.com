@@ -20,6 +20,7 @@ from ..database import get_db
 from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
 from ..services.diff import DiffService
 from ..services.estatisticas import EstatisticasService
+from ..utils.notificacoes import notificar_cc
 
 
 def _parse_observacoes(obs_text: str | None) -> list[dict]:
@@ -1024,6 +1025,12 @@ async def contato_post(
     await db.commit()
 
     _record_contact_attempt(client_ip)
+
+    partes = [f"Contato de {nome}."]
+    if email:
+        partes.append(email)
+    partes.append(mensagem)
+    await notificar_cc("\n\n".join(partes))
 
     return templates.TemplateResponse(
         request,
