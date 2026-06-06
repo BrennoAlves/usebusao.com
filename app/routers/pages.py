@@ -1026,11 +1026,16 @@ async def contato_post(
 
     _record_contact_attempt(client_ip)
 
-    partes = [f"Contato de {nome}."]
-    if email:
-        partes.append(email)
-    partes.append(mensagem)
-    await notificar_cc("\n\n".join(partes))
+    remetente = f"{nome} ({email})" if email else nome
+    carta = (
+        "Oi, chegou uma mensagem de contato no usebusao.\n\n"
+        f"De: {remetente}\n\n"
+        f"Mensagem:\n{mensagem}"
+    )
+    imagem_url = None
+    if imagem_path_salvo:
+        imagem_url = f"{get_settings().site_base_url}/static/{imagem_path_salvo}"
+    await notificar_cc(carta, imagem_url=imagem_url)
 
     return templates.TemplateResponse(
         request,

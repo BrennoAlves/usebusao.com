@@ -105,18 +105,34 @@
             </div>
 
             <script>
-            document.getElementById('imagem').addEventListener('change', function() {
-                var file = this.files[0];
+            var IMAGEM_MAX = 5 * 1024 * 1024;
+
+            function imagemErroBox() {
                 var erro = document.getElementById('imagem-erro');
                 if (!erro) {
                     erro = document.createElement('div');
                     erro.id = 'imagem-erro';
                     erro.className = 'text-danger small mt-1 fw-bold';
-                    this.parentNode.appendChild(erro);
+                    document.getElementById('imagem').parentNode.appendChild(erro);
                 }
-                if (file && file.size > 5 * 1024 * 1024) {
+                return erro;
+            }
+
+            document.getElementById('contato-form').addEventListener('submit', function(e) {
+                var input = document.getElementById('imagem');
+                var file = input.files[0];
+                if (file && file.size > IMAGEM_MAX) {
+                    e.preventDefault();
+                    imagemErroBox().textContent = 'Imagem muito grande. Máximo permitido: 5MB.';
+                    input.focus();
+                }
+            });
+
+            document.getElementById('imagem').addEventListener('change', function() {
+                var file = this.files[0];
+                var erro = imagemErroBox();
+                if (file && file.size > IMAGEM_MAX) {
                     erro.textContent = 'Imagem muito grande. Máximo permitido: 5MB.';
-                    this.value = '';
                 } else {
                     erro.textContent = '';
                 }

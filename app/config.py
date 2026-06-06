@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     # cc — gateway de notificações
     cc_notify_url: str = ""
     cc_notify_token: str = ""
+    site_base_url: str = "https://usebusao.com"
 
 
 @lru_cache
