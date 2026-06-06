@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
-from .config import get_settings
+from .config import get_logger, get_settings
 
 settings = get_settings()
 
@@ -58,7 +58,7 @@ def _on_connect(dbapi_connection, connection_record):
             dbapi_connection.create_function("unaccent", 1, remove_accents)
     except Exception as e:
         # Log error or pass if not sqlite
-        print(f"Error registering sqlite functions: {e}")
+        get_logger().warning(f"Error registering sqlite functions: {e}")
 
 
 # Async session factory

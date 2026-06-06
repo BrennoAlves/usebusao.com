@@ -47,6 +47,12 @@ env/
 *.sqlite
 *.sqlite3
 
+# Uploads de usuários (conteúdo enviado não deve ser versionado)
+/app/static/uploads/adocao/*
+/app/static/uploads/recados/*
+!/app/static/uploads/adocao/.gitkeep
+!/app/static/uploads/recados/.gitkeep
+
 # Logs
 logs/
 *.log
