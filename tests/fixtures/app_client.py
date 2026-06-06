@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.database import Base, get_db
 from app.main import app as _app
-from app.routers import pages as pages_router
 from app.routers.admin.dependencias import create_session
 
 
@@ -68,13 +67,11 @@ async def test_app(integration_session_factory):
                 await session.close()
 
     _app.dependency_overrides[get_db] = _override_get_db
-    pages_router._contact_attempts.clear()
 
     try:
         yield _app
     finally:
         _app.dependency_overrides.clear()
-        pages_router._contact_attempts.clear()
 
 
 @pytest_asyncio.fixture

@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     max_xlsx_rows: int = 500  # Limite de linhas por aba em uploads XLSX
     pdf_parse_timeout: int = 30  # Timeout em segundos para parsing de PDF
 
+    # Estado persistido (sessões admin + rate-limits) — SQLite dedicado
+    state_db_path: str = "usebusao_state.db"
+
     # Privacy
     ip_hash_salt: str = ""
 

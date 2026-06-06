@@ -6,7 +6,6 @@ horários agrupados por dia, mudanças recentes, próximos horários
 em tempo real, e reportar problemas nas rotas.
 """
 
-import time
 from datetime import datetime, timedelta
 from datetime import time as dt_time
 from typing import Any
@@ -18,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.utils import state_store
 from app.utils.timeutils import utcnow
 
 from ..constants import get_dia_nome
@@ -35,29 +35,20 @@ router = APIRouter()
 # Fuso usado pelos horários (os horários no banco são horário local brasileiro)
 TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
-# Rate limiting em memória para report de problemas (anti-spam).
+# Rate limiting para report de problemas (anti-spam), persistido em state_store.
 # O endpoint é público e dispara notificação, então precisa de freio por IP.
-# {ip: [timestamps]}
-_problema_attempts: dict[str, list[float]] = {}
 PROBLEMA_MAX_ATTEMPTS = 3
 PROBLEMA_WINDOW_SECONDS = 600  # 10 minutos
 
 
 def _check_problema_rate_limit(ip: str) -> bool:
     """Retorna True se o IP ainda pode reportar dentro da janela de tempo."""
-    agora = time.time()
-    if ip in _problema_attempts:
-        _problema_attempts[ip] = [
-            t for t in _problema_attempts[ip] if agora - t < PROBLEMA_WINDOW_SECONDS
-        ]
-    if ip in _problema_attempts and len(_problema_attempts[ip]) >= PROBLEMA_MAX_ATTEMPTS:
-        return False
-    return True
+    return state_store.rate_count("problema", ip, PROBLEMA_WINDOW_SECONDS) < PROBLEMA_MAX_ATTEMPTS
 
 
 def _record_problema_attempt(ip: str) -> None:
     """Registra um report bem-sucedido para fins de rate limiting."""
-    _problema_attempts.setdefault(ip, []).append(time.time())
+    state_store.rate_record("problema", ip)
 
 
 class SugestaoBusca(BaseModel):

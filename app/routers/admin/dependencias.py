@@ -9,13 +9,12 @@ import hashlib
 import hmac
 import secrets
 import time
-from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import Cookie, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
-from app.utils.timeutils import utcnow
+from app.utils import state_store
 
 from ...config import get_settings
 
@@ -31,11 +30,9 @@ app_path = Path(__file__).parent.parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
 templates.env.globals["cache_v"] = str(int(_time.time()))
 
-# Armazenamento de sessões em memória (em produção, usar Redis ou banco)
-_admin_sessions: dict[str, datetime] = {}
-
-# Rate limiting de login: {ip: [timestamps]}
-_login_attempts: dict[str, list[float]] = {}
+# Sessões e rate-limits ficam num SQLite leve (state_store) para sobreviver a
+# restart sem depender de Redis. Ver app/utils/state_store.py.
+SESSION_MAX_AGE_SECONDS = 24 * 3600
 LOGIN_MAX_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 900  # 15 minutos
 
@@ -45,55 +42,35 @@ REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 3600
 
 def check_login_rate_limit(ip: str) -> bool:
     """Verifica se o IP está bloqueado por rate limiting. Retorna True se permitido."""
-    current_time = time.time()
-
-    # Limpa tentativas antigas
-    if ip in _login_attempts:
-        _login_attempts[ip] = [
-            t for t in _login_attempts[ip] if current_time - t < LOGIN_WINDOW_SECONDS
-        ]
-
-    # Verifica limite
-    if ip in _login_attempts and len(_login_attempts[ip]) >= LOGIN_MAX_ATTEMPTS:
-        return False
-
-    return True
+    return state_store.rate_count("login", ip, LOGIN_WINDOW_SECONDS) < LOGIN_MAX_ATTEMPTS
 
 
 def record_login_attempt(ip: str):
     """Registra uma tentativa de login falhada."""
-    if ip not in _login_attempts:
-        _login_attempts[ip] = []
-    _login_attempts[ip].append(time.time())
+    state_store.rate_record("login", ip)
 
 
 def clear_login_attempts(ip: str):
     """Limpa tentativas de login após login bem-sucedido."""
-    if ip in _login_attempts:
-        del _login_attempts[ip]
+    state_store.rate_clear("login", ip)
 
 
 def create_session() -> str:
     """Cria uma nova sessão administrativa com validade de 24 horas."""
     token = secrets.token_urlsafe(32)
-    _admin_sessions[token] = utcnow() + timedelta(hours=24)
+    state_store.session_set(token, time.time() + SESSION_MAX_AGE_SECONDS)
     return token
 
 
 def verify_session(token: str | None) -> bool:
     """Verifica se a sessão é válida e não expirou."""
-    if not token or token not in _admin_sessions:
-        return False
-    if utcnow() > _admin_sessions[token]:
-        del _admin_sessions[token]
-        return False
-    return True
+    return bool(token) and state_store.session_is_valid(token)
 
 
 def invalidate_session(token: str | None):
     """Invalida uma sessão administrativa existente."""
-    if token and token in _admin_sessions:
-        del _admin_sessions[token]
+    if token:
+        state_store.session_delete(token)
 
 
 # --- Remember-me (cookie assinado stateless) ---

@@ -16,6 +16,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.utils import state_store
 from app.utils.timeutils import utcnow
 
 from ..database import get_db
@@ -727,9 +728,7 @@ _MAGIC_BYTES: dict[bytes, str] = {
     b"RIFF": "webp",  # WEBP começa com RIFF....WEBP — verificado depois
 }
 
-# Rate limiting específico para contato (em memória)
-# {ip: [timestamps]}
-_contact_attempts: dict[str, list[float]] = {}
+# Rate limiting específico para contato (persistido em state_store)
 CONTACT_MAX_ATTEMPTS = 1
 CONTACT_WINDOW_SECONDS = 600  # 10 minutos entre mensagens
 
@@ -788,26 +787,12 @@ def _expected_js_challenge(token: str | None) -> str:
 
 def _check_contact_rate_limit(ip: str) -> bool:
     """Verifica se o IP pode enviar mensagem (1 a cada 10 min)."""
-    current_time = time.time()
-
-    # Limpa tentativas antigas
-    if ip in _contact_attempts:
-        _contact_attempts[ip] = [
-            t for t in _contact_attempts[ip] if current_time - t < CONTACT_WINDOW_SECONDS
-        ]
-
-    # Verifica limite
-    if ip in _contact_attempts and len(_contact_attempts[ip]) >= CONTACT_MAX_ATTEMPTS:
-        return False
-
-    return True
+    return state_store.rate_count("contact", ip, CONTACT_WINDOW_SECONDS) < CONTACT_MAX_ATTEMPTS
 
 
 def _record_contact_attempt(ip: str):
     """Registra envio de mensagem."""
-    if ip not in _contact_attempts:
-        _contact_attempts[ip] = []
-    _contact_attempts[ip].append(time.time())
+    state_store.rate_record("contact", ip)
 
 
 def _validar_imagem(dados: bytes) -> str | None:
@@ -1074,27 +1059,17 @@ _ADOCAO_IMAGEM_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
 _ADOCAO_MAX_DIMENSION = 1200  # Max width/height in pixels
 _ADOCAO_WEBP_QUALITY = 80
 
-# Rate limiting para envio de adoção
-_adocao_attempts: dict[str, list[float]] = {}
+# Rate limiting para envio de adoção (persistido em state_store)
 ADOCAO_MAX_ATTEMPTS = 1
 ADOCAO_WINDOW_SECONDS = 600  # 10 minutos
 
 
 def _check_adocao_rate_limit(ip: str) -> bool:
-    current_time = time.time()
-    if ip in _adocao_attempts:
-        _adocao_attempts[ip] = [
-            t for t in _adocao_attempts[ip] if current_time - t < ADOCAO_WINDOW_SECONDS
-        ]
-    if ip in _adocao_attempts and len(_adocao_attempts[ip]) >= ADOCAO_MAX_ATTEMPTS:
-        return False
-    return True
+    return state_store.rate_count("adocao", ip, ADOCAO_WINDOW_SECONDS) < ADOCAO_MAX_ATTEMPTS
 
 
 def _record_adocao_attempt(ip: str):
-    if ip not in _adocao_attempts:
-        _adocao_attempts[ip] = []
-    _adocao_attempts[ip].append(time.time())
+    state_store.rate_record("adocao", ip)
 
 
 @router.get("/adote", response_class=HTMLResponse)

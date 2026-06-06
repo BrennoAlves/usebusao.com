@@ -46,6 +46,9 @@ env/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.db-journal
 
 # Uploads de usuários (conteúdo enviado não deve ser versionado)
 /app/static/uploads/adocao/*

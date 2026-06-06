@@ -2,7 +2,9 @@
 
 import asyncio
 import os
+import tempfile
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -11,6 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 # Garante ambiente previsível para toda suíte.
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 os.environ.setdefault("IP_HASH_SALT", "tests-only-salt")
+# Estado (sessões/rate-limits) num SQLite temporário, fora do repo.
+os.environ.setdefault("STATE_DB_PATH", str(Path(tempfile.gettempdir()) / "usebusao_test_state.db"))
 
 # Carrega fixtures de integração com app isolado.
 pytest_plugins = ("tests.fixtures.app_client",)
@@ -45,6 +49,16 @@ def _clear_ttl_caches():
     yield
     cache_1h._cache.clear()
     cache_5m._cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_state_store():
+    """Limpa o estado persistido (sessões/rate-limits) entre testes."""
+    from app.utils import state_store
+
+    state_store.reset_all()
+    yield
+    state_store.reset_all()
 
 
 @pytest_asyncio.fixture
