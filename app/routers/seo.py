@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Response
 from fastapi.responses import FileResponse
@@ -48,7 +49,8 @@ async def favicon_ico():
 @router.get("/sitemap.xml", response_class=Response, include_in_schema=False)
 async def sitemap_xml():
     base_url = "https://usebusao.com"
-    today = datetime.now().strftime("%Y-%m-%d")
+    # Data local de São Paulo, explícita — não depende do fuso do servidor.
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
 
     xml = [
         '<?xml version="1.0" encoding="UTF-8"?>',
