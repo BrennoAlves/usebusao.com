@@ -5,6 +5,8 @@ Gerencia login, logout e redirecionamento de sessões
 para o painel admin do UseBusao.
 """
 
+import hmac
+
 from fastapi import APIRouter, Cookie, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -55,7 +57,7 @@ async def admin_login(
             status_code=303,
         )
 
-    if passkey == settings.admin_api_key:
+    if hmac.compare_digest(passkey, settings.admin_api_key):
         # Bloqueia login se admin key é o valor padrão em produção
         if settings.admin_api_key == "change-me-in-production" and not settings.debug:
             return RedirectResponse(

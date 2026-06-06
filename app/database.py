@@ -85,13 +85,23 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def init_db():
-    """Initialize database tables."""
+    """Initialize database tables.
+
+    NOTA: o caminho oficial de schema é o Alembic (rodado no deploy via
+    `alembic upgrade head`). Estas linhas existem porque a tabela
+    `animais_adocao` e suas colunas ainda não têm migration própria —
+    o ideal é migrá-las para o Alembic e remover este bloco. Veja o ponto
+    #4 da revisão de arquitetura.
+    """
     from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
 
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-        # Migrar colunas novas (SQLite ADD COLUMN, ignora se já existem)
+        # Migrar colunas novas (SQLite ADD COLUMN). Se a coluna já existe o
+        # SQLite lança "duplicate column name" — isso é esperado e ignorado.
+        # Qualquer outro erro deve propagar em vez de ser engolido silenciosamente.
         for col_sql in [
             "ALTER TABLE animais_adocao ADD COLUMN codigo_gestao VARCHAR(50)",
             "ALTER TABLE animais_adocao ADD COLUMN motivo_remocao VARCHAR(200)",
@@ -100,8 +110,9 @@ async def init_db():
         ]:
             try:
                 await conn.execute(text(col_sql))
-            except Exception:
-                pass
+            except OperationalError as e:
+                if "duplicate column name" not in str(e).lower():
+                    raise
 
 
 async def close_db():

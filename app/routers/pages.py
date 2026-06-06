@@ -597,7 +597,7 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
 async def todas_rotas(
     request: Request,
     page: int = Query(1, ge=1),
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
     """List all routes page with pagination."""
@@ -1310,12 +1310,11 @@ async def processar_adote_enviar(
     if is_human != "true":
         return _erro("Confirme que você é humano.")
 
-    # Rate limiting
-    client_ip = (
-        request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
-        .split(",")[0]
-        .strip()
-    )
+    # Rate limiting.
+    # Usa request.client.host (já reescrito pelo ProxyHeadersMiddleware a partir
+    # do proxy confiável). Ler o header X-Forwarded-For cru seria spoofável e
+    # permitiria furar o rate-limit enviando IPs falsos.
+    client_ip = request.client.host if request.client else "unknown"
     if not _check_adocao_rate_limit(client_ip):
         return _erro("Você já enviou um animal recentemente. Aguarde alguns minutos.")
 

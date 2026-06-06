@@ -188,7 +188,7 @@ async def require_api_auth(
 
     # Verifica header X-API-Key
     api_key = request.headers.get("X-API-Key")
-    if api_key and api_key == settings.admin_api_key:
+    if api_key and hmac.compare_digest(api_key, settings.admin_api_key):
         return True
 
     raise HTTPException(status_code=401, detail="Not authenticated")
