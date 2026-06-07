@@ -84,6 +84,31 @@ def build_smoke_urls(health_url: str) -> list[str]:
     return [health_url, urljoin(base, "/"), urljoin(base, "/adoado/login")]
 
 
+def wait_for_health(
+    health_url: str, timeout_seconds: int = 30, interval_seconds: float = 1.0
+) -> None:
+    """Aguarda o serviço responder 200 em health_url, com tentativas até o timeout.
+
+    Evita falso negativo quando o uvicorn ainda está subindo: numa e2-micro
+    (CPU compartilhada) o bind pode levar mais que poucos segundos sob contenção.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    last_error = "nenhuma tentativa"
+    while time.monotonic() < deadline:
+        req = Request(health_url, method="GET")
+        try:
+            with urlopen(req, timeout=5) as resp:
+                if int(resp.status) == 200:
+                    return
+                last_error = f"status={resp.status}"
+        except (HTTPError, URLError, TimeoutError) as exc:
+            last_error = str(exc)
+        time.sleep(interval_seconds)
+    raise DeployError(
+        f"Serviço não respondeu 200 em {health_url} após {timeout_seconds}s: {last_error}"
+    )
+
+
 def http_smoke(urls: list[str]) -> dict[str, int]:
     """Executa smoke GET e exige HTTP 200 em todas as URLs."""
     out: dict[str, int] = {}
@@ -186,6 +211,12 @@ def parse_args() -> argparse.Namespace:
         help="URL de health para smoke checks",
     )
     parser.add_argument(
+        "--health-timeout",
+        type=int,
+        default=30,
+        help="Segundos para aguardar o serviço responder 200 em /health antes do smoke",
+    )
+    parser.add_argument(
         "--backup-dir",
         default="/tmp",
         help="Diretório para backup SQLite antes do deploy",
@@ -264,7 +295,7 @@ def main() -> int:
 
         run_cmd([".venv/bin/alembic", "upgrade", "head"], cwd=repo_root)
         restart_service(args.service)
-        time.sleep(3)
+        wait_for_health(args.health_url, timeout_seconds=args.health_timeout)
 
         smoke_urls = build_smoke_urls(args.health_url)
         smoke_status = http_smoke(smoke_urls)
