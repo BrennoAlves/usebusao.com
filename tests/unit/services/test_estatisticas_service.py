@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 
 import pytest
 
@@ -74,14 +74,10 @@ def test_should_ignore_user_agent_bloqueia_crawlers():
 
 
 def test_calcular_frequencia_por_dias_em_periodo():
-    dias_por_visitante = {
-        "a": {date(2026, 2, 17), date(2026, 2, 16), date(2026, 2, 15)},
-        "b": {date(2026, 2, 17)},
-        "c": {date(2026, 2, 16), date(2026, 2, 14)},
-        "d": {date(2026, 2, 10), date(2026, 1, 25)},
-    }
+    # Histograma {n_dias_distintos: visitantes}: a=3, b=1, c=2, d=2 dias.
+    histograma = {3: 1, 1: 1, 2: 2}
     stats = EstatisticasService._calcular_frequencia_por_dias(
-        dias_por_visitante=dias_por_visitante,
+        histograma=histograma,
         patamares=(2, 7, 14, 30),
         periodo_dias=30,
     )
@@ -103,7 +99,7 @@ def test_calcular_frequencia_por_dias_em_periodo():
 
 def test_calcular_frequencia_por_dias_sem_visitantes():
     stats = EstatisticasService._calcular_frequencia_por_dias(
-        dias_por_visitante={},
+        histograma={},
         patamares=(2, 7),
         periodo_dias=30,
     )
@@ -195,3 +191,63 @@ async def test_get_estatisticas_404_agrega_taxas_e_distribuicao(db_session):
     assert len(stats["distribuicao_finais"]) == 8
     assert stats["distribuicao_finais"][0]["final_id"] == "final_limbo"
     assert stats["distribuicao_finais"][0]["total"] == 1
+
+
+def _fix_now_sp(monkeypatch, dt_sp):
+    """Fixa _now_sp para tornar as janelas de tempo determinísticas nos testes."""
+    monkeypatch.setattr(EstatisticasService, "_now_sp", classmethod(lambda cls: dt_sp))
+
+
+@pytest.mark.asyncio
+async def test_get_acessos_por_dia_agrupa_por_dia_sp(db_session, monkeypatch):
+    """O agrupamento em SQL deve usar o dia de São Paulo (UTC-3), não o de UTC."""
+    _fix_now_sp(monkeypatch, datetime(2026, 2, 17, 10, 0, tzinfo=EstatisticasService.TZ_SAO_PAULO))
+
+    # 02:59 UTC -> 23:59 SP do dia 16
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 2, 59), ip_hash="a")
+    # 03:01 e 05:00 UTC -> dia 17 SP
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 3, 1), ip_hash="b")
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 5, 0), ip_hash="c")
+
+    service = EstatisticasService(db_session)
+    por_data = {d["data"]: d["acessos"] for d in await service.get_acessos_por_dia(days=7)}
+
+    assert por_data.get("2026-02-16") == 1
+    assert por_data.get("2026-02-17") == 2
+
+
+@pytest.mark.asyncio
+async def test_get_visitantes_por_dia_conta_ip_distinto(db_session, monkeypatch):
+    """Visitantes por dia conta ip_hash distinto dentro do dia local SP."""
+    _fix_now_sp(monkeypatch, datetime(2026, 2, 17, 10, 0, tzinfo=EstatisticasService.TZ_SAO_PAULO))
+
+    # mesmo IP duas vezes no dia 17 SP -> 1 visitante
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 3, 1), ip_hash="x")
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 6, 0), ip_hash="x")
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 17, 7, 0), ip_hash="y")
+
+    service = EstatisticasService(db_session)
+    por_data = {d["data"]: d["visitantes"] for d in await service.get_visitantes_por_dia(days=7)}
+
+    assert por_data.get("2026-02-17") == 2
+
+
+@pytest.mark.asyncio
+async def test_get_reincidencia_visitantes_via_histograma_sql(db_session, monkeypatch):
+    """Reincidência calculada via histograma SQL conta dias SP distintos por visitante."""
+    _fix_now_sp(monkeypatch, datetime(2026, 2, 17, 12, 0, tzinfo=EstatisticasService.TZ_SAO_PAULO))
+
+    # Visitante A: 2 dias distintos (15 e 16 SP); 3ª visita no mesmo dia 16 não conta
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 15, 12, 0), ip_hash="A")
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 16, 12, 0), ip_hash="A")
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 16, 18, 0), ip_hash="A")
+    # Visitante B: 1 dia
+    await make_acesso(db_session, timestamp=datetime(2026, 2, 16, 12, 0), ip_hash="B")
+
+    service = EstatisticasService(db_session)
+    stats = await service.get_reincidencia_visitantes(patamares=(2, 7), periodo_dias=30)
+
+    assert stats["visitantes_base"] == 2
+    assert stats["d2"]["visitantes"] == 1  # só A tem >= 2 dias
+    assert stats["d2"]["taxa"] == 50.0
+    assert stats["d7"]["visitantes"] == 0

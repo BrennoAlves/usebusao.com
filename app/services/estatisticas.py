@@ -7,10 +7,10 @@ rotas mais populares, acessos por dia e visitantes únicos.
 
 import hashlib
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.utils.timeutils import utcnow
@@ -61,18 +61,6 @@ class EstatisticasService:
         ref = referencia_sp or cls._now_sp()
         inicio_sp = ref.replace(hour=0, minute=0, second=0, microsecond=0)
         return cls._to_utc_naive(inicio_sp)
-
-    @classmethod
-    def _to_data_sp(cls, timestamp: datetime) -> str:
-        """Converte timestamp UTC (naive/aware) para data local SP (YYYY-MM-DD)."""
-        return cls._to_date_sp(timestamp).isoformat()
-
-    @classmethod
-    def _to_date_sp(cls, timestamp: datetime) -> date:
-        """Converte timestamp UTC (naive/aware) para data local SP."""
-        if timestamp.tzinfo is None:
-            timestamp = timestamp.replace(tzinfo=cls.TZ_UTC)
-        return timestamp.astimezone(cls.TZ_SAO_PAULO).date()
 
     @staticmethod
     def hash_ip(ip: str) -> str:
@@ -298,52 +286,57 @@ class EstatisticasService:
             "visitantes_unicos_hoje": visitantes_unicos_hoje,
         }
 
+    def _dia_local_sp_sql(self, coluna):
+        """Expressão SQL que devolve a data local de São Paulo (UTC-3) de um
+        timestamp armazenado em UTC, para agrupar (GROUP BY) dentro do banco.
+
+        Usa offset fixo de -3h: o Brasil não tem horário de verão desde 2019.
+        O SQLite não traz o banco de fusos completo; se o DST voltar, a virada
+        de um dia ficaria 1h deslocada por parte do ano (trade-off consciente).
+        """
+        if self.db.bind.dialect.name == "postgresql":
+            return func.date(coluna - text("interval '3 hours'"))
+        # SQLite (produção) e demais dialetos compatíveis com a sintaxe de modificador.
+        return func.date(coluna, "-3 hours")
+
     async def get_acessos_por_dia(self, days: int = 7) -> list[dict]:
-        """Get access count per day for chart."""
+        """Get access count per day for chart (agregado no banco via GROUP BY)."""
         since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
-        query = select(Acesso.timestamp).where(Acesso.timestamp >= since)
-        result = await self.db.execute(query)
-
-        acumulado: dict[str, int] = {}
-        for (timestamp,) in result.all():
-            if not timestamp:
-                continue
-            data_sp = self._to_data_sp(timestamp)
-            acumulado[data_sp] = acumulado.get(data_sp, 0) + 1
-
-        return [
-            {"data": data, "acessos": acessos}
-            for data, acessos in sorted(acumulado.items(), key=lambda item: item[0])
-        ]
-
-    async def get_visitantes_por_dia(self, days: int = 7) -> list[dict]:
-        """Retorna visitantes únicos por dia (por ip_hash distinto)."""
-        since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
-        query = select(Acesso.timestamp, Acesso.ip_hash).where(
-            Acesso.timestamp >= since, Acesso.ip_hash != None
+        dia = self._dia_local_sp_sql(Acesso.timestamp)
+        query = (
+            select(dia.label("data"), func.count(Acesso.id).label("acessos"))
+            .where(Acesso.timestamp >= since)
+            .group_by(dia)
+            .order_by(dia)
         )
         result = await self.db.execute(query)
+        return [{"data": str(row.data), "acessos": int(row.acessos)} for row in result.all()]
 
-        visitantes_por_data: dict[str, set[str]] = {}
-        for timestamp, ip_hash in result.all():
-            if not timestamp or not ip_hash:
-                continue
-            data_sp = self._to_data_sp(timestamp)
-            visitantes_por_data.setdefault(data_sp, set()).add(ip_hash)
-
-        return [
-            {"data": data, "visitantes": len(ips)}
-            for data, ips in sorted(visitantes_por_data.items(), key=lambda item: item[0])
-        ]
+    async def get_visitantes_por_dia(self, days: int = 7) -> list[dict]:
+        """Visitantes únicos por dia (ip_hash distinto), agregado no banco."""
+        since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
+        dia = self._dia_local_sp_sql(Acesso.timestamp)
+        query = (
+            select(dia.label("data"), func.count(func.distinct(Acesso.ip_hash)).label("visitantes"))
+            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+            .group_by(dia)
+            .order_by(dia)
+        )
+        result = await self.db.execute(query)
+        return [{"data": str(row.data), "visitantes": int(row.visitantes)} for row in result.all()]
 
     @staticmethod
     def _calcular_frequencia_por_dias(
-        dias_por_visitante: dict[str, set[date]],
+        histograma: dict[int, int],
         patamares: tuple[int, ...],
         periodo_dias: int,
     ) -> dict[str, dict]:
-        """Calcula visitantes com frequência mínima de dias distintos no período."""
-        visitantes_base = len(dias_por_visitante)
+        """Calcula visitantes com frequência mínima de dias distintos no período.
+
+        histograma: mapa {n_dias_distintos: quantidade_de_visitantes}, vindo já
+        agregado do banco.
+        """
+        visitantes_base = sum(histograma.values())
         resultado: dict[str, dict] = {
             "periodo_dias": periodo_dias,
             "visitantes_base": visitantes_base,
@@ -353,10 +346,7 @@ class EstatisticasService:
             if patamar <= 0:
                 continue
 
-            visitantes = 0
-            for dias in dias_por_visitante.values():
-                if len(dias) >= patamar:
-                    visitantes += 1
+            visitantes = sum(qtd for dias, qtd in histograma.items() if dias >= patamar)
 
             taxa = round((visitantes / visitantes_base) * 100, 1) if visitantes_base > 0 else 0.0
             resultado[f"d{patamar}"] = {
@@ -396,20 +386,23 @@ class EstatisticasService:
         )
         since = self._to_utc_naive(inicio_sp)
 
-        query = select(Acesso.timestamp, Acesso.ip_hash).where(
-            Acesso.timestamp >= since, Acesso.ip_hash != None
+        # Nível 1: dias locais distintos por visitante (agregado no banco).
+        dia = self._dia_local_sp_sql(Acesso.timestamp)
+        por_visitante = (
+            select(func.count(func.distinct(dia)).label("dias"))
+            .where(Acesso.timestamp >= since, Acesso.ip_hash != None)
+            .group_by(Acesso.ip_hash)
+            .subquery()
         )
-        result = await self.db.execute(query)
-
-        dias_por_visitante: dict[str, set[date]] = {}
-        for timestamp, ip_hash in result.all():
-            if not timestamp or not ip_hash:
-                continue
-            dia_sp = self._to_date_sp(timestamp)
-            dias_por_visitante.setdefault(ip_hash, set()).add(dia_sp)
+        # Nível 2: histograma {n_dias: quantos visitantes} — poucas linhas, nunca milhares.
+        hist_query = select(por_visitante.c.dias, func.count().label("visitantes")).group_by(
+            por_visitante.c.dias
+        )
+        rows = (await self.db.execute(hist_query)).all()
+        histograma = {int(dias): int(visitantes) for dias, visitantes in rows}
 
         return self._calcular_frequencia_por_dias(
-            dias_por_visitante=dias_por_visitante,
+            histograma=histograma,
             patamares=patamares_validos,
             periodo_dias=periodo_dias,
         )
