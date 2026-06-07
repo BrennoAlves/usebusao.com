@@ -18,6 +18,30 @@
         {% endfor %}
     </div>
 
+    <style>
+        /* Cabeçalhos de seção para dar hierarquia ao dashboard. */
+        .dash-section {
+            font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+            margin: 2.25rem 0 1rem; padding-bottom: 0.5rem;
+            border-bottom: 3px solid var(--brutal-black);
+        }
+        .dash-section:first-of-type { margin-top: 0.5rem; }
+        .dash-section .chip {
+            display: inline-block; padding: 0.25rem 0.7rem; font-size: 0.8rem;
+            background: var(--brutal-purple); color: #fff;
+            border: 2px solid #000; box-shadow: 3px 3px 0 0 #000;
+        }
+        .dash-section .hint { font-size: 0.7rem; color: #6B7280; font-weight: 600; }
+        .finais-bar-track { background: #f1f1f1; border: 2px solid #000; height: 22px; }
+        .finais-bar-fill { background: var(--brutal-cyan); height: 100%; }
+    </style>
+
+    <!-- ============ AUDIÊNCIA ============ -->
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-people-fill me-1"></i>Audiência</span>
+        <span class="hint ms-2">quem está chegando no site</span>
+    </div>
+
     <!-- Access Stats -->
     <div class="row g-4 mb-4">
         <div class="col-6 col-md-3">
@@ -56,6 +80,34 @@
                 </div>
             </div>
         </div>
+    </div>
+
+    <!-- Totais históricos de audiência -->
+    <div class="row g-3 mb-2">
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border text-center shadow-sm" style="background: var(--brutal-cyan);">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ totais_globais.total_acessos | default(0) }}</div>
+                <small class="text-uppercase fw-bold text-dark" style="font-size: 0.7rem;">
+                    Acessos Totais
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total histórico de acessos registrados desde o início."></i>
+                </small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border text-center shadow-sm" style="background: var(--brutal-yellow);">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ totais_globais.visitantes_unicos | default(0) }}</div>
+                <small class="text-uppercase fw-bold text-dark" style="font-size: 0.7rem;">
+                    Visitantes Únicos
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total histórico de IPs únicos (anonimizados) que acessaram o site."></i>
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ ENGAJAMENTO & RETORNO ============ -->
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-arrow-repeat me-1"></i>Engajamento &amp; retorno</span>
+        <span class="hint ms-2">quem volta, de onde vem e a curva no tempo</span>
     </div>
 
     {% set base_30d = reincidencia_visitantes.get('visitantes_base', 0) %}
@@ -108,64 +160,6 @@
         </div>
     </div>
 
-    <!-- Data Stats (Mini) -->
-    <div class="row g-3 mb-5">
-        <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
-                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.empresas }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
-                    Empresas
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de empresas cadastradas na base (tabela empresas)."></i>
-                </small>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
-                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.rotas }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
-                    Rotas
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de rotas cadastradas (ativas e inativas) na tabela rotas."></i>
-                </small>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
-                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.horarios }}</div>
-                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
-                    Horários
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de registros de horários na tabela horarios."></i>
-                </small>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border text-center shadow-sm" style="background: var(--brutal-cyan);">
-                <div class="h3 fw-bold mb-0 font-monospace">{{ totais_globais.total_acessos | default(0) }}</div>
-                <small class="text-uppercase fw-bold text-dark" style="font-size: 0.7rem;">
-                    Acessos Totais
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total histórico de acessos registrados desde o início."></i>
-                </small>
-            </div>
-        </div>
-        <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border text-center shadow-sm" style="background: var(--brutal-yellow);">
-                <div class="h3 fw-bold mb-0 font-monospace">{{ totais_globais.visitantes_unicos | default(0) }}</div>
-                <small class="text-uppercase fw-bold text-dark" style="font-size: 0.7rem;">
-                    Visitantes Únicos
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total histórico de IPs únicos (anonimizados) que acessaram o site."></i>
-                </small>
-            </div>
-        </div>
-         <div class="col-6 col-md-2">
-            <div class="p-3 border-2 border-dark border {% if stats.errors_7d > 0 %}bg-danger text-white{% else %}bg-light text-muted{% endif %} text-center shadow-sm">
-                 <div class="h3 fw-bold mb-0 font-monospace">{{ stats.errors_7d }}</div>
-                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">
-                    Erros (7d)
-                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Execuções de scraping com status error nos últimos 7 dias."></i>
-                </small>
-            </div>
-        </div>
-    </div>
-
     <!-- Origens de Tráfego (NEW) -->
     <div class="row mb-4">
         <div class="col-12">
@@ -211,6 +205,117 @@
             </div>
         </div>
     </div>
+    <!-- ============ 404 & JOGO ============ -->
+    {% set e404 = estatisticas_404 %}
+    {% set finais = e404.distribuicao_finais %}
+    {% set max_final = (finais | map(attribute='total') | list | max) if finais else 0 %}
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-controller me-1"></i>404 &amp; Jogo</span>
+        <span class="hint ms-2">engajamento humano na página 404 (só conta quem roda o jogo, não bots)</span>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-cyan);">
+                <div class="stat-value text-dark">{{ e404.views }}</div>
+                <div class="stat-label text-dark">
+                    Visitas na 404
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Humanos que abriram a página 404 no período (o jogo só carrega com JavaScript, então bots/scanners não contam)."></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ e404.taxa_engajamento }}%</div>
+                <div class="stat-label">
+                    Engajaram
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="% das visitas à 404 que interagiram com o jogo (saíram da cena inicial). {{ e404.jogo_inicios }} início(s) no período."></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ e404.taxa_conclusao }}%</div>
+                <div class="stat-label">
+                    Concluíram
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="% de quem iniciou o jogo e chegou a algum dos 8 finais. {{ e404.jogo_finais }} final(is) alcançado(s) no período."></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-pink);">
+                <div class="stat-value text-white">{{ e404.jogo_finais }}</div>
+                <div class="stat-label text-white">
+                    Finais Alcançados
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de finais alcançados no período (soma de todos os 8 tipos)."></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="content-card mb-2">
+        <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-flag-fill me-2"></i>Distribuição dos Finais ({{ periodo_label }})</h3>
+        {% if max_final > 0 %}
+        {% for final in finais %}
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="fw-bold small text-truncate" style="width: 180px;">{{ final.label }}</div>
+            <div class="flex-grow-1 finais-bar-track">
+                <div class="finais-bar-fill" style="width: {{ (final.total / max_final * 100) | round(1) }}%;"></div>
+            </div>
+            <div class="fw-bold font-monospace" style="width: 48px; text-align: right;">{{ final.total }}</div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted fst-italic mb-0">Nenhum final alcançado no período ainda.</p>
+        {% endif %}
+    </div>
+
+    <!-- ============ OPERAÇÃO ============ -->
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-gear-fill me-1"></i>Operação</span>
+        <span class="hint ms-2">catálogo, scraping e problemas reportados</span>
+    </div>
+
+    <!-- Catálogo + erros -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.empresas }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Empresas
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de empresas cadastradas na base (tabela empresas)."></i>
+                </small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.rotas }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Rotas
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de rotas cadastradas (ativas e inativas) na tabela rotas."></i>
+                </small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border bg-white text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.horarios }}</div>
+                <small class="text-uppercase fw-bold text-muted" style="font-size: 0.7rem;">
+                    Horários
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Total de registros de horários na tabela horarios."></i>
+                </small>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 border-2 border-dark border {% if stats.errors_7d > 0 %}bg-danger text-white{% else %}bg-light text-muted{% endif %} text-center shadow-sm">
+                <div class="h3 fw-bold mb-0 font-monospace">{{ stats.errors_7d }}</div>
+                <small class="text-uppercase fw-bold" style="font-size: 0.7rem;">
+                    Erros (7d)
+                    <i class="bi bi-info-circle-fill ms-1" data-bs-toggle="tooltip" data-bs-placement="top" title="Execuções de scraping com status error nos últimos 7 dias."></i>
+                </small>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4">
         <!-- Recent Problems -->
         <div class="col-lg-6">
@@ -279,80 +384,6 @@
         </div>
     </div>
 
-    <div class="row g-4 mt-1">
-        <!-- Top Routes Table (30 dias) -->
-        <div class="col-lg-6">
-            <div class="content-card h-100">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-trophy me-2"></i>Top Rotas ({{ periodo_label }})</h3>
-                <div class="table-responsive">
-                    <table class="table table-brutal mb-0">
-                        <thead class="bg-black text-white">
-                            <tr>
-                                <th>#</th>
-                                <th>Rota</th>
-                                <th class="text-end">Acessos</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for rota in top_rotas %}
-                            <tr style="cursor: pointer;" onclick="window.open('/rota/{{ rota.slug }}', '_blank')">
-                                <td class="fw-bold">{{ loop.index }}</td>
-                                <td>
-                                    <a href="/rota/{{ rota.slug }}" target="_blank" class="text-dark text-decoration-none fw-bold">
-                                        {{ rota.numero }} - {{ rota.nome }}
-                                    </a>
-                                    <br><small class="text-muted">{{ rota.empresa_nome }}</small>
-                                </td>
-                                <td class="text-end">
-                                    <span class="badge bg-warning text-dark border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr><td colspan="3" class="text-center py-3">Sem dados.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- Top Routes Table (Todos os tempos) -->
-        <div class="col-lg-6">
-            <div class="content-card h-100">
-                <h3 class="h5 fw-bold text-uppercase mb-3"><i class="bi bi-trophy-fill me-2" style="color: var(--brutal-yellow);"></i>Top Rotas (Total histórico)</h3>
-                <div class="table-responsive">
-                    <table class="table table-brutal mb-0">
-                        <thead class="bg-black text-white">
-                            <tr>
-                                <th>#</th>
-                                <th>Rota</th>
-                                <th class="text-end">Acessos</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for rota in top_rotas_total %}
-                            <tr style="cursor: pointer;" onclick="window.open('/rota/{{ rota.slug }}', '_blank')">
-                                <td class="fw-bold">{{ loop.index }}</td>
-                                <td>
-                                    <a href="/rota/{{ rota.slug }}" target="_blank" class="text-dark text-decoration-none fw-bold">
-                                        {{ rota.numero }} - {{ rota.nome }}
-                                    </a>
-                                    <br><small class="text-muted">{{ rota.empresa_nome }}</small>
-                                </td>
-                                <td class="text-end">
-                                    <span class="badge bg-black text-white border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr><td colspan="3" class="text-center py-3">Sem dados.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Recent Executions Log -->
     <div class="content-card mt-4">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
@@ -385,6 +416,79 @@
                     </tr>
                     {% else %}
                     <tr><td colspan="4" class="text-center text-muted">Nenhum log recente.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ============ TOP ROTAS ============ -->
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-trophy me-1"></i>Top Rotas</span>
+        <span class="hint ms-2">rotas mais acessadas</span>
+    </div>
+
+    <div class="content-card">
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+            <button type="button" id="btn-top-periodo" onclick="mostrarTopRotas('periodo')"
+                    class="btn btn-sm fw-bold text-uppercase"
+                    style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px; font-size: 0.75rem; background: var(--brutal-pink); color: #fff;">
+                {{ periodo_label }}
+            </button>
+            <button type="button" id="btn-top-total" onclick="mostrarTopRotas('total')"
+                    class="btn btn-sm fw-bold text-uppercase"
+                    style="border: 2px solid #000; box-shadow: 3px 3px 0 0 #000; border-radius: 6px; font-size: 0.75rem; background: #fff; color: #000;">
+                Total histórico
+            </button>
+        </div>
+
+        <div id="top-rotas-periodo" class="table-responsive">
+            <table class="table table-brutal mb-0">
+                <thead class="bg-black text-white">
+                    <tr><th>#</th><th>Rota</th><th class="text-end">Acessos</th></tr>
+                </thead>
+                <tbody>
+                    {% for rota in top_rotas %}
+                    <tr style="cursor: pointer;" onclick="window.open('/rota/{{ rota.slug }}', '_blank')">
+                        <td class="fw-bold">{{ loop.index }}</td>
+                        <td>
+                            <a href="/rota/{{ rota.slug }}" target="_blank" class="text-dark text-decoration-none fw-bold">
+                                {{ rota.numero }} - {{ rota.nome }}
+                            </a>
+                            <br><small class="text-muted">{{ rota.empresa_nome }}</small>
+                        </td>
+                        <td class="text-end">
+                            <span class="badge bg-warning text-dark border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="text-center py-3">Sem dados.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div id="top-rotas-total" class="table-responsive" style="display: none;">
+            <table class="table table-brutal mb-0">
+                <thead class="bg-black text-white">
+                    <tr><th>#</th><th>Rota</th><th class="text-end">Acessos</th></tr>
+                </thead>
+                <tbody>
+                    {% for rota in top_rotas_total %}
+                    <tr style="cursor: pointer;" onclick="window.open('/rota/{{ rota.slug }}', '_blank')">
+                        <td class="fw-bold">{{ loop.index }}</td>
+                        <td>
+                            <a href="/rota/{{ rota.slug }}" target="_blank" class="text-dark text-decoration-none fw-bold">
+                                {{ rota.numero }} - {{ rota.nome }}
+                            </a>
+                            <br><small class="text-muted">{{ rota.empresa_nome }}</small>
+                        </td>
+                        <td class="text-end">
+                            <span class="badge bg-black text-white border border-dark rounded-0 fs-6">{{ rota.acessos }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="text-center py-3">Sem dados.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -501,6 +605,21 @@
             },
             options: brutalChartOptions
         });
+    }
+
+    // Alterna entre Top Rotas do período e histórico (consolida os dois antigos blocos)
+    function mostrarTopRotas(qual) {
+        var periodo = document.getElementById('top-rotas-periodo');
+        var total = document.getElementById('top-rotas-total');
+        var btnP = document.getElementById('btn-top-periodo');
+        var btnT = document.getElementById('btn-top-total');
+        var ativo = { background: 'var(--brutal-pink)', color: '#fff' };
+        var inativo = { background: '#fff', color: '#000' };
+        var verPeriodo = qual === 'periodo';
+        periodo.style.display = verPeriodo ? 'block' : 'none';
+        total.style.display = verPeriodo ? 'none' : 'block';
+        Object.assign(btnP.style, verPeriodo ? ativo : inativo);
+        Object.assign(btnT.style, verPeriodo ? inativo : ativo);
     }
 
     // Tooltips de explicação técnica das métricas

@@ -59,6 +59,7 @@ async def admin_dashboard(
         patamares=(2, 7, 14, 30),
         periodo_dias=min(days, 365),
     )
+    estatisticas_404 = await estatisticas_service.get_estatisticas_404(days=days)
 
     # Últimas 10 execuções de scraping
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)
@@ -122,6 +123,7 @@ async def admin_dashboard(
             "visitantes_por_dia": visitantes_por_dia,
             "acessos_por_origem": acessos_por_origem,
             "reincidencia_visitantes": reincidencia_visitantes,
+            "estatisticas_404": estatisticas_404,
             "next_scraping": next_scraping,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,

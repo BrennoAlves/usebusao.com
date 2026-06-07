@@ -416,6 +416,8 @@ function updateEndingCounter() {
 function markEndingIfNeeded(sceneId) {
     if (!ENDING_SCENES[sceneId]) return;
 
+    enviarEvento("jogo_final", sceneId);
+
     const discovered = loadEndings();
     if (!discovered.includes(sceneId)) {
         discovered.push(sceneId);
@@ -427,6 +429,49 @@ function markEndingIfNeeded(sceneId) {
 function resetEndings() {
     localStorage.removeItem(ENDINGS_STORAGE_KEY);
     updateEndingCounter();
+}
+
+// Telemetria de engajamento: envia eventos (view/jogo_inicio/jogo_final) para o
+// servidor. Como este arquivo so roda com JavaScript, bots nao contam. A dedupe
+// por sessao (sessionStorage) evita inflar a contagem em re-render/rejogada.
+const EVENTS_SESSION_KEY = "usebusao_404_events_v1"; // gitleaks:allow (chave de sessionStorage)
+
+function jaEnviado(chave) {
+    try {
+        const raw = sessionStorage.getItem(EVENTS_SESSION_KEY);
+        const enviados = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(enviados) || !enviados.includes(chave)) {
+            const novos = Array.isArray(enviados) ? enviados : [];
+            novos.push(chave);
+            sessionStorage.setItem(EVENTS_SESSION_KEY, JSON.stringify(novos));
+            return false;
+        }
+        return true;
+    } catch (e) {
+        return false; // em caso de erro, prefere enviar a perder o evento
+    }
+}
+
+function enviarEvento(tipo, finalId) {
+    const chave = finalId ? `${tipo}:${finalId}` : tipo;
+    if (jaEnviado(chave)) return;
+
+    const corpo = JSON.stringify(finalId ? { tipo, final_id: finalId } : { tipo });
+    try {
+        if (navigator.sendBeacon) {
+            const blob = new Blob([corpo], { type: "application/json" });
+            navigator.sendBeacon("/api/404/evento", blob);
+            return;
+        }
+    } catch (e) { /* cai no fetch abaixo */ }
+    try {
+        fetch("/api/404/evento", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: corpo,
+            keepalive: true,
+        }).catch(() => {});
+    } catch (e) { /* falha silenciosa: telemetria nao pode quebrar o jogo */ }
 }
 
 // Mantém o terminal rolado até o fim para a resposta/escolhas ficarem sempre
@@ -463,6 +508,10 @@ function typeWriter(text, callback) {
 function renderScene(sceneId) {
     const scene = gameData[sceneId];
     if (!scene) return;
+    // Sair da cena inicial = a pessoa interagiu de fato com o jogo.
+    if (sceneId !== "start") {
+        enviarEvento("jogo_inicio");
+    }
     markEndingIfNeeded(sceneId);
 
     typeWriter(scene.text, () => {
@@ -490,6 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
             terminal.scrollIntoView({ block: 'start' });
         }
     }
+    enviarEvento("view");
     updateEndingCounter();
     renderScene('start');
 });

@@ -5,6 +5,7 @@ from __future__ import annotations
 from .acesso import Acesso
 from .animal_adocao import AnimalAdocao
 from .empresa import Empresa
+from .evento404 import Evento404
 from .evento_especial import EventoEspecial
 from .evento_rota import EventoRota
 from .horario import Horario
@@ -23,6 +24,7 @@ __all__ = [
     "LogExecucao",
     "MudancaHorario",
     "Acesso",
+    "Evento404",
     "ProblemaRota",
     "SyncLog",
     "LogLevel",

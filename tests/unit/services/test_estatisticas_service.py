@@ -131,3 +131,67 @@ async def test_get_rotas_populares_retorna_slug(db_session):
 
     assert populares
     assert populares[0]["slug"] == rota.slug
+
+
+@pytest.mark.asyncio
+async def test_registrar_evento_404_aceita_view_e_final_valido(db_session):
+    service = EstatisticasService(db_session)
+
+    view = await service.registrar_evento_404(tipo="view", ip="1.2.3.4", user_agent="Mozilla/5.0")
+    final = await service.registrar_evento_404(
+        tipo="jogo_final", final_id="final_bom", ip="1.2.3.4", user_agent="Mozilla/5.0"
+    )
+
+    assert view is not None
+    assert view.tipo == "view"
+    assert view.final_id is None  # final_id é ignorado fora de jogo_final
+    assert final is not None
+    assert final.final_id == "final_bom"
+    assert final.ip_hash is not None  # IP foi hasheado
+
+
+@pytest.mark.asyncio
+async def test_registrar_evento_404_ignora_bot(db_session):
+    service = EstatisticasService(db_session)
+    evento = await service.registrar_evento_404(
+        tipo="view", ip="1.2.3.4", user_agent="Googlebot/2.1"
+    )
+    assert evento is None
+
+
+@pytest.mark.asyncio
+async def test_registrar_evento_404_descarta_tipo_e_final_invalidos(db_session):
+    service = EstatisticasService(db_session)
+
+    # tipo fora do enum
+    assert await service.registrar_evento_404(tipo="hackzor") is None
+    # final_id fora da lista branca
+    assert await service.registrar_evento_404(tipo="jogo_final", final_id="final_inflado") is None
+    # jogo_final sem final_id também é descartado
+    assert await service.registrar_evento_404(tipo="jogo_final", final_id=None) is None
+
+
+@pytest.mark.asyncio
+async def test_get_estatisticas_404_agrega_taxas_e_distribuicao(db_session):
+    service = EstatisticasService(db_session)
+
+    # 4 views, 2 inícios, 1 final -> 50% engajamento, 50% conclusão
+    for _ in range(4):
+        await service.registrar_evento_404(tipo="view", user_agent="Mozilla/5.0")
+    for _ in range(2):
+        await service.registrar_evento_404(tipo="jogo_inicio", user_agent="Mozilla/5.0")
+    await service.registrar_evento_404(
+        tipo="jogo_final", final_id="final_limbo", user_agent="Mozilla/5.0"
+    )
+
+    stats = await service.get_estatisticas_404(days=30)
+
+    assert stats["views"] == 4
+    assert stats["jogo_inicios"] == 2
+    assert stats["jogo_finais"] == 1
+    assert stats["taxa_engajamento"] == 50.0
+    assert stats["taxa_conclusao"] == 50.0
+    # Distribuição cobre os 8 finais, com o alcançado no topo.
+    assert len(stats["distribuicao_finais"]) == 8
+    assert stats["distribuicao_finais"][0]["final_id"] == "final_limbo"
+    assert stats["distribuicao_finais"][0]["total"] == 1

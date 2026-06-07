@@ -64,3 +64,11 @@ class MudancaTipo(StrEnum):
     REMOCAO = "remocao"
     ALTERACAO = "alteracao"
     ALTERACAO_HORARIO = "alteracao_horario"
+
+
+class Evento404Tipo(StrEnum):
+    """Tipos de evento de engajamento da pagina 404 e do jogo 'Linha 404'."""
+
+    VIEW = "view"  # humano abriu a pagina 404 (o JS do jogo executou)
+    JOGO_INICIO = "jogo_inicio"  # interagiu com o jogo (primeira escolha)
+    JOGO_FINAL = "jogo_final"  # alcancou um dos finais

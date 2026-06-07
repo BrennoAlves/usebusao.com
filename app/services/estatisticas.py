@@ -16,8 +16,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.timeutils import utcnow
 
 from ..config import get_settings
-from ..models import Acesso, Empresa, Rota
+from ..constants import Evento404Tipo
+from ..models import Acesso, Empresa, Evento404, Rota
 from ..utils.cache import cache_1h
+
+# Finais do jogo "Linha 404" (espelha ENDING_SCENES em static/js/404-game.js).
+# Serve de lista branca para validar final_id e de rotulos amigaveis no dashboard.
+FINAIS_404: dict[str, str] = {
+    "final_bom": "Final Bom",
+    "final_bom_musical": "Final Bom Musical",
+    "final_manifesto": "Final Manifesto",
+    "final_secreto_gato": "Final Secreto Gato",
+    "final_secreto_moeda": "Final Secreto Moeda",
+    "final_barroco": "Final Barroco",
+    "final_red_flag_smiths": "Final Red Flag Smiths",
+    "final_limbo": "Final Limbo",
+}
 
 
 class EstatisticasService:
@@ -486,4 +500,92 @@ class EstatisticasService:
         return {
             "total_acessos": total_acessos,
             "visitantes_unicos": visitantes_unicos,
+        }
+
+    async def registrar_evento_404(
+        self,
+        tipo: str,
+        final_id: str | None = None,
+        ip: str | None = None,
+        user_agent: str | None = None,
+    ) -> Evento404 | None:
+        """Registra um evento de engajamento da pagina 404/jogo.
+
+        Ignora bots e descarta eventos invalidos (tipo fora do enum ou final_id
+        fora da lista branca dos finais). Retorna None quando o evento e descartado.
+        """
+        if self.should_ignore_user_agent(user_agent):
+            return None
+
+        if tipo not in {t.value for t in Evento404Tipo}:
+            return None
+
+        # final_id so faz sentido para jogo_final e precisa ser um final conhecido.
+        if tipo == Evento404Tipo.JOGO_FINAL.value:
+            if final_id not in FINAIS_404:
+                return None
+        else:
+            final_id = None
+
+        evento = Evento404(
+            tipo=tipo,
+            final_id=final_id,
+            ip_hash=self.hash_ip(ip) if ip else None,
+            user_agent=user_agent[:255] if user_agent else None,
+        )
+        self.db.add(evento)
+        await self.db.flush()
+        return evento
+
+    async def get_estatisticas_404(self, days: int = 30) -> dict:
+        """Agrega o engajamento da pagina 404/jogo para o dashboard.
+
+        Retorna contagens de views, inicios e finais no periodo, taxas de
+        engajamento/conclusao e a distribuicao dos 8 finais alcancados.
+        """
+        since = self._to_utc_naive(self._now_sp() - timedelta(days=days))
+
+        async def _contar(tipo: str) -> int:
+            return (
+                await self.db.execute(
+                    select(func.count(Evento404.id)).where(
+                        Evento404.tipo == tipo, Evento404.timestamp >= since
+                    )
+                )
+            ).scalar() or 0
+
+        views = await _contar(Evento404Tipo.VIEW.value)
+        jogo_inicios = await _contar(Evento404Tipo.JOGO_INICIO.value)
+        jogo_finais = await _contar(Evento404Tipo.JOGO_FINAL.value)
+
+        # Distribuicao por final (apenas finais conhecidos), inclui os zerados.
+        distrib_query = (
+            select(Evento404.final_id, func.count(Evento404.id).label("total"))
+            .where(
+                Evento404.tipo == Evento404Tipo.JOGO_FINAL.value,
+                Evento404.timestamp >= since,
+                Evento404.final_id != None,
+            )
+            .group_by(Evento404.final_id)
+        )
+        contagem_por_final = {
+            row.final_id: int(row.total or 0)
+            for row in (await self.db.execute(distrib_query)).all()
+        }
+        distribuicao_finais = [
+            {"final_id": fid, "label": label, "total": contagem_por_final.get(fid, 0)}
+            for fid, label in FINAIS_404.items()
+        ]
+        distribuicao_finais.sort(key=lambda item: item["total"], reverse=True)
+
+        taxa_engajamento = round((jogo_inicios / views) * 100, 1) if views > 0 else 0.0
+        taxa_conclusao = round((jogo_finais / jogo_inicios) * 100, 1) if jogo_inicios > 0 else 0.0
+
+        return {
+            "views": views,
+            "jogo_inicios": jogo_inicios,
+            "jogo_finais": jogo_finais,
+            "taxa_engajamento": taxa_engajamento,
+            "taxa_conclusao": taxa_conclusao,
+            "distribuicao_finais": distribuicao_finais,
         }

@@ -11,7 +11,14 @@ from .config import get_logger, get_settings, setup_logging
 from .database import close_db, init_db
 from .errors import register_error_handlers
 from .middleware import setup_middlewares
-from .routers import admin_router, empresas_router, health_router, pages_router, rotas_router
+from .routers import (
+    admin_router,
+    empresas_router,
+    health_router,
+    pages_router,
+    rotas_router,
+    tracking_router,
+)
 from .routers.seo import router as seo_router
 from .services.scheduler import start_scheduler, stop_scheduler
 
@@ -68,6 +75,7 @@ app.include_router(health_router, tags=["Health"])
 app.include_router(seo_router)
 app.include_router(empresas_router, prefix="/api", tags=["Empresas"])
 app.include_router(rotas_router, prefix="/api", tags=["Rotas"])
+app.include_router(tracking_router, prefix="/api", tags=["Tracking"])
 app.include_router(admin_router, prefix="/adoado", tags=["Admin"])
 app.include_router(pages_router, tags=["Pages"])
 
