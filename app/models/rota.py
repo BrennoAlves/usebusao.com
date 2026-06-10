@@ -16,9 +16,9 @@ from ..database import Base
 
 
 def gerar_slug_rota(numero: str, nome: str) -> str:
-    """Generate a URL-friendly slug from route number and name."""
+    """Gera slug URL a partir do número e nome da rota."""
     texto = f"{numero}-{nome}"
-    # Replace / with - before removing special chars
+    # substitui / antes de remover especiais para não colapsar segmentos
     texto = texto.replace("/", "-")
     texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     texto = re.sub(r"[^\w\s-]", "", texto.lower())
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 
 class Rota(Base):
-    """Model representing a bus route."""
+    """Rota de ônibus com horários, slug e vínculo com a empresa."""
 
     __tablename__ = "rotas"
 
@@ -59,7 +59,6 @@ class Rota(Base):
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    # Relationships
     empresa: Mapped[Empresa] = relationship("Empresa", back_populates="rotas")
     horarios: Mapped[list[Horario]] = relationship(
         "Horario", back_populates="rota", cascade="all, delete-orphan"

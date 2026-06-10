@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class MudancaResponse(BaseModel):
-    """Schema for schedule change response."""
+    """Resposta da API com dados de uma mudança de horário."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -23,7 +23,7 @@ class MudancaResponse(BaseModel):
 
 
 class MudancaResumo(BaseModel):
-    """Schema for change summary."""
+    """Resumo agregado de mudanças por período."""
 
     total_mudancas: int
     adicoes: int

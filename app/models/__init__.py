@@ -1,4 +1,4 @@
-"""Models package for UseBusao."""
+"""Exportações públicas dos models SQLAlchemy do UseBusao."""
 
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class Acesso(Base):
-    """Model for tracking route access/views."""
+    """Registro de visita a uma página de rota, usado nas estatísticas."""
 
     __tablename__ = "acessos"
 
@@ -24,13 +24,14 @@ class Acesso(Base):
         ForeignKey("rotas.id", ondelete="CASCADE"), index=True, nullable=True
     )
     origem: Mapped[str | None] = mapped_column(String(50), index=True)
-    ip_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # Hashed IP for privacy
+    ip_hash: Mapped[str | None] = mapped_column(
+        String(64), index=True
+    )  # IP hasheado para privacidade (LGPD)
     user_agent: Mapped[str | None] = mapped_column(String(255))
     timestamp: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, server_default=func.now(), index=True
     )
 
-    # Relationship
     rota: Mapped["Rota"] = relationship(back_populates="acessos")
 
     __table_args__ = (Index("ix_acessos_rota_timestamp", "rota_id", "timestamp"),)

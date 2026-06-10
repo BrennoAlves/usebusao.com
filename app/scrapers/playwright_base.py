@@ -1,6 +1,4 @@
-"""
-Base scraper using Playwright for JavaScript-rendered pages.
-"""
+"""Base para scrapers que precisam de renderização JavaScript via Playwright."""
 
 import asyncio
 import hashlib
@@ -20,22 +18,21 @@ settings = get_settings()
 
 
 class PlaywrightScraperError(Exception):
-    """Base exception for Playwright scraper errors."""
+    """Erro genérico de scraping via Playwright."""
 
     pass
 
 
 class PlaywrightScraperTimeoutError(PlaywrightScraperError):
-    """Raised when scraping times out."""
+    """Timeout ao carregar a página com Playwright."""
 
     pass
 
 
 class PlaywrightBaseScraper(ABC):
-    """
-    Base class for scrapers that need JavaScript rendering.
+    """Base abstrata para scrapers que exigem renderização JavaScript.
 
-    Uses Playwright to render pages before parsing with BeautifulSoup.
+    Usa Playwright para renderizar a página antes do parse com BeautifulSoup.
     """
 
     def __init__(self, empresa_id: int, empresa_slug: str, base_url: str):
@@ -70,20 +67,7 @@ class PlaywrightBaseScraper(ABC):
             await self._playwright.stop()
 
     async def fetch_page(self, url: str, wait_selector: str | None = None) -> str:
-        """
-        Fetch a page with Playwright, waiting for JavaScript to render.
-
-        Args:
-            url: URL to fetch
-            wait_selector: CSS selector to wait for before extracting content
-
-        Returns:
-            HTML content as string after JavaScript execution
-
-        Raises:
-            PlaywrightScraperTimeoutError: If page load times out
-            PlaywrightScraperError: For other errors
-        """
+        """Carrega a página com Playwright aguardando o JavaScript renderizar."""
         if not self._browser:
             raise PlaywrightScraperError("Scraper not initialized. Use 'async with' context.")
 
@@ -96,7 +80,6 @@ class PlaywrightBaseScraper(ABC):
 
                 page = await self._browser.new_page()
 
-                # Set user agent
                 await page.set_extra_http_headers(
                     {
                         "User-Agent": settings.scraper_user_agent,
@@ -104,19 +87,17 @@ class PlaywrightBaseScraper(ABC):
                     }
                 )
 
-                # Navigate and wait for network idle
                 await page.goto(url, wait_until="networkidle", timeout=self.timeout)
 
-                # Wait for specific selector if provided (wait for attached, not visible)
+                # aguarda selector específico antes de extrair — garante DOM estável
                 if wait_selector:
                     await page.wait_for_selector(
                         wait_selector, state="attached", timeout=self.timeout
                     )
 
-                # Small delay to ensure dynamic content is loaded
+                # pausa curta para conteúdo dinâmico terminar de montar
                 await asyncio.sleep(1)
 
-                # Get the rendered HTML
                 html = await page.content()
 
                 await page.close()
@@ -149,61 +130,27 @@ class PlaywrightBaseScraper(ABC):
 
     @staticmethod
     def compute_hash(content: bytes) -> str:
-        """Compute SHA256 hash of content bytes."""
+        """Hash SHA-256 do conteúdo para detecção de mudanças."""
         return hashlib.sha256(content).hexdigest()
 
     def parse_html(self, html: str) -> BeautifulSoup:
-        """Parse HTML content into BeautifulSoup object."""
+        """Converte HTML em objeto BeautifulSoup."""
         return BeautifulSoup(html, "lxml")
 
     @abstractmethod
     async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """
-        Parse routes from HTML content.
-
-        Args:
-            html: HTML content from the routes page
-
-        Returns:
-            List of route dictionaries with keys:
-            - numero: str
-            - nome: str
-            - origem: str | None
-            - destino: str | None
-            - tipo: str | None
-            - url: str | None (for fetching schedule details)
-        """
+        """Extrai lista de rotas do HTML da página principal da empresa."""
         pass
 
     @abstractmethod
     async def parse_horarios(
         self, html: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """
-        Parse schedules from HTML content.
-
-        Args:
-            html: HTML content from the schedule page
-            rota_data: Route data dictionary
-
-        Returns:
-            List of schedule dictionaries with keys:
-            - dia_semana: int (0-6, Monday-Sunday)
-            - hora: str (HH:MM format)
-            - observacao: str | None
-        """
+        """Extrai horários de uma rota a partir do HTML da página de detalhes."""
         pass
 
     async def scrape_all(self) -> ScrapeResult:
-        """
-        Scrape all routes and schedules.
-
-        Returns:
-            Dictionary with:
-            - rotas: list of route data
-            - horarios: dict mapping route identifiers to schedule lists
-            - errors: list of error messages
-        """
+        """Executa scraping completo: rotas e horários de todas as linhas."""
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
@@ -213,14 +160,12 @@ class PlaywrightBaseScraper(ABC):
         }
 
         try:
-            # Fetch main page
             html = await self.fetch_page(self.base_url, self.get_wait_selector())
             rotas = await self.parse_rotas(html)
             result["rotas"] = rotas
 
             self.logger.info(f"Found {len(rotas)} routes")
 
-            # Fetch schedules for each route
             for rota in rotas:
                 url = rota.get("url")
                 if url:
@@ -232,7 +177,7 @@ class PlaywrightBaseScraper(ABC):
                         result["horarios"][rota["numero"]] = horarios
                         self.logger.info(f"Route {rota['numero']}: {len(horarios)} schedules")
 
-                        # Delay between requests to be polite
+                        # pausa entre requisições para não sobrecarregar o servidor
                         await asyncio.sleep(1)
 
                     except PlaywrightScraperError as e:
@@ -249,20 +194,20 @@ class PlaywrightBaseScraper(ABC):
         return result
 
     def get_wait_selector(self) -> str | None:
-        """Return CSS selector to wait for on main routes page. Override in subclass."""
+        """Selector CSS a aguardar na página principal. Sobrescrever na subclasse."""
         return None
 
     def get_horarios_wait_selector(self) -> str | None:
-        """Return CSS selector to wait for on schedule pages. Override in subclass."""
+        """Selector CSS a aguardar na página de horários. Sobrescrever na subclasse."""
         return None
 
     def validate_rota(self, rota: dict) -> bool:
-        """Validate route data before persisting."""
+        """Valida que a rota tem os campos mínimos para ser salva."""
         required = ["numero", "nome"]
         return all(rota.get(field) for field in required)
 
     def validate_horario(self, horario: dict) -> bool:
-        """Validate schedule data before persisting."""
+        """Valida que o horário tem dia e hora em formato correto."""
         if "dia_semana" not in horario or "hora" not in horario:
             return False
 

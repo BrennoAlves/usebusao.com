@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..schemas.evento404 import Evento404Request
-from ..services.estatisticas import EstatisticasService
+from ..services.estatisticas import registrar_evento_404 as _registrar_evento_404
 
 router = APIRouter()
 
@@ -30,8 +30,8 @@ async def registrar_evento_404(
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
 
-    estatisticas = EstatisticasService(db)
-    await estatisticas.registrar_evento_404(
+    await _registrar_evento_404(
+        db,
         tipo=payload.tipo,
         final_id=payload.final_id,
         ip=client_ip,

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class EmpresaBase(BaseModel):
-    """Base schema for Empresa."""
+    """Campos base compartilhados por criação e resposta."""
 
     nome: str = Field(..., min_length=1, max_length=255, description="Nome da empresa")
     slug: str = Field(
@@ -21,13 +21,13 @@ class EmpresaBase(BaseModel):
 
 
 class EmpresaCreate(EmpresaBase):
-    """Schema for creating a new Empresa."""
+    """Payload de criação de nova empresa."""
 
     pass
 
 
 class EmpresaUpdate(BaseModel):
-    """Schema for updating an Empresa."""
+    """Payload de atualização parcial de empresa."""
 
     nome: str | None = Field(None, min_length=1, max_length=255)
     site_url: str | None = Field(None, max_length=500)
@@ -35,7 +35,7 @@ class EmpresaUpdate(BaseModel):
 
 
 class EmpresaResponse(EmpresaBase):
-    """Schema for Empresa response."""
+    """Resposta da API com dados da empresa."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -46,6 +46,6 @@ class EmpresaResponse(EmpresaBase):
 
 
 class EmpresaWithRotasCount(EmpresaResponse):
-    """Schema for Empresa with route count."""
+    """Resposta da API incluindo contagem de rotas ativas."""
 
     rotas_count: int = 0

@@ -29,7 +29,7 @@ class HorarioEspecial(Base):
         ForeignKey("eventos_especiais.id"), nullable=False, index=True
     )
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
-    dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Monday, 6=Sunday
+    dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Segunda, 6=Domingo
     hora: Mapped[time] = mapped_column(Time, nullable=False)
     observacao: Mapped[str | None] = mapped_column(String(255), nullable=True)
     nota: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -38,7 +38,6 @@ class HorarioEspecial(Base):
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    # Relationships
     evento: Mapped[EventoEspecial] = relationship("EventoEspecial", back_populates="horarios")
     rota: Mapped[Rota] = relationship("Rota", back_populates="horarios_especiais")
 

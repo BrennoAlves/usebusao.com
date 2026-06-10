@@ -17,7 +17,17 @@ from app.utils.timeutils import utcnow
 
 from ...database import get_db
 from ...models import Empresa, Horario, LogExecucao, ProblemaRota, Rota, SyncLog
-from ...services.estatisticas import EstatisticasService
+from ...services.estatisticas import (
+    get_acessos_por_dia,
+    get_acessos_por_origem,
+    get_estatisticas_404,
+    get_estatisticas_gerais,
+    get_reincidencia_visitantes,
+    get_top_rotas,
+    get_top_rotas_total,
+    get_totais_globais,
+    get_visitantes_por_dia,
+)
 from ...services.scheduler import get_scheduler
 from .dependencias import ADMIN_PREFIX, get_admin_session, templates
 
@@ -47,19 +57,19 @@ async def admin_dashboard(
     horarios_count = (await db.execute(select(func.count(Horario.id)))).scalar() or 0
 
     # Estatísticas de acesso
-    estatisticas_service = EstatisticasService(db)
-    estatisticas_acessos = await estatisticas_service.get_estatisticas_gerais()
-    top_rotas = await estatisticas_service.get_top_rotas(limit=10, days=days)
-    top_rotas_total = await estatisticas_service.get_top_rotas_total(limit=10)
-    totais_globais = await estatisticas_service.get_totais_globais()
-    acessos_por_dia = await estatisticas_service.get_acessos_por_dia(days=days)
-    visitantes_por_dia = await estatisticas_service.get_visitantes_por_dia(days=days)
-    acessos_por_origem = await estatisticas_service.get_acessos_por_origem(days=days)
-    reincidencia_visitantes = await estatisticas_service.get_reincidencia_visitantes(
+    estatisticas_acessos = await get_estatisticas_gerais(db)
+    top_rotas = await get_top_rotas(db, limit=10, days=days)
+    top_rotas_total = await get_top_rotas_total(db, limit=10)
+    totais_globais = await get_totais_globais(db)
+    acessos_por_dia = await get_acessos_por_dia(db, days=days)
+    visitantes_por_dia = await get_visitantes_por_dia(db, days=days)
+    acessos_por_origem = await get_acessos_por_origem(db, days=days)
+    reincidencia_visitantes = await get_reincidencia_visitantes(
+        db,
         patamares=(2, 7, 14, 30),
         periodo_dias=min(days, 365),
     )
-    estatisticas_404 = await estatisticas_service.get_estatisticas_404(days=days)
+    estatisticas_404 = await get_estatisticas_404(db, days=days)
 
     # Últimas 10 execuções de scraping
     logs_query = select(LogExecucao).order_by(LogExecucao.timestamp.desc()).limit(10)

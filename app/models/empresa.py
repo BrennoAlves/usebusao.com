@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class Empresa(Base):
-    """Model representing a bus company."""
+    """Empresa de ônibus cadastrada (Del Rei, DKN, Edilson, etc.)."""
 
     __tablename__ = "empresas"
 
@@ -33,7 +33,6 @@ class Empresa(Base):
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    # Relationships
     rotas: Mapped[list[Rota]] = relationship(
         "Rota", back_populates="empresa", cascade="all, delete-orphan"
     )

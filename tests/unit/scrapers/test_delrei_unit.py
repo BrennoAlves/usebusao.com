@@ -7,15 +7,12 @@ from app.scrapers.pdf_utils import construir_definicoes_colunas
 class TestDelReiScraperUnit:
     @pytest.fixture
     def scraper(self):
-        """Creates a scraper instance with mocked dependencies."""
-        # We don't need real playwright or DB for these unit tests
+        """Cria instância do scraper sem dependências reais de Playwright ou BD."""
         scraper = DelReiScraper(empresa_id=1, empresa_slug="test", base_url="http://test")
         return scraper
 
     def test_detectar_colunas_simple(self, scraper):
-        """Test detection of simple 3-column layout (Left side only)."""
-        # Mock words from PDF (x positions are roughly: Weekday=50, Sat=150, Sun=250)
-        # Center X is 300
+        """Detecta layout simples de 3 colunas em um único lado."""
         centro_x = 300.0
 
         palavras = [
@@ -27,7 +24,6 @@ class TestDelReiScraperUnit:
         colunas, divisao_x = scraper._detectar_colunas(palavras, centro_x)
 
         assert len(colunas) == 3
-        # Sorted by X position
         assert colunas[0]["tipo"] == "seg_sex"
         assert colunas[1]["tipo"] == "sabado"
         assert colunas[2]["tipo"] == "domingo"
@@ -35,7 +31,7 @@ class TestDelReiScraperUnit:
         assert colunas[0]["lado"] == "esquerdo"
 
     def test_detectar_colunas_double_sided(self, scraper):
-        """Test detection of layout with both sides (Left and Right)."""
+        """Detecta layout com ambos os lados (esquerdo e direito)."""
         # Weekday Left=50, Right=350. Center=300.
         centro_x = 300.0
 
@@ -63,7 +59,7 @@ class TestDelReiScraperUnit:
         assert dir_cols[0]["tipo"] == "seg_sex"
 
     def test_extract_info_from_pdf_basic(self, scraper):
-        """Test extraction of basic route info."""
+        """Extrai informações básicas de rota do PDF."""
         palavras = [
             {"text": "LINHA", "x0": 10, "top": 10},
             {"text": "100", "x0": 50, "top": 10},
@@ -82,7 +78,7 @@ class TestDelReiScraperUnit:
         assert info["destino"] == "BAIRRO"
 
     def test_extrair_observacoes_blacklist(self, scraper):
-        """Test that blacklisted terms are ignored in observations."""
+        """Termos na blacklist são ignorados nas observações."""
         lines = [
             "08:00 09:00 10:00",  # Time line (marks end of schedule area)
             "HORARIO SUJEITO A ALTERACAO",  # Should keep
@@ -96,7 +92,7 @@ class TestDelReiScraperUnit:
         assert "PARA SABER QUAIS OUTRAS LINHAS" not in obs
 
     def test_detectar_colunas_sexta_feira(self, scraper):
-        """Test handling of 'SEXTA-FEIRA' as weekday header."""
+        """'SEXTA-FEIRA' é tratado como header de dia útil."""
         centro_x = 300.0
         palavras = [
             {"text": "SEXTA-FEIRA", "x0": 50, "top": 50},  # Should be treated as seg_sex
@@ -139,7 +135,7 @@ class TestDelReiScraperUnit:
         assert "101" in result["horarios"]
 
     def test_detectar_colunas_compound_header_segunda_a_sexta(self, scraper):
-        """Test that 'SEGUNDA À SEXTA-FEIRA' is treated as a single seg_sex header."""
+        """'SEGUNDA À SEXTA-FEIRA' é tratado como um único header seg_sex."""
         centro_x = 300.0
         palavras = [
             {"text": "SEGUNDA", "x0": 50, "top": 50},
@@ -158,7 +154,7 @@ class TestDelReiScraperUnit:
         assert "sabado" in tipos
 
     def test_detectar_colunas_compound_header_domingo_e_feriado(self, scraper):
-        """Test that 'DOMINGO E FERIADO' is treated as a single domingo header."""
+        """'DOMINGO E FERIADO' é tratado como um único header domingo."""
         centro_x = 300.0
         palavras = [
             {"text": "SEG", "x0": 50, "top": 50},
@@ -177,7 +173,7 @@ class TestDelReiScraperUnit:
         )
 
     def test_detectar_colunas_header_pair_division(self, scraper):
-        """Test that header pairs are used for left/right division (highest priority)."""
+        """Pares de headers têm prioridade máxima para divisão esquerda/direita."""
         centro_x = 300.0
         palavras = [
             # Two SAÍDA labels on the same line
@@ -202,7 +198,7 @@ class TestDelReiScraperUnit:
         assert len(dir_cols) == 2
 
     def test_detectar_colunas_saida_fallback(self, scraper):
-        """Test that SAÍDA labels are used when no header pairs exist."""
+        """Rótulos SAÍDA usados quando não há pares de headers."""
         centro_x = 300.0
         palavras = [
             # Two SAÍDA labels on the same line
@@ -220,10 +216,10 @@ class TestDelReiScraperUnit:
 
 
 class TestClassificarColuna:
-    """Tests for _classificar_coluna - the column classification method.
+    """Testes para _classificar_coluna — classificação por limite de intervalo.
 
-    This tests the fix for the critical bug where right-side weekday
-    schedules were misclassified as Saturday due to closest-center matching.
+    Cobre o fix do bug crítico onde horários de dias úteis no lado direito
+    eram classificados como sábado por proximidade de centro.
     """
 
     @pytest.fixture
@@ -232,10 +228,10 @@ class TestClassificarColuna:
 
     @pytest.fixture
     def colunas_duplo_lado(self):
-        """Simulates a real PDF layout with both sides and 3 columns each.
+        """Simula layout real de PDF com dois lados e 3 colunas cada.
 
-        Layout (midpoint boundaries):
-          Left side (0-300):  seg_sex@30, sabado@140, domingo@220
+        Layout (limites por ponto médio):
+          Lado esquerdo (0-300): seg_sex@30, sabado@140, domingo@220
             seg_sex: [0, 85)  sabado: [85, 180)  domingo: [180, 300)
           Right side (300+):  seg_sex@320, sabado@440, domingo@530
             seg_sex: [300, 380)  sabado: [380, 485)  domingo: [485, 9999)
@@ -253,7 +249,7 @@ class TestClassificarColuna:
         ], divisao_x
 
     def test_right_side_first_weekday_subcolumn(self, scraper, colunas_duplo_lado):
-        """Time in first weekday sub-column on right side → seg_sex."""
+        """Horário na primeira sub-coluna de dia útil do lado direito → seg_sex."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(330, colunas, divisao_x)
         assert result is not None
@@ -261,11 +257,7 @@ class TestClassificarColuna:
         assert result["lado"] == "direito"
 
     def test_right_side_second_weekday_subcolumn_bug_case(self, scraper, colunas_duplo_lado):
-        """Time in SECOND weekday sub-column, closer to Saturday header → must still be seg_sex.
-
-        This is the exact bug case: x=370 is closer to sabado center (440)
-        than seg_sex center (320), but falls within seg_sex boundary [300, 380).
-        """
+        """x=370 mais próximo de sábado (440) mas dentro do limite seg_sex [300,380) → seg_sex."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(370, colunas, divisao_x)
         assert result is not None
@@ -275,21 +267,21 @@ class TestClassificarColuna:
         )
 
     def test_right_side_saturday(self, scraper, colunas_duplo_lado):
-        """Time at Saturday header position → sabado."""
+        """Horário na posição do header sábado → sabado."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(450, colunas, divisao_x)
         assert result is not None
         assert result["tipo"] == "sabado"
 
     def test_right_side_sunday(self, scraper, colunas_duplo_lado):
-        """Time at Sunday position → domingo."""
+        """Horário na posição de domingo → domingo."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(540, colunas, divisao_x)
         assert result is not None
         assert result["tipo"] == "domingo"
 
     def test_left_side_weekday(self, scraper, colunas_duplo_lado):
-        """Time on left side weekday column."""
+        """Horário na coluna de dia útil do lado esquerdo."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(50, colunas, divisao_x)
         assert result is not None
@@ -297,7 +289,7 @@ class TestClassificarColuna:
         assert result["lado"] == "esquerdo"
 
     def test_left_side_saturday(self, scraper, colunas_duplo_lado):
-        """Time on left side Saturday column."""
+        """Horário na coluna de sábado do lado esquerdo."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(160, colunas, divisao_x)
         assert result is not None
@@ -305,12 +297,12 @@ class TestClassificarColuna:
         assert result["lado"] == "esquerdo"
 
     def test_empty_columns_returns_none(self, scraper):
-        """No columns defined → returns None."""
+        """Sem colunas definidas → retorna None."""
         result = scraper._classificar_coluna(100, [], 300)
         assert result is None
 
     def test_no_columns_for_side_returns_none(self, scraper):
-        """No columns for the detected side → returns None."""
+        """Sem colunas para o lado detectado → retorna None."""
         colunas = [
             {"lado": "esquerdo", "tipo": "seg_sex", "x_min": 0, "x_max": 200, "x_centro": 50},
         ]
@@ -319,14 +311,14 @@ class TestClassificarColuna:
         assert result is None
 
     def test_boundary_edge_exact_x_min(self, scraper, colunas_duplo_lado):
-        """Time exactly at x_min of sabado column → sabado (inclusive lower bound)."""
+        """x exatamente no x_min da coluna sábado → sabado (limite inferior inclusivo)."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(380, colunas, divisao_x)
         assert result is not None
         assert result["tipo"] == "sabado"
 
     def test_boundary_edge_just_before_x_max(self, scraper, colunas_duplo_lado):
-        """Time just before x_max of seg_sex → still seg_sex (exclusive upper bound)."""
+        """x logo antes do x_max de seg_sex → ainda seg_sex (limite superior exclusivo)."""
         colunas, divisao_x = colunas_duplo_lado
         result = scraper._classificar_coluna(379.9, colunas, divisao_x)
         assert result is not None
@@ -334,10 +326,10 @@ class TestClassificarColuna:
 
 
 class TestConstruirDefinicoesColunas:
-    """Tests for construir_definicoes_colunas - boundary calculation."""
+    """Testes para construir_definicoes_colunas — cálculo de limites de colunas."""
 
     def test_boundaries_are_contiguous_right_side(self):
-        """Right-side column boundaries must be contiguous (no overlaps, no gaps)."""
+        """Limites de colunas do lado direito devem ser contíguos (sem gaps ou sobreposições)."""
         cabecalhos = {
             "seg_sex": [50, 350],  # Left=50, Right=350
             "sabado": [150, 450],  # Left=150, Right=450
@@ -357,7 +349,7 @@ class TestConstruirDefinicoesColunas:
             )
 
     def test_boundaries_are_contiguous_left_side(self):
-        """Left-side column boundaries must be contiguous."""
+        """Limites de colunas do lado esquerdo devem ser contíguos."""
         cabecalhos = {
             "seg_sex": [50, 350],
             "sabado": [150, 450],
@@ -376,7 +368,7 @@ class TestConstruirDefinicoesColunas:
             )
 
     def test_boundaries_use_midpoints(self):
-        """Boundaries between adjacent columns use midpoints between headers."""
+        """Limites entre colunas adjacentes usam ponto médio entre headers."""
         # Two-sided layout: left seg_sex@50, sab@150, dom@230 | right seg_sex@350, sab@450, dom@540
         cabecalhos = {
             "seg_sex": [50, 350],

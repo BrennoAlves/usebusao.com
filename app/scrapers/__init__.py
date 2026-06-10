@@ -1,6 +1,4 @@
-"""
-Scrapers module for bus company websites.
-"""
+"""Registro e seleção de scrapers por empresa de ônibus."""
 
 from .base import BaseScraper, ScraperError, ScraperParseError, ScraperTimeoutError
 from .delrei import DelReiScraper
@@ -27,7 +25,7 @@ __all__ = [
     "PresidenteScraper",
 ]
 
-# Registry of scrapers by empresa slug
+# mapeamento de slug de empresa para a classe do scraper
 SCRAPER_REGISTRY = {
     "viacao-del-rei": DelReiScraper,
     "del-rei": DelReiScraper,
@@ -42,17 +40,7 @@ SCRAPER_REGISTRY = {
 
 
 def get_scraper_for_empresa(empresa_slug: str, empresa_id: int, base_url: str):
-    """
-    Get the appropriate scraper instance for a company.
-
-    Args:
-        empresa_slug: The company's URL slug
-        empresa_id: The company's database ID
-        base_url: The company's website URL
-
-    Returns:
-        Scraper instance or None if no scraper is configured
-    """
+    """Retorna instância do scraper configurado para o slug da empresa, ou None."""
     scraper_class = SCRAPER_REGISTRY.get(empresa_slug.lower())
     if scraper_class:
         return scraper_class(empresa_id, empresa_slug, base_url)

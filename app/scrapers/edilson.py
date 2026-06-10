@@ -12,30 +12,22 @@ from .playwright_base import PlaywrightBaseScraper
 
 
 class EdilsonScraper(PlaywrightBaseScraper):
-    """
-    Scraper for Viação Edilson.
-    Website: https://viacaoedilson.com.br/horarios.html
-    """
+    """Scraper da Viação Edilson (https://viacaoedilson.com.br/horarios.html)."""
 
     def get_wait_selector(self) -> str:
         return "table"
 
     async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """
-        Extract routes from the tabs.
-        The site uses tabs to switch between routes (directions).
-        """
+        """Extrai rotas das abas do site da Edilson (uma aba por direção)."""
         soup = self.parse_html(html)
         rotas = []
 
-        # Tabs define the major directions
         tabs = soup.find_all("button", class_="tab-btn")
 
         for tab in tabs:
             target_id = tab.get("data-target")
             _tab_name = tab.get_text(strip=True)
 
-            # Map known IDs to route numbers or generate them
             route_number = target_id  # fallback
 
             if target_id == "tir-sj":
@@ -51,7 +43,6 @@ class EdilsonScraper(PlaywrightBaseScraper):
             # Determine route type based on tab ID or name
             is_santa_cruz = target_id == "scz"
 
-            # Determine origin/destination from route name
             if name.startswith("Tiradentes"):
                 origem = "Tiradentes"
                 destino = "São João Del Rei"
@@ -84,15 +75,10 @@ class EdilsonScraper(PlaywrightBaseScraper):
     async def parse_horarios(
         self, html: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """
-        Parse schedules for a specific route.
-        Since it's a SPA-like tab system, the HTML likely contains all tables hidden or visible.
-        We can parse the specific div for the route.
-        """
+        """Extrai horários de uma rota a partir da aba correspondente no HTML."""
         soup = self.parse_html(html)
         horarios = []
 
-        # Access meta using cast or ignore since it's not in TypedDict definition
         meta = rota_data.get("meta", {})  # type: ignore[misc]
         if not isinstance(meta, dict):
             meta = {}
@@ -101,7 +87,6 @@ class EdilsonScraper(PlaywrightBaseScraper):
         if not tab_id:
             return []
 
-        # Find the panel for this route
         panel = soup.find("div", id=tab_id)
         if not panel:
             self.logger.warning(f"Panel for route {rota_data['numero']} ({tab_id}) not found")
@@ -180,7 +165,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
         return horarios
 
     def _parse_daily_row(self, cells: list, headers: list[str], horarios: list):
-        """Parse a row from a Horário/Observação table (daily departures)."""
+        """Interpreta uma linha da tabela Horário/Observação."""
         hora_text = None
         obs_text = ""
 
@@ -224,7 +209,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
                 horarios.append(horario)
 
     def _normalizar_obs(self, obs_text: str) -> str | None:
-        """Normalize observation text to friendly format."""
+        """Normaliza o texto de observação para formato amigável."""
         if not obs_text:
             return None
 
@@ -247,7 +232,7 @@ class EdilsonScraper(PlaywrightBaseScraper):
             return obs_text
 
     def _parse_santa_cruz(self, table) -> list[HorarioScrapedData]:
-        """Helper to parse Santa Cruz specific table format"""
+        """Interpreta a tabela no formato específico da rota Santa Cruz."""
         headers = [th.get_text(strip=True).lower() for th in table.find_all("th")]
 
         idx_origem = -1

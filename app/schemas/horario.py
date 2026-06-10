@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HorarioBase(BaseModel):
-    """Base schema for Horario."""
+    """Campos base de um horário."""
 
     dia_semana: int = Field(..., ge=0, le=6, description="Dia da semana (0=Segunda, 6=Domingo)")
     hora: str = Field(..., pattern=r"^\d{2}:\d{2}$", description="Hora no formato HH:MM")
@@ -18,7 +18,7 @@ class HorarioBase(BaseModel):
     @field_validator("hora")
     @classmethod
     def validate_hora(cls, v: str) -> str:
-        """Validate that hora is a valid time."""
+        """Garante que hora é um HH:MM válido (00:00–23:59)."""
         try:
             parts = v.split(":")
             hour = int(parts[0])
@@ -31,13 +31,13 @@ class HorarioBase(BaseModel):
 
 
 class HorarioCreate(HorarioBase):
-    """Schema for creating a new Horario."""
+    """Payload de criação de novo horário."""
 
     rota_id: int = Field(..., description="ID da rota")
 
 
 class HorarioResponse(HorarioBase):
-    """Schema for Horario response."""
+    """Resposta da API com dados do horário."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -49,14 +49,14 @@ class HorarioResponse(HorarioBase):
     @field_validator("hora", mode="before")
     @classmethod
     def format_hora(cls, v):
-        """Convert time object to string if needed."""
+        """Converte objeto time para string se necessário."""
         if isinstance(v, time):
             return v.strftime("%H:%M")
         return v
 
 
 class HorarioPorDia(BaseModel):
-    """Schema for schedules grouped by day."""
+    """Horários agrupados por dia da semana."""
 
     dia_semana: int
     dia_nome: str

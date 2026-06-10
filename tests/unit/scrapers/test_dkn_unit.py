@@ -9,7 +9,7 @@ class TestDKNScraperUnit:
         return DKNScraper(empresa_id=2, empresa_slug="dkn-transporte", base_url="http://test")
 
     def test_detectar_colunas_uses_shared_logic(self, scraper):
-        """DKN scraper uses the improved compound header detection."""
+        """Scraper DKN usa detecção de headers compostos ('SEGUNDA À SEXTA-FEIRA')."""
         centro_x = 300.0
         palavras = [
             {"text": "SEGUNDA", "x0": 50, "top": 50},
@@ -23,7 +23,7 @@ class TestDKNScraperUnit:
         assert "sabado" in tipos
 
     def test_classificar_coluna_boundary_based(self, scraper):
-        """DKN scraper uses boundary-based classification, not closest-center."""
+        """Scraper DKN classifica por limites de intervalo, não por centro mais próximo."""
         divisao_x = 300.0
         colunas = [
             {"lado": "direito", "tipo": "seg_sex", "x_min": 300, "x_max": 380, "x_centro": 320},
@@ -35,7 +35,7 @@ class TestDKNScraperUnit:
         assert result["tipo"] == "seg_sex"
 
     def test_extract_info_from_pdf_origem_destino(self, scraper):
-        """DKN scraper extracts origem/destino from PDF route name."""
+        """Scraper DKN extrai origem/destino do nome da rota no PDF."""
         palavras = [
             {"text": "LINHA", "x0": 10, "top": 10},
             {"text": "118", "x0": 50, "top": 10},
@@ -52,7 +52,7 @@ class TestDKNScraperUnit:
         assert info["destino"] is not None
 
     def test_detectar_colunas_header_pair_division(self, scraper):
-        """Header pairs take priority for left/right division."""
+        """Pares de headers têm prioridade para divisão esquerda/direita."""
         centro_x = 300.0
         palavras = [
             {"text": "SEG", "x0": 50, "top": 50},

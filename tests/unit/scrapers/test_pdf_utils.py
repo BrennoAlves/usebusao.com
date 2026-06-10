@@ -11,7 +11,7 @@ from app.scrapers.pdf_utils import (
 
 class TestExtrairPosicoesHeaders:
     def test_compound_header_segunda_a_sexta(self):
-        """'SEGUNDA À SEXTA-FEIRA' produces a single seg_sex entry."""
+        """'SEGUNDA À SEXTA-FEIRA' gera uma única entrada seg_sex."""
         palavras = [
             {"text": "SEGUNDA", "x0": 50, "top": 50},
             {"text": "À", "x0": 110, "top": 50},
@@ -23,7 +23,7 @@ class TestExtrairPosicoesHeaders:
         assert len(cab["sabado"]) == 1
 
     def test_compound_header_domingo_e_feriado(self):
-        """'DOMINGO E FERIADO' produces a single domingo entry."""
+        """'DOMINGO E FERIADO' gera uma única entrada domingo."""
         palavras = [
             {"text": "SEG", "x0": 50, "top": 50},
             {"text": "DOMINGO", "x0": 230, "top": 50},
@@ -34,7 +34,7 @@ class TestExtrairPosicoesHeaders:
         assert len(cab["domingo"]) == 1
 
     def test_standalone_sexta_feira(self):
-        """Standalone 'SEXTA-FEIRA' without SEGUNDA is treated as seg_sex."""
+        """'SEXTA-FEIRA' isolado sem SEGUNDA é tratado como seg_sex."""
         palavras = [
             {"text": "SEXTA-FEIRA", "x0": 50, "top": 50},
         ]
@@ -42,18 +42,18 @@ class TestExtrairPosicoesHeaders:
         assert len(cab["seg_sex"]) == 1
 
     def test_lowercase_legend_text_ignored(self):
-        """Lowercase text like 'segunda' in legend is not detected as header."""
+        """Texto em minúsculas como 'segunda' em legenda não é detectado como header."""
         palavras = [
-            {"text": "SEG", "x0": 50, "top": 50},  # Real header (uppercase)
-            {"text": "segunda", "x0": 200, "top": 50},  # Legend text (lowercase)
+            {"text": "SEG", "x0": 50, "top": 50},  # header real (maiúsculas)
+            {"text": "segunda", "x0": 200, "top": 50},  # texto de legenda (minúsculas)
         ]
         cab = extrair_posicoes_headers(palavras)
-        assert len(cab["seg_sex"]) == 1  # Only the real header
+        assert len(cab["seg_sex"]) == 1  # apenas o header real
 
 
 class TestCalcularDivisaoX:
     def test_header_pairs_highest_priority(self):
-        """Header pairs constraint takes priority over SAÍDA labels."""
+        """Pares de headers têm prioridade máxima sobre rótulos SAÍDA."""
         cabecalhos = {
             "seg_sex": [50, 350],
             "sabado": [150, 450],
@@ -72,7 +72,7 @@ class TestCalcularDivisaoX:
         assert result == 250.0
 
     def test_saida_fallback_when_no_pairs(self):
-        """SAÍDA labels used when no header pairs exist."""
+        """Rótulos SAÍDA usados quando não há pares de headers."""
         cabecalhos = {
             "seg_sex": [50],
             "sabado": [150],
@@ -88,7 +88,7 @@ class TestCalcularDivisaoX:
         assert result == 180.0  # (30+330)/2
 
     def test_gap_analysis_fallback(self):
-        """Gap analysis used when no pairs or SAÍDA labels exist."""
+        """Análise de gap usada quando não há pares nem rótulos SAÍDA."""
         cabecalhos = {
             "seg_sex": [50, 350],
             "sabado": [],
@@ -105,7 +105,7 @@ class TestCalcularDivisaoX:
 
 class TestConstruirDefinicoesColunas:
     def test_boundaries_contiguous(self):
-        """Column boundaries must be contiguous (no gaps or overlaps)."""
+        """Limites de colunas devem ser contíguos (sem gaps nem sobreposições)."""
         cabecalhos = {
             "seg_sex": [50, 350],
             "sabado": [150, 450],
@@ -118,7 +118,7 @@ class TestConstruirDefinicoesColunas:
             assert dir_cols[i]["x_min"] == dir_cols[i - 1]["x_max"]
 
     def test_midpoint_boundaries(self):
-        """Boundaries use midpoints between adjacent headers."""
+        """Limites usam ponto médio entre headers adjacentes."""
         cabecalhos = {
             "seg_sex": [350],
             "sabado": [450],
@@ -132,7 +132,7 @@ class TestConstruirDefinicoesColunas:
 
 class TestDetectarColunas:
     def test_simple_three_column(self):
-        """Simple 3-column layout on one side."""
+        """Layout simples de 3 colunas em um único lado."""
         palavras = [
             {"text": "SEGUNDA", "x0": 50, "top": 50},
             {"text": "SÁBADO", "x0": 150, "top": 50},
@@ -144,7 +144,7 @@ class TestDetectarColunas:
         assert colunas[0]["lado"] == "esquerdo"
 
     def test_double_sided(self):
-        """Both left and right sides detected."""
+        """Ambos os lados (esquerdo e direito) detectados corretamente."""
         palavras = [
             {"text": "SEG", "x0": 50, "top": 50},
             {"text": "SAB", "x0": 150, "top": 50},
@@ -158,7 +158,7 @@ class TestDetectarColunas:
         assert len(dir_cols) == 2
 
     def test_mirroring_single_side(self):
-        """When only one side has headers but SAÍDA indicates two sides, mirror columns."""
+        """Quando SAÍDA indica dois lados mas headers só em um, espelha para o outro."""
         palavras = [
             {"text": "SAÍDA", "x0": 30, "top": 30},
             {"text": "SAÍDA", "x0": 330, "top": 30},
@@ -187,14 +187,14 @@ class TestClassificarColuna:
         ], divisao_x
 
     def test_boundary_based_classification(self, colunas_duplo_lado):
-        """x=370 is within seg_sex boundary [300,380), not sabado despite being closer to 440."""
+        """x=370 está dentro do limite seg_sex [300,380), não sabado mesmo estando mais próximo de 440."""
         colunas, divisao_x = colunas_duplo_lado
         result = classificar_coluna(370, colunas, divisao_x)
         assert result is not None
         assert result["tipo"] == "seg_sex"
 
     def test_exact_boundary(self, colunas_duplo_lado):
-        """x=380 exactly at sabado x_min → sabado."""
+        """x=380 exatamente no x_min de sabado → sabado."""
         colunas, divisao_x = colunas_duplo_lado
         result = classificar_coluna(380, colunas, divisao_x)
         assert result is not None

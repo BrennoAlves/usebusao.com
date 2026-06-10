@@ -18,23 +18,24 @@ from ..constants import MudancaTipo
 
 
 class MudancaHorario(Base):
-    """Model for tracking schedule changes."""
+    """Registro de mudança de horário detectada pelo diff entre dois scrapes."""
 
     __tablename__ = "mudancas_horarios"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
     data: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False, index=True)
-    tipo: Mapped[str] = mapped_column(String(50), nullable=False)  # adicao, remocao, alteracao
+    tipo: Mapped[str] = mapped_column(
+        String(50), nullable=False
+    )  # adicao, remocao ou alteracao_horario
     detalhes: Mapped[str | None] = mapped_column(Text, nullable=True)
     dia_semana: Mapped[int | None] = mapped_column(nullable=True)
     hora_anterior: Mapped[str | None] = mapped_column(String(10), nullable=True)
     hora_nova: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
-    # Relationships
     rota: Mapped[Rota] = relationship("Rota", back_populates="mudancas")
 
-    # Change type constants (kept for backwards compatibility, prefer MudancaTipo enum)
+    # mantido por compatibilidade retroativa — prefira MudancaTipo
     TIPO_ADICAO = MudancaTipo.ADICAO
     TIPO_REMOCAO = MudancaTipo.REMOCAO
     TIPO_ALTERACAO = MudancaTipo.ALTERACAO
