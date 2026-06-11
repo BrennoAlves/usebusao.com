@@ -2,7 +2,7 @@
 
 Este diretório contém a lógica de negócio da aplicação, separada dos routers e models.
 
-## 📋 Estrutura
+## Estrutura
 
 ```
 services/
@@ -18,291 +18,220 @@ services/
 
 ---
 
-## 🎯 Princípios de Design
+## Princípios de Design
 
-### Separação de Responsabilidades
+### Sem OOP comportamental
 
-Services encapsulam lógica de negócio complexa que:
-- **Não pertence aos models** (models são apenas estrutura de dados)
-- **Não pertence aos routers** (routers são apenas entrada/saída)
-- **Pode ser reutilizada** em múltiplos contextos
-
-### Dependency Injection
-
-Services recebem dependências via construtor:
+Services são **funções soltas**, não classes. Classes existem apenas para dados (models, schemas).
 
 ```python
+# ✅ correto — função com db como primeiro parâmetro
+async def fazer_algo(db: AsyncSession, param: str) -> dict:
+    resultado = await db.execute(...)
+    return resultado
+
+# ❌ errado — wrapper de classe desnecessário
 class MeuService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db):
         self.db = db
 
-# Uso
+    async def fazer_algo(self, param):
+        ...
+```
+
+### Injeção de dependência via parâmetro
+
+A sessão do banco é sempre o **primeiro parâmetro** de funções que precisam de banco:
+
+```python
 async with AsyncSessionLocal() as db:
-    service = MeuService(db)
-    resultado = await service.fazer_algo()
+    resultado = await fazer_algo(db, param="valor")
 ```
 
 ---
 
-## 📚 Services Implementados
+## Services Implementados
 
-### `scheduler.py` - Gerenciamento de Jobs
+### `scheduler.py` — Gerenciamento de Jobs
 
-**Responsabilidade**: Agendar e executar tarefas periódicas
+**Responsabilidade**: Agendar e executar tarefas periódicas.
 
 **Jobs configurados**:
 - **Scraping diário**: Todo dia às 2h (configurável)
 - **Keep-alive**: A cada 10 minutos
 
-**Padrão Singleton**:
 ```python
-# Garante apenas uma instância do scheduler
-manager = SchedulerManager()
-scheduler = manager.scheduler
-```
-
-**Uso**:
-```python
-from app.services.scheduler import start_scheduler, stop_scheduler
+from app.services.scheduler import start_scheduler, stop_scheduler, trigger_manual_scraping
 
 # No startup da aplicação
 start_scheduler()
 
 # No shutdown
 stop_scheduler()
-```
 
-**Trigger manual**:
-```python
-from app.services.scheduler import trigger_manual_scraping
-
-# Scraping de todas as empresas
-result = await trigger_manual_scraping()
-
-# Scraping de uma empresa específica
-result = await trigger_manual_scraping(empresa_id=1)
+# Trigger manual
+result = await trigger_manual_scraping()              # todas as empresas
+result = await trigger_manual_scraping(empresa_id=1)  # empresa específica
 ```
 
 ---
 
-### `scraper_service.py` - Orquestração de Scraping
+### `scraper_service.py` — Orquestração de Scraping
 
-**Responsabilidade**: Coordenar o processo de scraping de múltiplas empresas
+**Responsabilidade**: Coordenar o processo de scraping de múltiplas empresas.
 
 **Fluxo de execução**:
 1. Buscar empresas ativas no banco
-2. Para cada empresa:
-   - Obter scraper apropriado
-   - Executar `scrape_all()`
-   - Validar dados extraídos
-   - Processar através do `DiffService`
-   - Atualizar banco de dados
-   - Registrar log de execução
-
-**Métodos principais**:
+2. Para cada empresa: obter scraper, executar `scrape_all()`, validar dados
+3. Processar via `diff.compare_and_update_horarios`
+4. Registrar log de execução
 
 ```python
-class ScraperService:
-    async def scrape_all_empresas(self) -> ScrapingResults:
-        """Scraping de todas as empresas ativas."""
-        
-    async def scrape_empresa(self, empresa_id: int) -> ScrapingDetail:
-        """Scraping de uma empresa específica."""
+from app.services.scraper_service import scrape_all_empresas, scrape_empresa
+
+results = await scrape_all_empresas()
+# {"success": 3, "errors": 0, "details": [...]}
+
+detail = await scrape_empresa(empresa_id=1)
 ```
 
-**Tratamento de erros**:
-- Captura `ScraperError` e `PlaywrightScraperError`
-- Logs estruturados com contexto
-- Registra falhas no banco (`LogExecucao`)
-- Continua scraping de outras empresas mesmo com falha
+**Tratamento de erros**: captura `ScraperError` e `PlaywrightScraperError`, continua as outras empresas e registra falhas no banco (`LogExecucao`).
 
 ---
 
-### `diff.py` - Detecção de Mudanças
+### `diff.py` — Detecção de Mudanças
 
-**Responsabilidade**: Comparar horários novos com existentes e registrar mudanças
+**Responsabilidade**: Comparar horários novos com existentes e registrar mudanças.
 
 **Tipos de mudanças detectadas**:
-- ✅ **Adições**: Horários que não existiam antes
-- ❌ **Remoções**: Horários que foram removidos
-- 🔄 **Alterações**: Mudanças em observações
+- **Adições**: Horários que não existiam antes
+- **Remoções**: Horários que foram removidos
+- **Alterações**: Mudanças em observações ou horário exato
 
-**Uso**:
 ```python
-diff_service = DiffService(db)
+from app.services.diff import compare_and_update_horarios, cleanup_old_changes, get_recent_changes
 
-stats = await diff_service.compare_and_update_horarios(
+stats = await compare_and_update_horarios(
+    db,
     rota_id=123,
     new_horarios=[
         {"dia_semana": 0, "hora": "08:00", "observacao": None},
         {"dia_semana": 0, "hora": "09:00", "observacao": "Direto"},
-    ]
+    ],
 )
-
 # stats = {"adicoes": 1, "remocoes": 0, "alteracoes": 0}
-```
 
-**Limpeza automática**:
-```python
-# Remove mudanças antigas (padrão: >30 dias)
-await diff_service.cleanup_old_changes(days=30)
-```
+# Remove mudanças com mais de 30 dias
+await cleanup_old_changes(db, days=30)
 
-**Consulta de mudanças recentes**:
-```python
-# Últimas mudanças dos últimos 7 dias
-mudancas = await diff_service.get_recent_changes(days=7, limit=50)
-
-# Filtrar por empresa
-mudancas = await diff_service.get_recent_changes(empresa_id=1, days=7)
+# Consulta mudanças recentes
+mudancas = await get_recent_changes(db, days=7, limit=50)
+mudancas = await get_recent_changes(db, empresa_id=1, days=7)
 ```
 
 ---
 
-### `update_manager.py` - Validações de Segurança
+### `update_manager.py` — Validações de Segurança
 
-**Responsabilidade**: Proteger contra sobrescrita de dados bons com dados ruins
+**Responsabilidade**: Proteger contra sobrescrita de dados bons com dados ruins.
 
-**Problema que resolve**:
-- Scraper com bug pode extrair 0 horários e deletar todos do banco
-- Mudança de layout de PDF pode causar parsing incorreto
-- Melhor **não atualizar** do que atualizar com dados errados
+**Problema que resolve**: Um scraper com bug pode retornar 0 horários e deletar todos do banco. Melhor não atualizar do que atualizar com dados errados.
 
 **Validações implementadas**:
+- Rejeita rotas sem horários (possível erro de parsing)
+- Rejeita quedas bruscas (perda de mais de 50% dos horários)
 
-#### 1. Rejeitar Rotas Sem Horários
 ```python
-if not schedules_data:
-    # Não atualiza se scraper retornou 0 horários
-    # Pode ser erro de parsing
-    return False
-```
+from app.services.update_manager import update_route
 
-#### 2. Rejeitar Quedas Bruscas
-```python
-old_count = len(existing_route.horarios)
-new_count = len(schedules_data)
-
-if new_count < (old_count * 0.5):
-    # Perdeu mais de 50% dos horários? Suspeito!
-    # Bloquear atualização e alertar
-    return False
-```
-
-**Logs de segurança**:
-- Todas as rejeições são logadas no banco (`SyncLog`)
-- Nível `ERROR` para revisão manual
-- Detalhes incluem contagens antes/depois
-
-**Uso**:
-```python
-from app.models import Empresa
-from app.services.update_manager import RouteUpdateService
-
-service = RouteUpdateService(db, empresa)
-
-success = await service.update_route(
+sucesso = await update_route(
+    db,
+    empresa,
     route_data={"numero": "101", "nome": "Centro-Praia"},
-    schedules_data=[{"dia_semana": 0, "hora": "08:00"}]
+    schedules_data=[{"dia_semana": 0, "hora": "08:00"}],
 )
 
-if not success:
+if not sucesso:
     print("Atualização rejeitada por validação de segurança!")
 ```
 
+Todas as rejeições são logadas no banco (`SyncLog`) com detalhes das contagens antes/depois.
+
 ---
 
-### `estatisticas.py` - Analytics e Estatísticas
+### `estatisticas.py` — Analytics e Estatísticas
 
-**Responsabilidade**: Registrar e analisar acessos ao sistema
+**Responsabilidade**: Registrar e analisar acessos ao sistema.
 
-**Privacidade**:
-- IPs são hasheados com salt (LGPD-compliant)
-- Não armazena dados pessoais identificáveis
+**Privacidade**: IPs são hasheados com salt (LGPD). Nenhum dado pessoal identificável é armazenado.
 
-**Métricas coletadas**:
-
-#### Registro de Acesso
 ```python
-estatisticas = EstatisticasService(db)
-
-await estatisticas.registrar_acesso(
-    rota_id=123,
-    ip="192.168.1.1",          # Será hasheado
-    user_agent="Mozilla/5.0..."  # Para detecção de bot
+from app.services.estatisticas import (
+    registrar_acesso,
+    get_estatisticas_gerais,
+    get_rotas_populares,
+    get_acessos_por_dia,
 )
+
+# Registrar visita
+await registrar_acesso(db, rota_id=123, ip="192.168.1.1", user_agent="Mozilla/5.0...")
+
+# Estatísticas gerais
+stats = await get_estatisticas_gerais(db)
+# {"acessos_hoje": 150, "acessos_semana": 980, ...}
+
+# Rotas mais acessadas
+top = await get_rotas_populares(db, limit=10, days=30)
+
+# Acessos por dia
+por_dia = await get_acessos_por_dia(db, days=7)
+# [{"data": "2026-06-10", "count": 120}, ...]
 ```
-
-#### Estatísticas Gerais
-```python
-stats = await estatisticas.get_estatisticas_gerais()
-
-# {
-#   "acessos_hoje": 150,
-#   "acessos_semana": 980,
-#   "acessos_mes": 4200,
-#   "acessos_total": 15300
-# }
-```
-
-#### Rotas Mais Populares
-```python
-top_rotas = await estatisticas.get_rotas_populares(limit=10, days=30)
-
-# Lista ordenada por número de acessos
-# Inclui informações da rota (numero, nome, empresa)
-```
-
-#### Acessos por Dia
-```python
-acessos = await estatisticas.get_acessos_por_dia(days=7)
-
-# [
-#   {"data": "2026-01-20", "count": 120},
-#   {"data": "2026-01-21", "count": 135},
-#   ...
-# ]
-```
-
-**Detecção de Bots**:
-- User-agents de bots conhecidos são filtrados
-- Não conta como acesso "real" para estatísticas
 
 ---
 
-### `gemini_service.py` - Integração com Google Gemini AI
+### `gemini_service.py` — Integração com Google Gemini AI
 
-**Responsabilidade**: Edição de horários via chat com inteligência artificial
+**Responsabilidade**: Edição de horários via chat com inteligência artificial.
 
-**Uso**: No editor de horários do admin, o usuário pode enviar instruções em linguagem natural (ex: "adicionar horário 14:30 nos dias úteis") e o Gemini interpreta e aplica as mudanças.
+No editor de horários do admin, o usuário pode enviar instruções em linguagem natural (ex: "adicionar horário 14:30 nos dias úteis") e o Gemini interpreta e aplica as mudanças.
 
 **Configuração**: Requer `GEMINI_API_KEY` e `GEMINI_MODEL` no `.env`.
 
 ---
 
-### `excel_service.py` - Import/Export de Planilhas XLSX
+### `excel_service.py` — Import/Export de Planilhas XLSX
 
-**Responsabilidade**: Importar e exportar horários em formato Excel
+**Responsabilidade**: Importar e exportar horários em formato Excel.
 
-**Funcionalidades**:
-- **Export**: Gera planilha XLSX com horários de uma rota (uma aba por dia da semana)
-- **Import**: Lê planilha XLSX e atualiza horários no banco
-- **Validação**: Limite de linhas por aba (`MAX_XLSX_ROWS` no settings)
+```python
+from app.services.excel_service import export_to_xlsx, import_from_xlsx, compute_diff
+
+# Exportar
+xlsx_bytes = export_to_xlsx(horarios_grouped)
+
+# Importar (lança ValueError se formato inválido ou excede max_rows)
+proposed = import_from_xlsx(file_bytes, max_rows=500)
+
+# Diff entre atual e proposto
+diff = compute_diff(current=horarios_grouped, proposed=proposed)
+# {"adicoes": 2, "remocoes": 1, "alteracoes": 0}
+```
 
 ---
 
-## 🔄 Interações entre Services
+## Interações entre Services
 
 ### Fluxo de Scraping Completo
 
 ```mermaid
 graph TD
-    A[Scheduler.run_scraping_job] --> B[ScraperService.scrape_all_empresas]
+    A[scheduler.run_scraping_job] --> B[scraper_service.scrape_all_empresas]
     B --> C{Para cada empresa}
     C --> D[Scraper.scrape_all]
-    D --> E[ScraperService: Validar dados]
-    E --> F[DiffService: Comparar horários]
-    F --> G[UpdateManager: Validações segurança]
+    D --> E[scraper_service: Validar dados]
+    E --> F[diff.compare_and_update_horarios]
+    F --> G[update_manager.update_route]
     G --> H{Aprovado?}
     H -->|Sim| I[Atualizar banco]
     H -->|Não| J[Log de rejeição]
@@ -315,16 +244,16 @@ graph TD
 ```mermaid
 graph LR
     A[Usuário acessa /rota/123] --> B[Router pages.rota_page]
-    B --> C[EstatisticasService.registrar_acesso]
+    B --> C[estatisticas.registrar_acesso]
     C --> D[Hash IP com salt]
     D --> E[Salvar no banco Acesso]
 ```
 
 ---
 
-## 📝 Como Criar um Novo Service
+## Como Criar um Novo Service
 
-### 1. Criar Arquivo
+### 1. Criar arquivo com funções soltas
 
 ```python
 # app/services/meu_service.py
@@ -333,46 +262,18 @@ from ..config import get_logger
 
 logger = get_logger()
 
-class MeuService:
-    """
-    Service para [descrição da responsabilidade].
-    
-    Este service [o que faz e por quê é necessário].
-    
-    Attributes:
-        db: Sessão assíncrona do banco de dados
-    """
-    
-    def __init__(self, db: AsyncSession):
-        self.db = db
-    
-    async def fazer_algo(self, param: str) -> dict:
-        """
-        Descrição do que o método faz.
-        
-        Args:
-            param: Descrição do parâmetro
-            
-        Returns:
-            Estrutura de dados retornada
-            
-        Raises:
-            ValueError: Quando param é inválido
-        """
-        logger.info(f"Fazendo algo com {param}")
-        
-        # Lógica aqui
-        resultado = {"status": "ok"}
-        
-        return resultado
+
+async def fazer_algo(db: AsyncSession, param: str) -> dict:
+    """Descrição do que a função faz."""
+    logger.info(f"Iniciando operação com {param}")
+    resultado = await db.execute(...)
+    return {"status": "ok"}
 ```
 
 ### 2. Adicionar ao `__init__.py` (se necessário)
 
 ```python
-from .meu_service import MeuService
-
-__all__ = ["MeuService", "DiffService", ...]
+from .meu_service import fazer_algo
 ```
 
 ### 3. Testar
@@ -380,157 +281,91 @@ __all__ = ["MeuService", "DiffService", ...]
 ```python
 # tests/unit/services/test_meu_service.py
 import pytest
-from app.services.meu_service import MeuService
+from app.services.meu_service import fazer_algo
 
 @pytest.mark.asyncio
-async def test_fazer_algo(test_db):
-    service = MeuService(test_db)
-    resultado = await service.fazer_algo("teste")
-    
+async def test_fazer_algo(db_session):
+    resultado = await fazer_algo(db_session, param="teste")
     assert resultado["status"] == "ok"
 ```
 
 ---
 
-## ⚙️ Convenções
+## Convenções
 
 ### Nomenclatura
 
-- **Classe**: `NomeService` (singular, PascalCase)
 - **Arquivo**: `nome_service.py` (snake_case)
-- **Métodos públicos**: `fazer_algo` (snake_case, verbo+substantivo)
-- **Métodos privados**: `_helper_interno` (prefixo `_`)
+- **Funções públicas**: `fazer_algo(db, ...)` — verbo+substantivo, db primeiro
+- **Funções privadas**: `_helper_interno(db, ...)` — prefixo `_`
 
-### Estrutura de Métodos
+### Estrutura de Funções
 
 ```python
-async def metodo_service(self, param: Type) -> ReturnType:
-    """
-    Docstring completa.
-    
-    Args:
-        param: Descrição
-        
-    Returns:
-        Descrição do retorno
-    """
-    # 1. Validação de entrada
+async def minha_funcao(db: AsyncSession, param: str) -> dict:
+    """Docstring concisa em português."""
+    # 1. Validação
     if not param:
         raise ValueError("Param inválido")
-    
+
     # 2. Lógica de negócio
-    resultado = await self._processar(param)
-    
-    # 3. Persistência (se necessário)
-    await self.db.commit()
-    
-    # 4. Retorno
+    resultado = await _processar(db, param)
+
+    # 3. Persistência (se necessário — caller faz o commit)
+    db.add(resultado)
+
     return resultado
 ```
 
 ### Logging
 
 ```python
-# Início do método
 logger.info(f"Iniciando operação: {contexto}")
-
-# Sucesso
-logger.info(f"Operação concluída: {resultado}")
-
-# Erro esperado
 logger.warning(f"Validação falhou: {motivo}")
-
-# Erro inesperado
 logger.error(f"Erro crítico: {e}", exc_info=True)
 ```
 
 ---
 
-## 🧪 Testes de Services
+## Problemas Comuns
 
-### Fixtures de Teste
+### "Mudanças não persistem"
 
-```python
-# tests/conftest.py
-@pytest.fixture
-async def test_db():
-    """Banco de dados em memória para testes."""
-    async with AsyncSessionLocal() as db:
-        yield db
-        await db.rollback()
-```
+**Causa**: O caller não chamou `await db.commit()`.
 
-### Exemplo de Teste
+Services adicionam objetos à sessão (`db.add(...)`) mas **não commitam** — isso é responsabilidade do caller para permitir transações compostas.
 
 ```python
-# tests/unit/services/test_diff_service.py
-@pytest.mark.asyncio
-async def test_detecta_adicao_horario(test_db):
-    """Testa detecção de novos horários."""
-    # Arrange
-    rota = Rota(empresa_id=1, numero="101", nome="Teste")
-    test_db.add(rota)
-    await test_db.flush()
-    
-    diff_service = DiffService(test_db)
-    
-    # Act
-    stats = await diff_service.compare_and_update_horarios(
-        rota_id=rota.id,
-        new_horarios=[{"dia_semana": 0, "hora": "08:00"}]
-    )
-    
-    # Assert
-    assert stats["adicoes"] == 1
-    assert stats["remocoes"] == 0
-```
-
----
-
-## 🚨 Problemas Comuns
-
-### "Service não commita mudanças"
-
-**Causa**: Esqueceu de chamar `await db.commit()`
-
-**Solução**:
-```python
-async def meu_metodo(self):
-    # ... alterações no banco
-    await self.db.commit()  # ✅ Necessário!
+stats = await compare_and_update_horarios(db, rota_id, novos)
+await db.commit()  # ✅ commit no caller
 ```
 
 ### "Mudanças perdidas após exceção"
 
-**Causa**: Exceção antes do commit
-
-**Solução**:
 ```python
 try:
-    # ... operações
-    await self.db.commit()
-except Exception as e:
-    await self.db.rollback()  # ✅ Rollback explícito
+    await fazer_algo(db, param)
+    await db.commit()
+except Exception:
+    await db.rollback()
     raise
 ```
 
 ### "Queries lentas"
 
-**Causa**: N+1 queries ou falta de índice
+Use `selectinload` para evitar N+1:
 
-**Solução**:
 ```python
-# Use selectinload para eager loading
 query = (
     select(Rota)
-    .options(selectinload(Rota.horarios))  # ✅ Carrega tudo de uma vez
+    .options(selectinload(Rota.horarios))
     .where(...)
 )
 ```
 
 ---
 
-## 📚 Referências
+## Referências
 
 - [SQLAlchemy Async ORM](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
 - [APScheduler Docs](https://apscheduler.readthedocs.io/)
