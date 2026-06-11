@@ -1,17 +1,8 @@
-"""
-Scraper for Viação Del Rei.
-Website: https://viacaodelrei.com.br/linhas/
+"""Scraper da Viação Del Rei (https://viacaodelrei.com.br/linhas/).
 
-Structure:
-- Lines are displayed in Elementor flip boxes
-- Each flip box has a title like "LINHA: XXX"
-- Clicking the flip box opens a PDF with the schedule
-- PDFs are at: https://viacaodelrei.com.br/linha/XXX.pdf
-
-PDF Structure:
-- Left side: Saída da Cidade (departure from city)
-- Right side: Saída do Trevo (departure from junction)
-- Each side has 3 columns: Seg a Sex, Sábado, Dom e Fer
+Site usa WordPress com Elementor. Rotas aparecem em flip boxes; horários
+estão em PDFs com colunas posicionais (esquerdo=saída cidade,
+direito=saída trevo; 3 colunas cada: Seg a Sex, Sábado, Dom e Fer).
 """
 
 import asyncio
@@ -44,37 +35,23 @@ from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 
 
 class DelReiScraper(PlaywrightBaseScraper):
-    """
-    Scraper for Viação Del Rei bus company.
-
-    The website uses WordPress with Elementor.
-    - Routes are displayed in flip boxes
-    - Schedules are in PDF files with positional columns
-    """
-
-    # Terms that indicate announcements (not actual routes) - Moved to constants.py
+    """Scraper da Viação Del Rei — rotas em flip boxes, horários em PDFs."""
 
     def _is_announcement(self, text: str) -> bool:
-        """Check if text looks like an announcement rather than a route."""
+        """Verifica se o texto é um comunicado e não uma rota."""
         text_lower = text.lower()
         return any(term in text_lower for term in SKIP_LINE_TERMS)
 
     def get_wait_selector(self) -> str:
-        """Wait for flip boxes to load."""
+        """Aguarda os flip boxes do Elementor carregarem."""
         return ".wpr-flip-box-title, .elementor-widget-wpr-flip-box"
 
     def get_horarios_wait_selector(self) -> str | None:
-        """Not used - schedules are in PDFs."""
+        """Não usado — horários vêm de PDFs, não de páginas HTML."""
         return None
 
     async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """
-        Parse routes from Del Rei's lines page.
-
-        Routes are in Elementor flip boxes with structure:
-        - Front: <h3 class="wpr-flip-box-title">LINHA: XXX</h3>
-        - Back: <a class="wpr-flip-box-link" href=".../linha/XXX.pdf">
-        """
+        """Extrai rotas da página de linhas da Del Rei (flip boxes do Elementor)."""
         soup = self.parse_html(html)
         rotas: list[RotaScrapedData] = []
 
@@ -135,12 +112,7 @@ class DelReiScraper(PlaywrightBaseScraper):
     async def parse_horarios(
         self, html: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """
-        Parse schedules from a PDF file.
-
-        This method is called with html=None for PDF routes.
-        Instead, we download and parse the PDF.
-        """
+        """Interpreta horários de uma rota a partir do PDF vinculado."""
         pdf_url = rota_data.get("url")
         if not pdf_url or not pdf_url.endswith(".pdf"):
             self.logger.warning(f"No PDF URL for route {rota_data.get('numero')}")
@@ -163,7 +135,7 @@ class DelReiScraper(PlaywrightBaseScraper):
     async def _parse_pdf_horarios(
         self, pdf_url: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """Download and parse a PDF schedule using word coordinates with improved header detection."""
+        """Baixa e interpreta um PDF de horários usando coordenadas de palavras."""
         import pdfplumber
 
         self.logger.info(f"Downloading PDF: {pdf_url}")
@@ -326,15 +298,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         lado: str | None = None,
         max_schedule_y: float | None = None,
     ) -> str | None:
-        """Find annotation text adjacent to a time word in the PDF.
-
-        Args:
-            palavra_hora: The time word dict with x0, x1, top coordinates
-            todas_palavras: All words extracted from the PDF page
-            divisao_x: X coordinate dividing left/right sides of the PDF
-            lado: Which side this time belongs to ('esquerdo' or 'direito')
-            max_schedule_y: Maximum Y coordinate of schedule times (legend starts below)
-        """
+        """Encontra nota adjacente a um horário no PDF (à direita, mesma linha)."""
         hora_x1 = palavra_hora["x1"]
         hora_top = palavra_hora["top"]
         ignore_words = set(
@@ -423,38 +387,30 @@ class DelReiScraper(PlaywrightBaseScraper):
         return nota if nota else None
 
     def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
-        """Detect column boundaries. Delegates to shared pdf_utils."""
+        """Detecta limites de colunas no PDF. Delega para pdf_utils."""
         return detectar_colunas(palavras, centro_x)
 
     def _classificar_coluna(
         self, x_pos: float, colunas: list[dict], divisao_x: float
     ) -> dict | None:
-        """Classify a position to the correct column. Delegates to shared pdf_utils."""
+        """Classifica uma posição X na coluna correta. Delega para pdf_utils."""
         return classificar_coluna(x_pos, colunas, divisao_x)
 
     def _validar_horarios(
         self, horarios: list[HorarioScrapedData], rota_data: RotaScrapedData
     ) -> None:
-        """Validate scraped schedule data. Delegates to shared pdf_utils."""
+        """Valida os horários extraídos do PDF. Delega para pdf_utils."""
         validar_horarios(horarios, rota_data, self.logger)
 
     # Terms that indicate announcement/informational lines - Moved to constants.py
 
     def _is_skip_line(self, text: str) -> bool:
-        """Check if a line should be skipped (announcements, greetings, etc.)."""
+        """Verifica se a linha deve ser ignorada (comunicados, saudações, etc.)."""
         text_lower = text.lower()
         return any(term in text_lower for term in SKIP_LINE_TERMS)
 
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:
-        """
-        Extract route information from PDF words.
-
-        Returns dict with:
-        - nome: Full route name (e.g., "São João del-Rei - Tiradentes")
-        - origem: Starting point
-        - destino: Ending point
-        - descricao: Route description/itinerary
-        """
+        """Extrai nome, origem, destino e descrição da rota a partir das palavras do PDF."""
         info: dict[str, str | None] = {
             "nome": None,
             "origem": None,
@@ -477,11 +433,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         return info
 
     def _agrupar_palavras_em_linhas(self, palavras: list) -> list[str]:
-        """Group words into lines of text based on Y position.
-
-        Groups words that are within 8 pixels vertically, then sorts
-        each group by X position to ensure correct left-to-right order.
-        """
+        """Agrupa palavras do PDF em linhas por posição Y (tolerância de 8px)."""
         if not palavras:
             return []
 
@@ -512,7 +464,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         return linhas
 
     def _extrair_dados_rota(self, linhas: list[str], numero: str) -> dict[str, str | None]:
-        """Identify route name, origin, destination and description."""
+        """Identifica nome, origem, destino e descrição da rota a partir das linhas do PDF."""
         dados: dict[str, str | None] = {
             "nome": None,
             "origem": None,
@@ -615,14 +567,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         return dados
 
     def _extrair_observacoes(self, linhas: list[str]) -> str | None:
-        """Extract observations from the legend region of the PDF.
-
-        Uses a two-phase approach:
-        1. Keyword-triggered legends BEFORE schedule times (OBS, LEGENDA, etc.)
-        2. Region-based: ALL lines AFTER the last schedule time until footer markers
-
-        Handles multi-line legends by joining lines that end with hyphen.
-        """
+        """Extrai observações da legenda do PDF (antes e depois dos horários)."""
         schedule_terms = [
             "SEG A SEX",
             "SEGUNDA",
@@ -744,14 +689,12 @@ class DelReiScraper(PlaywrightBaseScraper):
         return " | ".join(joined) if joined else None
 
     def _extract_nome_from_words(self, palavras: list, numero: str) -> str | None:
-        """Try to extract route name from PDF words (legacy method)."""
+        """Extrai o nome da rota das palavras do PDF (método legado)."""
         info = self._extract_info_from_pdf(palavras, numero)
         return info.get("nome")
 
     async def scrape_all(self) -> ScrapeResult:
-        """
-        Override scrape_all to handle PDF-based schedules.
-        """
+        """Sobrescreve scrape_all para lidar com horários em PDF em vez de HTML."""
 
         # Runtime map with SHA256 per route PDF collected in this run.
         self._pdf_hashes = {}

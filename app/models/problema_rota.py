@@ -11,7 +11,7 @@ from ..database import Base
 
 
 class ProblemaRota(Base):
-    """Model representing a problem reported by a user for a specific route."""
+    """Problema reportado por um usuário em uma rota específica."""
 
     __tablename__ = "problemas_rota"
 
@@ -22,5 +22,4 @@ class ProblemaRota(Base):
     resolvido: Mapped[bool] = mapped_column(Boolean, default=False)
     ip_origem: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
-    # Relationships
     rota = relationship("Rota", back_populates="problemas")

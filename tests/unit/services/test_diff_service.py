@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Horario, MudancaHorario
-from app.services.diff import DiffService, _formatar_dias, _parear_por_dia
+from app.services.diff import _formatar_dias, _parear_por_dia, compare_and_update_horarios
 from tests.factories import make_empresa, make_horario, make_rota
 
 # ── Helper functions (pure unit tests, no DB) ──
@@ -126,8 +126,8 @@ async def test_compare_and_update_horarios_detecta_adicao(db_session):
         db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0), observacao="Saída Centro"
     )
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(
+    stats = await compare_and_update_horarios(
+        db_session,
         rota.id,
         [
             {"dia_semana": 0, "hora": "06:00", "observacao": "Saída Centro"},
@@ -159,8 +159,8 @@ async def test_compare_and_update_horarios_detecta_remocao(db_session):
         db_session, rota_id=rota.id, dia_semana=0, hora=time(7, 0), observacao="Saída Centro"
     )
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(
+    stats = await compare_and_update_horarios(
+        db_session,
         rota.id,
         [{"dia_semana": 0, "hora": "06:00", "observacao": "Saída Centro"}],
     )
@@ -189,8 +189,8 @@ async def test_compare_and_update_horarios_detecta_alteracao_em_obs_ou_nota(db_s
         nota="PR",
     )
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(
+    stats = await compare_and_update_horarios(
+        db_session,
         rota.id,
         [{"dia_semana": 0, "hora": "08:00", "observacao": "Saída Bairro", "nota": "VF"}],
     )
@@ -219,8 +219,8 @@ async def test_time_change_paired_single_day(db_session):
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="510", nome="Pareamento")
     await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(12, 5))
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(
+    stats = await compare_and_update_horarios(
+        db_session,
         rota.id,
         [{"dia_semana": 0, "hora": "12:25"}],
     )
@@ -256,10 +256,8 @@ async def test_time_change_grouped_weekdays(db_session):
     for dia in range(5):
         await make_horario(db_session, rota_id=rota.id, dia_semana=dia, hora=time(12, 5))
 
-    diff = DiffService(db_session)
-    # Novo: 12:25 para seg-sex
     new_horarios = [{"dia_semana": dia, "hora": "12:25"} for dia in range(5)]
-    stats = await diff.compare_and_update_horarios(rota.id, new_horarios)
+    stats = await compare_and_update_horarios(db_session, rota.id, new_horarios)
     await db_session.commit()
 
     # 5 dias alterados, mas 1 único registro agrupado
@@ -288,10 +286,9 @@ async def test_time_change_seg_qui_plus_sex_different(db_session):
     for dia in range(5):
         await make_horario(db_session, rota_id=rota.id, dia_semana=dia, hora=time(12, 5))
 
-    diff = DiffService(db_session)
     new_horarios = [{"dia_semana": dia, "hora": "12:25"} for dia in range(4)]
     new_horarios.append({"dia_semana": 4, "hora": "12:40"})
-    stats = await diff.compare_and_update_horarios(rota.id, new_horarios)
+    stats = await compare_and_update_horarios(db_session, rota.id, new_horarios)
     await db_session.commit()
 
     assert stats["alteracoes"] == 5
@@ -328,9 +325,8 @@ async def test_pure_addition_grouped(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Add", slug="empresa-add")
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="513", nome="Add")
 
-    diff = DiffService(db_session)
     new_horarios = [{"dia_semana": dia, "hora": "14:30"} for dia in range(5)]
-    stats = await diff.compare_and_update_horarios(rota.id, new_horarios)
+    stats = await compare_and_update_horarios(db_session, rota.id, new_horarios)
     await db_session.commit()
 
     assert stats["adicoes"] == 5
@@ -356,8 +352,7 @@ async def test_pure_removal_grouped(db_session):
     for dia in range(5):
         await make_horario(db_session, rota_id=rota.id, dia_semana=dia, hora=time(8, 0))
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(rota.id, [])
+    stats = await compare_and_update_horarios(db_session, rota.id, [])
     await db_session.commit()
 
     assert stats["remocoes"] == 5
@@ -384,8 +379,8 @@ async def test_mixed_changes_additions_and_removals(db_session):
     await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0))
     await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(12, 5))
 
-    diff = DiffService(db_session)
-    stats = await diff.compare_and_update_horarios(
+    stats = await compare_and_update_horarios(
+        db_session,
         rota.id,
         [
             {"dia_semana": 0, "hora": "12:25"},  # 12:05→12:25 (pareado)

@@ -13,26 +13,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from app.database import init_db
-from app.services.scraper_service import ScraperService
+from app.services.scraper_service import scrape_all_empresas
 
 
 async def main() -> None:
-    """Run scraping for all active companies."""
+    """Executa scraping de todas as empresas ativas e exibe resultados."""
     print("=" * 60)
     print("Running Full Scraping")
     print("=" * 60)
     print()
 
-    # Initialize database
     print("Initializing database...")
     await init_db()
 
-    # Run scraper service
     print("Starting scraping...")
     print()
 
-    service = ScraperService()
-    results = await service.scrape_all_empresas()
+    results = await scrape_all_empresas()
 
     print()
     print("=" * 60)

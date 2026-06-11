@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class LogResponse(BaseModel):
-    """Schema for execution log response."""
+    """Resposta da API com dados do log de execução."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -23,7 +23,7 @@ class LogResponse(BaseModel):
 
 
 class LogStats(BaseModel):
-    """Schema for log statistics."""
+    """Estatísticas agregadas dos logs de execução."""
 
     total_execucoes: int
     execucoes_sucesso: int

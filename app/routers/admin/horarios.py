@@ -18,8 +18,8 @@ from app.utils.timeutils import utcnow
 from ...config import get_settings
 from ...database import get_db
 from ...models import Empresa, Horario, Rota
-from ...services.diff import DiffService
-from ...services.excel_service import ExcelService
+from ...services.diff import compare_and_update_horarios as diff_compare
+from ...services.excel_service import compute_diff, export_to_xlsx, import_from_xlsx
 from ...services.gemini_service import GeminiService
 from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
@@ -235,8 +235,7 @@ async def api_save_horarios(
     body = await request.json()
     scraped_list = _expand_grouped_to_scraped(body)
 
-    diff_service = DiffService(db)
-    stats = await diff_service.compare_and_update_horarios(rota_id, scraped_list)
+    stats = await diff_compare(db, rota_id, scraped_list)
 
     # Auto-ativar rota se horários foram salvos
     if scraped_list and not rota.ativa:
@@ -263,8 +262,7 @@ async def api_export_horarios(
 
     grouped = _group_horarios(list(horarios))
 
-    excel_service = ExcelService()
-    xlsx_bytes = excel_service.export_to_xlsx(grouped)
+    xlsx_bytes = export_to_xlsx(grouped)
 
     filename = f"horarios_{rota.numero}_{utcnow().strftime('%Y%m%d')}.xlsx"
     return Response(
@@ -294,17 +292,15 @@ async def api_import_horarios_preview(
     if len(content) < 4 or content[:4] != b"PK\x03\x04":
         raise HTTPException(status_code=400, detail="Arquivo não é um XLSX válido")
 
-    excel_service = ExcelService()
     try:
-        proposed = excel_service.import_from_xlsx(content, max_rows=settings.max_xlsx_rows)
+        proposed = import_from_xlsx(content, max_rows=settings.max_xlsx_rows)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    # Busca horários atuais para diff
     horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
     current = _group_horarios(list(horarios))
 
-    diff = excel_service.compute_diff(current, proposed)
+    diff = compute_diff(current, proposed)
 
     return {"proposed": proposed, "diff": diff}
 
@@ -325,8 +321,7 @@ async def api_import_horarios_confirm(
     body = await request.json()
     scraped_list = _expand_grouped_to_scraped(body)
 
-    diff_service = DiffService(db)
-    stats = await diff_service.compare_and_update_horarios(rota_id, scraped_list)
+    stats = await diff_compare(db, rota_id, scraped_list)
     await db.commit()
 
     return {"success": True, "stats": stats}

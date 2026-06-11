@@ -1,4 +1,4 @@
-"""Testes unitários do RouteUpdateService."""
+"""Testes unitários de update_manager."""
 
 from __future__ import annotations
 
@@ -9,16 +9,17 @@ from sqlalchemy import func, select
 
 from app.models import Horario, Rota, SyncLog
 from app.models.rota import gerar_slug_rota
-from app.services.update_manager import RouteUpdateService
+from app.services.update_manager import update_route
 from tests.factories import make_empresa, make_horario, make_rota
 
 
 @pytest.mark.asyncio
 async def test_update_route_rejeita_sem_numero(db_session):
     empresa = await make_empresa(db_session, nome="Empresa UM", slug="empresa-um")
-    service = RouteUpdateService(db_session, empresa)
 
-    ok = await service.update_route({"nome": "Sem número"}, [{"dia_semana": 0, "hora": "08:00"}])
+    ok = await update_route(
+        db_session, empresa, {"nome": "Sem número"}, [{"dia_semana": 0, "hora": "08:00"}]
+    )
     await db_session.commit()
 
     assert ok is False
@@ -29,9 +30,8 @@ async def test_update_route_rejeita_sem_numero(db_session):
 @pytest.mark.asyncio
 async def test_update_route_rejeita_sem_horarios(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Dois", slug="empresa-dois")
-    service = RouteUpdateService(db_session, empresa)
 
-    ok = await service.update_route({"numero": "200", "nome": "Linha Vazia"}, [])
+    ok = await update_route(db_session, empresa, {"numero": "200", "nome": "Linha Vazia"}, [])
     await db_session.commit()
 
     assert ok is False
@@ -42,9 +42,10 @@ async def test_update_route_rejeita_sem_horarios(db_session):
 @pytest.mark.asyncio
 async def test_update_route_cria_rota_e_horarios(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Três", slug="empresa-tres")
-    service = RouteUpdateService(db_session, empresa)
 
-    ok = await service.update_route(
+    ok = await update_route(
+        db_session,
+        empresa,
         {"numero": "201", "nome": "Linha Nova", "origem": "Centro", "destino": "Bairro"},
         [
             {"dia_semana": 0, "hora": "06:00", "observacao": "Saída Centro"},
@@ -77,12 +78,12 @@ async def test_update_route_rejeita_queda_brusca_de_horarios(db_session):
         origem="Centro",
         destino="Terminal",
     )
-    # Base de 4 horários existentes
     for hora in (time(6, 0), time(7, 0), time(8, 0), time(9, 0)):
         await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=hora)
 
-    service = RouteUpdateService(db_session, empresa)
-    ok = await service.update_route(
+    ok = await update_route(
+        db_session,
+        empresa,
         {"numero": "300", "nome": "Linha Antiga Atualizada"},
         [{"dia_semana": 0, "hora": "06:00"}],  # 1 de 4 (< 50%)
     )
@@ -106,8 +107,9 @@ async def test_update_route_criacao_resolve_colisao_com_slug_de_outra_empresa(db
         nome="Linha Igual",
     )
 
-    service = RouteUpdateService(db_session, empresa_b)
-    ok = await service.update_route(
+    ok = await update_route(
+        db_session,
+        empresa_b,
         {"numero": "450", "nome": "Linha Igual"},
         [{"dia_semana": 0, "hora": "08:00"}],
     )

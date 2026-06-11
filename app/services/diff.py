@@ -47,9 +47,9 @@ def _formatar_dias(dias: list[int]) -> str:
     Exemplos:
         [0,1,2,3,4] → "Seg a Sex"
         [0,1,2,3]   → "Seg a Qui"
-        [5]          → "Sábado"
+        [5]          → "Sabado"
         [6]          → "Domingo"
-        [5,6]        → "Sáb e Dom"
+        [5,6]        → "Sáb a Dom"
         [0,2,4]      → "Seg, Qua e Sex"
     """
     if not dias:
@@ -126,226 +126,207 @@ def _parear_por_dia(
     return paired, unpaired_rem, unpaired_add
 
 
-class DiffService:
-    """Service for detecting and recording schedule changes."""
+async def _record_change(
+    db: AsyncSession,
+    rota_id: int,
+    tipo: str,
+    dia_semana: int | None = None,
+    hora_anterior: str | None = None,
+    hora_nova: str | None = None,
+    detalhes: str | None = None,
+) -> None:
+    """Persiste um registro de mudança de horário no banco."""
+    mudanca = MudancaHorario(
+        rota_id=rota_id,
+        data=utcnow(),
+        tipo=tipo,
+        dia_semana=dia_semana,
+        hora_anterior=hora_anterior,
+        hora_nova=hora_nova,
+        detalhes=detalhes,
+    )
+    db.add(mudanca)
 
-    def __init__(self, db: AsyncSession):
-        self.db = db
 
-    async def compare_and_update_horarios(
-        self, rota_id: int, new_horarios: list[HorarioScrapedData]
-    ) -> DiffStats:
-        """
-        Compare new schedules with existing ones and record changes.
+async def _update_horarios(
+    db: AsyncSession, rota_id: int, new_horarios: list[HorarioScrapedData]
+) -> None:
+    """Substitui todos os horários da rota pelos novos."""
+    await db.execute(delete(Horario).where(Horario.rota_id == rota_id))
 
-        Uses smart pairing: removals and additions on the same day within
-        60 minutes are paired as a single "time change" record. Identical
-        changes across multiple days are grouped into one record.
-        """
-        logger = get_context_logger(rota_id=rota_id, operation="diff")
-
-        # Get existing schedules
-        query = select(Horario).where(Horario.rota_id == rota_id)
-        result = await self.db.execute(query)
-        existing = result.scalars().all()
-
-        # Create lookup maps
-        existing_map: dict[tuple[int, str], Horario] = {}
-        for h in existing:
-            hora_str = h.hora.strftime("%H:%M") if isinstance(h.hora, time) else str(h.hora)
-            key = (h.dia_semana, hora_str)
-            existing_map[key] = h
-
-        new_map: dict[tuple[int, str], HorarioScrapedData] = {}
-        for new_item in new_horarios:
-            key = (new_item["dia_semana"], new_item["hora"])
-            new_map[key] = new_item
-
-        stats: DiffStats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
-
-        # --- Step 1: Collect raw additions and removals by day ---
-        removals_by_day: dict[int, list[str]] = defaultdict(list)
-        additions_by_day: dict[int, list[str]] = defaultdict(list)
-
-        for key in existing_map:
-            if key not in new_map:
-                removals_by_day[key[0]].append(key[1])
-
-        for key in new_map:
-            if key not in existing_map:
-                additions_by_day[key[0]].append(key[1])
-
-        # --- Step 2: Pair removals with additions per day ---
-        all_days = set(removals_by_day.keys()) | set(additions_by_day.keys())
-
-        # Per-day results before grouping
-        # time_changes: dia -> [(old_hora, new_hora)]
-        # pure_removals: dia -> [hora]
-        # pure_additions: dia -> [hora]
-        time_changes: dict[int, list[tuple[str, str]]] = defaultdict(list)
-        pure_removals: dict[int, list[str]] = defaultdict(list)
-        pure_additions: dict[int, list[str]] = defaultdict(list)
-
-        for dia in all_days:
-            paired, unp_rem, unp_add = _parear_por_dia(
-                removals_by_day.get(dia, []),
-                additions_by_day.get(dia, []),
-            )
-            time_changes[dia] = paired
-            pure_removals[dia] = unp_rem
-            pure_additions[dia] = unp_add
-
-        # --- Step 3: Group identical changes across days ---
-        # Group time changes: (old_hora, new_hora) -> [dias]
-        change_groups: dict[tuple[str, str], list[int]] = defaultdict(list)
-        for dia, pairs in time_changes.items():
-            for old_h, new_h in pairs:
-                change_groups[(old_h, new_h)].append(dia)
-
-        # Group pure removals: hora -> [dias]
-        removal_groups: dict[str, list[int]] = defaultdict(list)
-        for dia, horas in pure_removals.items():
-            for hora in horas:
-                removal_groups[hora].append(dia)
-
-        # Group pure additions: hora -> [dias]
-        addition_groups: dict[str, list[int]] = defaultdict(list)
-        for dia, horas in pure_additions.items():
-            for hora in horas:
-                addition_groups[hora].append(dia)
-
-        # --- Step 4: Record grouped changes ---
-        for (old_hora, new_hora), dias in change_groups.items():
-            stats["alteracoes"] += len(dias)
-            dias_str = _formatar_dias(dias)
-            await self._record_change(
-                rota_id=rota_id,
-                tipo=MudancaHorario.TIPO_ALTERACAO_HORARIO,
-                dia_semana=dias[0] if len(dias) == 1 else None,
-                hora_anterior=old_hora,
-                hora_nova=new_hora,
-                detalhes=f"Horário alterado: {old_hora} → {new_hora} ({dias_str})",
-            )
-            logger.info(f"Time change: {old_hora} → {new_hora} ({dias_str})")
-
-        for hora, dias in removal_groups.items():
-            stats["remocoes"] += len(dias)
-            dias_str = _formatar_dias(dias)
-            await self._record_change(
-                rota_id=rota_id,
-                tipo=MudancaHorario.TIPO_REMOCAO,
-                dia_semana=dias[0] if len(dias) == 1 else None,
-                hora_anterior=hora,
-                detalhes=f"Horário removido: {hora} ({dias_str})",
-            )
-            logger.info(f"Removal: {hora} ({dias_str})")
-
-        for hora, dias in addition_groups.items():
-            stats["adicoes"] += len(dias)
-            dias_str = _formatar_dias(dias)
-            await self._record_change(
-                rota_id=rota_id,
-                tipo=MudancaHorario.TIPO_ADICAO,
-                dia_semana=dias[0] if len(dias) == 1 else None,
-                hora_nova=hora,
-                detalhes=f"Novo horário: {hora} ({dias_str})",
-            )
-            logger.info(f"Addition: {hora} ({dias_str})")
-
-        # Check for modifications (same day+time, different observacao or nota)
-        for key in set(existing_map.keys()) & set(new_map.keys()):
-            existing_h = existing_map[key]
-            new_h = new_map[key]
-
-            obs_changed = existing_h.observacao != new_h.get("observacao")
-            nota_changed = existing_h.nota != new_h.get("nota")
-
-            if obs_changed or nota_changed:
-                stats["alteracoes"] += 1
-                detalhes_parts = []
-                if obs_changed:
-                    detalhes_parts.append(
-                        f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'"
-                    )
-                if nota_changed:
-                    detalhes_parts.append(
-                        f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'"
-                    )
-                await self._record_change(
-                    rota_id=rota_id,
-                    tipo=MudancaHorario.TIPO_ALTERACAO,
-                    dia_semana=key[0],
-                    hora_anterior=key[1],
-                    hora_nova=key[1],
-                    detalhes=" | ".join(detalhes_parts),
-                )
-                logger.info(f"Modification detected: {key}")
-
-        # Update the database with new schedules
-        if stats["adicoes"] > 0 or stats["remocoes"] > 0 or stats["alteracoes"] > 0:
-            await self._update_horarios(rota_id, new_horarios)
-            logger.info(f"Updated schedules: {stats}")
-
-        return stats
-
-    async def _record_change(
-        self,
-        rota_id: int,
-        tipo: str,
-        dia_semana: int | None = None,
-        hora_anterior: str | None = None,
-        hora_nova: str | None = None,
-        detalhes: str | None = None,
-    ):
-        """Record a schedule change in the database."""
-        mudanca = MudancaHorario(
+    for h in new_horarios:
+        horario = Horario(
             rota_id=rota_id,
-            data=utcnow(),
-            tipo=tipo,
-            dia_semana=dia_semana,
-            hora_anterior=hora_anterior,
-            hora_nova=hora_nova,
-            detalhes=detalhes,
+            dia_semana=h["dia_semana"],
+            hora=datetime.strptime(h["hora"], "%H:%M").time(),
+            observacao=h.get("observacao"),
+            nota=h.get("nota"),
         )
-        self.db.add(mudanca)
+        db.add(horario)
 
-    async def _update_horarios(self, rota_id: int, new_horarios: list[HorarioScrapedData]) -> None:
-        """Replace all schedules for a route with new ones."""
-        # Delete existing
-        await self.db.execute(delete(Horario).where(Horario.rota_id == rota_id))
 
-        # Add new schedules
-        for h in new_horarios:
-            horario = Horario(
+async def compare_and_update_horarios(
+    db: AsyncSession, rota_id: int, new_horarios: list[HorarioScrapedData]
+) -> DiffStats:
+    """Compara horários novos com os existentes e registra as mudanças."""
+    logger = get_context_logger(rota_id=rota_id, operation="diff")
+
+    query = select(Horario).where(Horario.rota_id == rota_id)
+    result = await db.execute(query)
+    existing = result.scalars().all()
+
+    existing_map: dict[tuple[int, str], Horario] = {}
+    for h in existing:
+        hora_str = h.hora.strftime("%H:%M") if isinstance(h.hora, time) else str(h.hora)
+        key = (h.dia_semana, hora_str)
+        existing_map[key] = h
+
+    new_map: dict[tuple[int, str], HorarioScrapedData] = {}
+    for new_item in new_horarios:
+        key = (new_item["dia_semana"], new_item["hora"])
+        new_map[key] = new_item
+
+    stats: DiffStats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
+
+    removals_by_day: dict[int, list[str]] = defaultdict(list)
+    additions_by_day: dict[int, list[str]] = defaultdict(list)
+
+    for key in existing_map:
+        if key not in new_map:
+            removals_by_day[key[0]].append(key[1])
+
+    for key in new_map:
+        if key not in existing_map:
+            additions_by_day[key[0]].append(key[1])
+
+    all_days = set(removals_by_day.keys()) | set(additions_by_day.keys())
+
+    time_changes: dict[int, list[tuple[str, str]]] = defaultdict(list)
+    pure_removals: dict[int, list[str]] = defaultdict(list)
+    pure_additions: dict[int, list[str]] = defaultdict(list)
+
+    for dia in all_days:
+        paired, unp_rem, unp_add = _parear_por_dia(
+            removals_by_day.get(dia, []),
+            additions_by_day.get(dia, []),
+        )
+        time_changes[dia] = paired
+        pure_removals[dia] = unp_rem
+        pure_additions[dia] = unp_add
+
+    change_groups: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for dia, pairs in time_changes.items():
+        for old_h, new_h in pairs:
+            change_groups[(old_h, new_h)].append(dia)
+
+    removal_groups: dict[str, list[int]] = defaultdict(list)
+    for dia, horas in pure_removals.items():
+        for hora in horas:
+            removal_groups[hora].append(dia)
+
+    addition_groups: dict[str, list[int]] = defaultdict(list)
+    for dia, horas in pure_additions.items():
+        for hora in horas:
+            addition_groups[hora].append(dia)
+
+    for (old_hora, new_hora), dias in change_groups.items():
+        stats["alteracoes"] += len(dias)
+        dias_str = _formatar_dias(dias)
+        await _record_change(
+            db,
+            rota_id=rota_id,
+            tipo=MudancaHorario.TIPO_ALTERACAO_HORARIO,
+            dia_semana=dias[0] if len(dias) == 1 else None,
+            hora_anterior=old_hora,
+            hora_nova=new_hora,
+            detalhes=f"Horário alterado: {old_hora} → {new_hora} ({dias_str})",
+        )
+        logger.info(f"Time change: {old_hora} → {new_hora} ({dias_str})")
+
+    for hora, dias in removal_groups.items():
+        stats["remocoes"] += len(dias)
+        dias_str = _formatar_dias(dias)
+        await _record_change(
+            db,
+            rota_id=rota_id,
+            tipo=MudancaHorario.TIPO_REMOCAO,
+            dia_semana=dias[0] if len(dias) == 1 else None,
+            hora_anterior=hora,
+            detalhes=f"Horário removido: {hora} ({dias_str})",
+        )
+        logger.info(f"Removal: {hora} ({dias_str})")
+
+    for hora, dias in addition_groups.items():
+        stats["adicoes"] += len(dias)
+        dias_str = _formatar_dias(dias)
+        await _record_change(
+            db,
+            rota_id=rota_id,
+            tipo=MudancaHorario.TIPO_ADICAO,
+            dia_semana=dias[0] if len(dias) == 1 else None,
+            hora_nova=hora,
+            detalhes=f"Novo horário: {hora} ({dias_str})",
+        )
+        logger.info(f"Addition: {hora} ({dias_str})")
+
+    for key in set(existing_map.keys()) & set(new_map.keys()):
+        existing_h = existing_map[key]
+        new_h = new_map[key]
+
+        obs_changed = existing_h.observacao != new_h.get("observacao")
+        nota_changed = existing_h.nota != new_h.get("nota")
+
+        if obs_changed or nota_changed:
+            stats["alteracoes"] += 1
+            detalhes_parts = []
+            if obs_changed:
+                detalhes_parts.append(
+                    f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'"
+                )
+            if nota_changed:
+                detalhes_parts.append(
+                    f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'"
+                )
+            await _record_change(
+                db,
                 rota_id=rota_id,
-                dia_semana=h["dia_semana"],
-                hora=datetime.strptime(h["hora"], "%H:%M").time(),
-                observacao=h.get("observacao"),
-                nota=h.get("nota"),
+                tipo=MudancaHorario.TIPO_ALTERACAO,
+                dia_semana=key[0],
+                hora_anterior=key[1],
+                hora_nova=key[1],
+                detalhes=" | ".join(detalhes_parts),
             )
-            self.db.add(horario)
+            logger.info(f"Modification detected: {key}")
 
-    async def cleanup_old_changes(self, days: int = 30) -> None:
-        """Remove changes older than specified days."""
-        cutoff = utcnow() - timedelta(days=days)
-        await self.db.execute(delete(MudancaHorario).where(MudancaHorario.data < cutoff))
+    if stats["adicoes"] > 0 or stats["remocoes"] > 0 or stats["alteracoes"] > 0:
+        await _update_horarios(db, rota_id, new_horarios)
+        logger.info(f"Updated schedules: {stats}")
 
-    @cache_5m
-    async def get_recent_changes(
-        self, empresa_id: int | None = None, days: int = 7, limit: int = 50
-    ) -> list[MudancaHorario]:
-        """Get recent changes, optionally filtered by company."""
-        cutoff = utcnow() - timedelta(days=days)
-        query = (
-            select(MudancaHorario)
-            .options(selectinload(MudancaHorario.rota).selectinload(Rota.empresa))
-            .where(MudancaHorario.data >= cutoff)
-            .order_by(MudancaHorario.data.desc())
-            .limit(limit)
-        )
+    return stats
 
-        if empresa_id:
-            query = query.join(Rota).where(Rota.empresa_id == empresa_id)
 
-        result = await self.db.execute(query)
-        return result.scalars().all()
+async def cleanup_old_changes(db: AsyncSession, days: int = 30) -> None:
+    """Remove mudanças mais antigas que N dias."""
+    cutoff = utcnow() - timedelta(days=days)
+    await db.execute(delete(MudancaHorario).where(MudancaHorario.data < cutoff))
+
+
+@cache_5m
+async def get_recent_changes(
+    db: AsyncSession, empresa_id: int | None = None, days: int = 7, limit: int = 50
+) -> list[MudancaHorario]:
+    """Retorna mudanças recentes, opcionalmente filtradas por empresa."""
+    cutoff = utcnow() - timedelta(days=days)
+    query = (
+        select(MudancaHorario)
+        .options(selectinload(MudancaHorario.rota).selectinload(Rota.empresa))
+        .where(MudancaHorario.data >= cutoff)
+        .order_by(MudancaHorario.data.desc())
+        .limit(limit)
+    )
+
+    if empresa_id:
+        query = query.join(Rota).where(Rota.empresa_id == empresa_id)
+
+    result = await db.execute(query)
+    return result.scalars().all()

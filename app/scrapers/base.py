@@ -22,32 +22,27 @@ settings = get_settings()
 
 
 class ScraperError(Exception):
-    """Base exception for scraper errors."""
+    """Erro genérico de scraping."""
 
     pass
 
 
 class ScraperTimeoutError(ScraperError):
-    """Raised when scraping times out."""
+    """Timeout ao acessar o site da empresa."""
 
     pass
 
 
 class ScraperParseError(ScraperError):
-    """Raised when parsing fails."""
+    """Falha ao interpretar o conteúdo retornado."""
 
     pass
 
 
 class BaseScraper(ABC):
-    """
-    Base class for all bus company scrapers.
+    """Base abstrata para todos os scrapers de empresas de ônibus.
 
-    Implements common functionality like:
-    - HTTP fetching with retry and backoff
-    - Timeout handling
-    - Data validation
-    - Logging
+    Implementa fetch HTTP com retry e backoff, validação de dados e logging.
     """
 
     def __init__(self, empresa_id: int, empresa_slug: str, base_url: str):
@@ -76,19 +71,7 @@ class BaseScraper(ABC):
             await self._client.aclose()
 
     async def fetch_page(self, url: str) -> str:
-        """
-        Fetch a page with retry and exponential backoff.
-
-        Args:
-            url: URL to fetch
-
-        Returns:
-            HTML content as string
-
-        Raises:
-            ScraperTimeoutError: If all retries fail due to timeout
-            ScraperError: For other HTTP errors
-        """
+        """Faz requisição HTTP com retry e backoff exponencial."""
         if not self._client:
             raise ScraperError("Scraper not initialized. Use 'async with' context.")
 
@@ -126,61 +109,27 @@ class BaseScraper(ABC):
 
     @staticmethod
     def compute_hash(content: bytes) -> str:
-        """Compute SHA256 hash of content bytes."""
+        """Hash SHA-256 do conteúdo para detecção de mudanças."""
         return hashlib.sha256(content).hexdigest()
 
     def parse_html(self, html: str) -> BeautifulSoup:
-        """Parse HTML content into BeautifulSoup object."""
+        """Converte HTML em objeto BeautifulSoup."""
         return BeautifulSoup(html, "lxml")
 
     @abstractmethod
     async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """
-        Parse routes from HTML content.
-
-        Args:
-            html: HTML content from the routes page
-
-        Returns:
-            List of route dictionaries with keys:
-            - numero: str
-            - nome: str
-            - origem: str | None
-            - destino: str | None
-            - tipo: str | None
-            - url: str | None (for fetching schedule details)
-        """
+        """Extrai lista de rotas do HTML da página principal da empresa."""
         pass
 
     @abstractmethod
     async def parse_horarios(
         self, html: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """
-        Parse schedules from HTML content.
-
-        Args:
-            html: HTML content from the schedule page
-            rota_data: Route data dictionary
-
-        Returns:
-            List of schedule dictionaries with keys:
-            - dia_semana: int (0-6, Monday-Sunday)
-            - hora: str (HH:MM format)
-            - observacao: str | None
-        """
+        """Extrai horários de uma rota a partir do HTML da página de detalhes."""
         pass
 
     async def scrape_all(self) -> ScrapeResult:
-        """
-        Scrape all routes and schedules.
-
-        Returns:
-            Dictionary with:
-            - rotas: list of route data
-            - horarios: dict mapping route identifiers to schedule lists
-            - errors: list of error messages
-        """
+        """Executa scraping completo: rotas e horários de todas as linhas."""
         result: ScrapeResult = {
             "rotas": [],
             "horarios": {},
@@ -190,14 +139,12 @@ class BaseScraper(ABC):
         }
 
         try:
-            # Fetch main page
             html = await self.fetch_page(self.base_url)
             rotas = await self.parse_rotas(html)
             result["rotas"] = rotas
 
             self.logger.info(f"Found {len(rotas)} routes")
 
-            # Fetch schedules for each route
             for rota in rotas:
                 url = rota.get("url")
                 if url:
@@ -207,7 +154,7 @@ class BaseScraper(ABC):
                         result["horarios"][rota["numero"]] = horarios
                         self.logger.info(f"Route {rota['numero']}: {len(horarios)} schedules")
 
-                        # Small delay between requests
+                        # pequena pausa entre requests para não sobrecarregar o servidor
                         await asyncio.sleep(0.5)
 
                     except ScraperError as e:
@@ -224,12 +171,12 @@ class BaseScraper(ABC):
         return result
 
     def validate_rota(self, rota: RotaScrapedData) -> bool:
-        """Validate route data before persisting."""
+        """Valida que a rota tem os campos mínimos para ser salva."""
         required = ["numero", "nome"]
         return all(rota.get(field) for field in required)
 
     def validate_horario(self, horario: HorarioScrapedData) -> bool:
-        """Validate schedule data before persisting."""
+        """Valida que o horário tem dia e hora em formato correto."""
         if "dia_semana" not in horario or "hora" not in horario:
             return False
 
@@ -241,7 +188,6 @@ class BaseScraper(ABC):
         if not isinstance(hora, str):
             return False
 
-        # Validate time format
         try:
             parts = hora.split(":")
             if len(parts) != 2:

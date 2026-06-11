@@ -18,7 +18,7 @@ from ..constants import LogStatus
 
 
 class LogExecucao(Base):
-    """Model for logging scraper execution."""
+    """Log de execução de uma operação de scraping por empresa."""
 
     __tablename__ = "logs_execucao"
 
@@ -29,17 +29,18 @@ class LogExecucao(Base):
     empresa_id: Mapped[int | None] = mapped_column(
         ForeignKey("empresas.id"), nullable=True, index=True
     )
-    status: Mapped[str] = mapped_column(String(50), nullable=False)  # success, error, warning
-    operacao: Mapped[str] = mapped_column(String(100), nullable=False)  # scraping, update, etc.
+    status: Mapped[str] = mapped_column(String(50), nullable=False)  # sucesso, erro ou aviso
+    operacao: Mapped[str] = mapped_column(
+        String(100), nullable=False
+    )  # scraping, atualização, etc.
     detalhes: Mapped[str | None] = mapped_column(Text, nullable=True)
     duracao_segundos: Mapped[float | None] = mapped_column(nullable=True)
     rotas_atualizadas: Mapped[int | None] = mapped_column(nullable=True)
     horarios_atualizados: Mapped[int | None] = mapped_column(nullable=True)
 
-    # Relationships
     empresa: Mapped[Empresa | None] = relationship("Empresa", back_populates="logs")
 
-    # Status constants (kept for backwards compatibility, prefer LogStatus enum)
+    # mantido por compatibilidade retroativa — prefira LogStatus
     STATUS_SUCCESS = LogStatus.SUCCESS
     STATUS_ERROR = LogStatus.ERROR
     STATUS_WARNING = LogStatus.WARNING

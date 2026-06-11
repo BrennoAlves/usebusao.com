@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class RotaBase(BaseModel):
-    """Base schema for Rota."""
+    """Campos base compartilhados por criação e resposta."""
 
     numero: str = Field(..., min_length=1, max_length=50, description="Número da rota")
     nome: str = Field(..., min_length=1, max_length=255, description="Nome da rota")
@@ -20,13 +20,13 @@ class RotaBase(BaseModel):
 
 
 class RotaCreate(RotaBase):
-    """Schema for creating a new Rota."""
+    """Payload de criação de nova rota."""
 
     empresa_id: int = Field(..., description="ID da empresa")
 
 
 class RotaUpdate(BaseModel):
-    """Schema for updating a Rota."""
+    """Payload de atualização parcial de rota."""
 
     numero: str | None = Field(None, min_length=1, max_length=50)
     nome: str | None = Field(None, min_length=1, max_length=255)
@@ -38,7 +38,7 @@ class RotaUpdate(BaseModel):
 
 
 class RotaResponse(RotaBase):
-    """Schema for Rota response."""
+    """Resposta da API com dados da rota."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,7 +50,7 @@ class RotaResponse(RotaBase):
 
 
 class HorarioSimples(BaseModel):
-    """Simple schema for schedule times in route details."""
+    """Horário resumido usado na listagem de rota detalhada."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -61,7 +61,7 @@ class HorarioSimples(BaseModel):
 
 
 class RotaDetalhada(RotaResponse):
-    """Schema for detailed route with schedules."""
+    """Rota com horários e dados da empresa embutidos."""
 
     horarios: list[HorarioSimples] = []
     empresa_nome: str | None = None

@@ -21,8 +21,8 @@ from app.utils.timeutils import utcnow
 
 from ..database import get_db
 from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
-from ..services.diff import DiffService
-from ..services.estatisticas import EstatisticasService
+from ..services.diff import get_recent_changes as get_recent_diff_changes
+from ..services.estatisticas import get_rotas_populares, registrar_acesso
 from ..utils.notificacoes import notificar_cc
 
 
@@ -243,9 +243,8 @@ async def home(
     tracking_source = source or origem or ref or utm_source
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
-    estatisticas = EstatisticasService(db)
-    await estatisticas.registrar_acesso(
-        rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source
+    await registrar_acesso(
+        db, rota_id=None, ip=client_ip, user_agent=user_agent, origem=tracking_source
     )
 
     # Get companies with route count efficiently
@@ -275,7 +274,7 @@ async def home(
         )
 
     # Get popular routes (based on real access count)
-    rotas_populares = await estatisticas.get_rotas_populares(limit=6, days=30)
+    rotas_populares = await get_rotas_populares(db, limit=6, days=30)
 
     # Eventos especiais ativos para destaque na home
     from datetime import date as date_cls
@@ -365,9 +364,7 @@ async def home(
             }
         )
 
-    # Get recent changes
-    diff_service = DiffService(db)
-    mudancas_recentes = await diff_service.get_recent_changes(days=7, limit=5)
+    mudancas_recentes = await get_recent_diff_changes(db, days=7, limit=5)
 
     return templates.TemplateResponse(
         request,
@@ -480,8 +477,7 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
     # Register access for statistics
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
-    estatisticas = EstatisticasService(db)
-    await estatisticas.registrar_acesso(rota.id, client_ip, user_agent)
+    await registrar_acesso(db, rota.id, client_ip, user_agent)
 
     # Group schedules by direction and period (new structure)
     horarios_tabela = _agrupar_horarios_tabela(rota.horarios, rota)

@@ -118,15 +118,14 @@ def stop_scheduler() -> None:
 
 
 async def run_scraping_job() -> None:
-    """Execute the scraping job for all active companies."""
-    from .scraper_service import ScraperService
+    """Executa o job de scraping para todas as empresas ativas."""
+    from .scraper_service import scrape_all_empresas
 
     logger.info("Starting scheduled scraping job")
     start_time = utcnow()
 
     try:
-        service = ScraperService()
-        results = await service.scrape_all_empresas()
+        results = await scrape_all_empresas()
 
         duration = (utcnow() - start_time).total_seconds()
         logger.info(
@@ -153,21 +152,14 @@ async def keep_alive_job() -> None:
 
 
 async def trigger_manual_scraping(empresa_id: int | None = None) -> dict:
-    """
-    Manually trigger scraping.
-
-    Args:
-        empresa_id: If provided, only scrape this company. Otherwise scrape all.
-    """
-    from .scraper_service import ScraperService
+    """Dispara scraping manual — uma empresa pelo ID ou todas se empresa_id for None."""
+    from .scraper_service import scrape_all_empresas, scrape_empresa
 
     logger.info(f"Manual scraping triggered for empresa_id={empresa_id}")
 
-    service = ScraperService()
-
     if empresa_id:
-        result = await service.scrape_empresa(empresa_id)
+        result = await scrape_empresa(empresa_id)
     else:
-        result = await service.scrape_all_empresas()
+        result = await scrape_all_empresas()
 
     return result

@@ -1,4 +1,4 @@
-"""Pytest configuration and fixtures for UseBusao tests."""
+"""Configuração global do pytest e fixtures compartilhadas."""
 
 import asyncio
 import os

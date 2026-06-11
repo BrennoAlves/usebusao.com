@@ -72,10 +72,7 @@ async def popular_banco() -> tuple[int, int]:
             base_url=empresa.site_url,
         )
 
-        # Inicializar serviço de atualização segura
-        from app.services.update_manager import RouteUpdateService
-
-        update_service = RouteUpdateService(db, empresa)
+        from app.services.update_manager import update_route as _update_route
 
         async with scraper:
             resultado = await scraper.scrape_all()
@@ -106,7 +103,7 @@ async def popular_banco() -> tuple[int, int]:
             print(f"  ...Processando Rota {numero} ({len(horarios)} horários)...", end="")
 
             # Tentar atualizar de forma segura
-            updated = await update_service.update_route(rota_data, horarios)
+            updated = await _update_route(db, empresa, rota_data, horarios)
 
             if updated:
                 print(" OK")

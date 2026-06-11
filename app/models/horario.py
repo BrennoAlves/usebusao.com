@@ -18,13 +18,13 @@ from ..constants import get_dia_nome
 
 
 class Horario(Base):
-    """Model representing a bus schedule time."""
+    """Horário de saída de uma rota em um dia da semana."""
 
     __tablename__ = "horarios"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     rota_id: Mapped[int] = mapped_column(ForeignKey("rotas.id"), nullable=False, index=True)
-    dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Monday, 6=Sunday
+    dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Segunda, 6=Domingo
     hora: Mapped[time] = mapped_column(Time, nullable=False)
     observacao: Mapped[str | None] = mapped_column(String(255), nullable=True)
     nota: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -33,12 +33,11 @@ class Horario(Base):
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
-    # Relationships
     rota: Mapped[Rota] = relationship("Rota", back_populates="horarios")
 
     @property
     def dia_nome(self) -> str:
-        """Get the day name in Portuguese."""
+        """Nome do dia em português."""
         return get_dia_nome(self.dia_semana)
 
     def __repr__(self) -> str:

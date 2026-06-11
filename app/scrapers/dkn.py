@@ -1,10 +1,7 @@
-"""
-Scraper for DKN Transporte.
-Website: https://dkntransporte.com.br/horarios
+"""Scraper da DKN Transporte (https://dkntransporte.com.br/horarios).
 
-Structure:
-- SPA using React/Vite/Supabase
-- Schedules are in PDF files linked from cards
+Site é uma SPA em React/Vite/Supabase. Horários estão em PDFs
+linkados a partir de cards de rota.
 """
 
 import asyncio
@@ -34,30 +31,16 @@ from .playwright_base import PlaywrightBaseScraper, PlaywrightScraperError
 
 
 class DKNScraper(PlaywrightBaseScraper):
-    """
-    Scraper for DKN Transporte bus company.
-    """
+    """Scraper da DKN Transporte — SPA React com PDFs de horários."""
 
     def get_wait_selector(self) -> str:
-        """Wait for cards to load. Looking for elements that look like cards."""
-        # Based on browser analysis, there are cards. I'll search for common text or structure.
-        # "Ver Horários" is a button text usually.
+        """Aguarda os cards de rota carregarem."""
         return "text=Ver Horários"
 
     async def parse_rotas(self, html: str) -> list[RotaScrapedData]:
-        """
-        Parse routes from DKN's lines page.
-
-        Since it's a SPA, 'html' might be the initial HTML.
-        We rely on Playwright mostly, but if we need to parse the DOM dump:
-        """
+        """Extrai rotas da SPA da DKN após renderização pelo Playwright."""
         soup = self.parse_html(html)
         rotas: list[RotaScrapedData] = []
-
-        # The HTML passed here is what Playwright saw after waiting.
-        # Structure is likely div cards.
-        # I'll look for links ending in .pdf directly if they are rendered anchors,
-        # or buttons that navigate.
         # Browser agent said "Ver Horários" buttons are links to PDF files.
 
         # Let's look for all anchors first
@@ -123,9 +106,7 @@ class DKNScraper(PlaywrightBaseScraper):
     async def parse_horarios(
         self, html: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """
-        Parse schedules from a PDF file.
-        """
+        """Interpreta horários de uma rota a partir do PDF vinculado."""
         pdf_url = rota_data.get("url")
         if not pdf_url:
             return []
@@ -145,9 +126,7 @@ class DKNScraper(PlaywrightBaseScraper):
             return []
 
     async def scrape_all(self) -> ScrapeResult:
-        """
-        Override scrape_all to handle PDF-based schedules.
-        """
+        """Sobrescreve scrape_all para lidar com horários em PDF em vez de HTML."""
 
         # Runtime map with SHA256 per route PDF collected in this run.
         self._pdf_hashes = {}
@@ -208,10 +187,8 @@ class DKNScraper(PlaywrightBaseScraper):
     async def _parse_pdf_horarios(
         self, pdf_url: str, rota_data: RotaScrapedData
     ) -> list[HorarioScrapedData]:
-        """Download and parse a PDF schedule using pdfplumber."""
-        # COPY OF LOGIC FROM DELREI SCRAPER
-        # I am duplicating it here to ensure DKN works independently.
-        # If the user wants a shared utility, we can refactor later.
+        """Baixa e interpreta um PDF de horários usando pdfplumber."""
+        # lógica duplicada do DelReiScraper para que a DKN funcione de forma independente
         import pdfplumber
 
         self.logger.info(f"Downloading PDF: {pdf_url}")
@@ -374,12 +351,7 @@ class DKNScraper(PlaywrightBaseScraper):
         lado: str | None = None,
         max_schedule_y: float | None = None,
     ) -> str | None:
-        """
-        Find annotation text adjacent to a time word in the PDF.
-
-        Looks for non-time, non-header words to the right of the time word
-        on the same Y line, bounded by the next time entry and the PDF side division.
-        """
+        """Encontra nota adjacente a um horário no PDF (à direita, mesma linha)."""
         hora_x1 = palavra_hora["x1"]
         hora_top = palavra_hora["top"]
 
@@ -433,13 +405,13 @@ class DKNScraper(PlaywrightBaseScraper):
         return nota if nota else None
 
     def _detectar_colunas(self, palavras: list, centro_x: float) -> tuple[list[dict], float]:
-        """Detect column boundaries. Delegates to shared pdf_utils."""
+        """Detecta limites de colunas no PDF. Delega para pdf_utils."""
         return detectar_colunas(palavras, centro_x)
 
     def _classificar_coluna(
         self, x_pos: float, colunas: list[dict], divisao_x: float
     ) -> dict | None:
-        """Classify a position to the correct column. Delegates to shared pdf_utils."""
+        """Classifica uma posição X na coluna correta. Delega para pdf_utils."""
         return classificar_coluna(x_pos, colunas, divisao_x)
 
     def _extract_info_from_pdf(self, palavras: list, numero: str) -> dict:

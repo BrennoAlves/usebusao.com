@@ -23,10 +23,9 @@ class AnimalAdocao(Base):
     whatsapp: Mapped[str] = mapped_column(String(20), nullable=False)
     nome_responsavel: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # JSON list of photo paths (up to 3)
+    # lista JSON com até 3 caminhos de foto
     fotos_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
 
-    # Moderation
     aprovado: Mapped[bool] = mapped_column(Boolean, default=False)
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -38,14 +37,13 @@ class AnimalAdocao(Base):
     removido_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     removido_por: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
-    # Security metadata
     ip_origem: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     @property
     def fotos(self) -> list[str]:
-        """Return list of photo paths."""
+        """Lista de caminhos das fotos do animal."""
         try:
             return json.loads(self.fotos_json)
         except (json.JSONDecodeError, TypeError):

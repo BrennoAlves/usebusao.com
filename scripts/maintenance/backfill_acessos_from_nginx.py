@@ -29,7 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.estatisticas import EstatisticasService
+from app.services.estatisticas import hash_ip, normalizar_origem, should_ignore_user_agent
 
 LOG_PATTERN = re.compile(
     r"^(?P<ip>\S+) \S+ \S+ \[(?P<ts>[^\]]+)\] "
@@ -90,12 +90,12 @@ def build_access_candidate(line: str) -> dict | None:
     user_agent = m.group("ua") or None
 
     # Reusa o mesmo filtro de bots do serviço atualizado.
-    if EstatisticasService.should_ignore_user_agent(user_agent):
+    if should_ignore_user_agent(user_agent):
         return None
 
     is_webview = is_webview_whatsapp_telegram(user_agent)
     tracking_source = pick_tracking_source(target)
-    origem_norm = EstatisticasService.normalizar_origem(tracking_source)
+    origem_norm = normalizar_origem(tracking_source)
 
     rota_match = ROTA_PATTERN.match(path)
     rota_ref = rota_match.group("id") if rota_match else None
@@ -119,7 +119,7 @@ def build_access_candidate(line: str) -> dict | None:
         "rota_ref": rota_ref,
         "is_route_path": rota_match is not None,
         "origem": origem_norm,
-        "ip_hash": EstatisticasService.hash_ip(ip),
+        "ip_hash": hash_ip(ip),
         "user_agent": user_agent[:255] if user_agent else None,
         "timestamp": timestamp_utc.strftime("%Y-%m-%d %H:%M:%S"),
         "raw_line": line,
