@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     cc_notify_token: str = ""
     site_base_url: str = "https://usebusao.com"
 
+    # Cloudflare — purge de cache do edge após mudanças de conteúdo
+    cloudflare_api_token: str = ""
+    cloudflare_zone_id: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

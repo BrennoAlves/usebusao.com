@@ -1,5 +1,6 @@
 """Middlewares da aplicação UseBusao."""
 
+import asyncio
 import time
 
 from fastapi import FastAPI, Request, Response
@@ -95,6 +96,25 @@ def setup_middlewares(app: FastAPI, settings: Settings) -> None:
             or request.url.path.startswith("/api")
         ):
             response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=60"
+        return response
+
+    @app.middleware("http")
+    async def purge_cloudflare_apos_mutacao_admin(request: Request, call_next):
+        """Limpa o cache do edge quando o admin altera conteúdo público.
+
+        Restrito a mutações autenticadas (fora do login) para que tentativas
+        de login não possam ser usadas para esvaziar o cache repetidamente.
+        """
+        response = await call_next(request)
+        if (
+            request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.url.path.startswith("/adoado")
+            and "/login" not in request.url.path
+            and response.status_code < 400
+        ):
+            from .utils.cloudflare import purgar_cache_cloudflare
+
+            asyncio.get_running_loop().create_task(purgar_cache_cloudflare())
         return response
 
     @app.middleware("http")

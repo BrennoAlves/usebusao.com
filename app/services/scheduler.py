@@ -133,6 +133,10 @@ async def run_scraping_job() -> None:
             f"Success: {results['success']}, Errors: {results['errors']}"
         )
 
+        from ..utils.cloudflare import purgar_cache_cloudflare
+
+        await purgar_cache_cloudflare()
+
     except Exception as e:
         duration = (utcnow() - start_time).total_seconds()
         logger.error(f"Scraping job failed after {duration:.2f}s: {e}")
