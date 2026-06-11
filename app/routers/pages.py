@@ -298,22 +298,14 @@ async def home(
         .all()
     )
 
-    eventos_especiais_home = []
-    for evento in eventos_ativos:
-        total_rotas_impactadas = (
-            await db.execute(
-                select(func.count(func.distinct(HorarioEspecial.rota_id)))
-                .join(Rota, HorarioEspecial.rota_id == Rota.id)
-                .where(
-                    HorarioEspecial.evento_id == evento.id,
-                    Rota.ativa == True,
-                )
-            )
-        ).scalar() or 0
-
-        rotas_evento_rows = (
+    # Uma única query para todos os eventos ativos (evita N+1 por evento);
+    # o agrupamento por evento e o limite de 12 rotas são feitos em Python.
+    rotas_por_evento: dict[int, list] = {}
+    if eventos_ativos:
+        todas_rotas_eventos = (
             await db.execute(
                 select(
+                    HorarioEspecial.evento_id,
                     Rota.id,
                     Rota.slug,
                     Rota.numero,
@@ -321,20 +313,34 @@ async def home(
                     Empresa.nome.label("empresa_nome"),
                     func.count(HorarioEspecial.id).label("horarios_count"),
                 )
-                .join(HorarioEspecial, HorarioEspecial.rota_id == Rota.id)
+                .join(Rota, HorarioEspecial.rota_id == Rota.id)
                 .join(Empresa, Rota.empresa_id == Empresa.id)
                 .where(
-                    HorarioEspecial.evento_id == evento.id,
+                    HorarioEspecial.evento_id.in_([e.id for e in eventos_ativos]),
                     Rota.ativa == True,
                 )
-                .group_by(Rota.id, Rota.slug, Rota.numero, Rota.nome, Empresa.nome)
+                .group_by(
+                    HorarioEspecial.evento_id,
+                    Rota.id,
+                    Rota.slug,
+                    Rota.numero,
+                    Rota.nome,
+                    Empresa.nome,
+                )
                 .order_by(Rota.numero, Rota.nome)
-                .limit(12)
             )
         ).all()
+        for linha in todas_rotas_eventos:
+            rotas_por_evento.setdefault(linha[0], []).append(linha[1:])
 
-        if not rotas_evento_rows:
+    eventos_especiais_home = []
+    for evento in eventos_ativos:
+        todas_rotas = rotas_por_evento.get(evento.id, [])
+        if not todas_rotas:
             continue
+
+        total_rotas_impactadas = len(todas_rotas)
+        rotas_evento_rows = todas_rotas[:12]
 
         pre_evento = hoje < evento.data_inicio
 

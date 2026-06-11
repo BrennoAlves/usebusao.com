@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from ..database import get_db
 from ..models import Empresa, Rota
+from ..utils.cache import cache_1h
 
 router = APIRouter()
 
@@ -48,6 +49,16 @@ async def favicon_ico():
 
 @router.get("/sitemap.xml", response_class=Response, include_in_schema=False)
 async def sitemap_xml():
+    content = await _gerar_sitemap()
+    return Response(
+        content=content,
+        media_type="application/xml",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@cache_1h
+async def _gerar_sitemap() -> str:
     base_url = "https://usebusao.com"
     # Data local de São Paulo, explícita — não depende do fuso do servidor.
     today = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
@@ -100,4 +111,4 @@ async def sitemap_xml():
         break
 
     xml.append("\n</urlset>")
-    return Response(content="".join(xml), media_type="application/xml")
+    return "".join(xml)

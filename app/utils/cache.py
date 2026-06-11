@@ -18,12 +18,23 @@ class TTLCache:
     Simple in-memory TTL cache for async functions.
     Strategy: Store (result, expiry_time) for each key.
     Key generation: Based on function name + stringified args.
-    Max size is not enforced here, assumes low number of cached items for this use case.
+    Tamanho máximo limitado: ao atingir max_size, entradas expiradas são
+    removidas e, se necessário, a mais antiga é descartada.
     """
 
-    def __init__(self, ttl_seconds: int = 300):
+    def __init__(self, ttl_seconds: int = 300, max_size: int = 128):
         self.ttl_seconds = ttl_seconds
+        self.max_size = max_size
         self._cache: dict[str, tuple[Any, datetime]] = {}
+
+    def _evict(self, now: datetime) -> None:
+        """Remove entradas expiradas; se nada expirou, descarta a mais antiga."""
+        expiradas = [k for k, (_, expiry) in self._cache.items() if now >= expiry]
+        for k in expiradas:
+            del self._cache[k]
+        if not expiradas and self._cache:
+            mais_antiga = min(self._cache, key=lambda k: self._cache[k][1])
+            del self._cache[mais_antiga]
 
     @staticmethod
     def _eh_primitivo(valor: Any) -> bool:
@@ -56,6 +67,8 @@ class TTLCache:
             result = await func(*args, **kwargs)
 
             # Store
+            if len(self._cache) >= self.max_size:
+                self._evict(now)
             expiry = now + timedelta(seconds=self.ttl_seconds)
             self._cache[key] = (result, expiry)
 

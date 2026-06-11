@@ -88,7 +88,7 @@ def setup_middlewares(app: FastAPI, settings: Settings) -> None:
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
-        elif request.method == "GET" and (
+        elif request.method in ("GET", "HEAD") and (
             request.url.path == "/"
             or request.url.path.startswith("/rota")
             or request.url.path.startswith("/empresa")

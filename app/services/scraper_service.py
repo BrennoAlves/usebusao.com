@@ -154,7 +154,7 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
                     except Exception:
                         pass
                 else:
-                    logger.info(f"Route {rota_data['numero']} unchanged (hash match), skipping")
+                    logger.debug(f"Route {rota_data['numero']} unchanged (hash match), skipping")
                 continue
 
             # Process raw observations through Gemini for cleaning

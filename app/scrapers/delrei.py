@@ -68,7 +68,7 @@ class DelReiScraper(PlaywrightBaseScraper):
 
             # Skip announcements
             if self._is_announcement(title_text):
-                self.logger.info(f"Skipping announcement: {title_text}")
+                self.logger.debug(f"Skipping announcement: {title_text}")
                 continue
 
             # Extract line number from title like "LINHA: 100" or "LINHA: 101"
@@ -101,7 +101,7 @@ class DelReiScraper(PlaywrightBaseScraper):
             if not any(r["numero"] == numero for r in rotas):
                 if self.validate_rota(dict(rota)):
                     rotas.append(rota)
-                    self.logger.info(f"Found route: {numero} -> {pdf_url}")
+                    self.logger.debug(f"Found route: {numero} -> {pdf_url}")
 
         # Sort by line number
         rotas.sort(key=lambda r: int(r["numero"]))
@@ -138,7 +138,7 @@ class DelReiScraper(PlaywrightBaseScraper):
         """Baixa e interpreta um PDF de horários usando coordenadas de palavras."""
         import pdfplumber
 
-        self.logger.info(f"Downloading PDF: {pdf_url}")
+        self.logger.debug(f"Downloading PDF: {pdf_url}")
 
         settings = get_settings()
         headers = {
@@ -200,7 +200,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                     todas_palavras.extend(palavras_pagina)
                     page_y_offset += pagina.height
 
-                self.logger.info(
+                self.logger.debug(
                     f"Route {rota_data['numero']}: {len(pdf.pages)} page(s), {len(todas_palavras)} words"
                 )
 
@@ -227,7 +227,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                 if pdf_info["observacoes"]:
                     rota_data["observacoes"] = pdf_info["observacoes"]
 
-                self.logger.info(f"Route {rota_data['numero']}: {pdf_info}")
+                self.logger.debug(f"Route {rota_data['numero']}: {pdf_info}")
 
                 # Build observation labels
                 obs_esquerdo = (
@@ -286,7 +286,7 @@ class DelReiScraper(PlaywrightBaseScraper):
                                 horarios.append(horario)
 
         horarios.sort(key=lambda h: (h["dia_semana"], h["hora"]))
-        self.logger.info(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
+        self.logger.debug(f"Route {rota_data.get('numero')}: Extracted {len(horarios)} schedules")
         self._validar_horarios(horarios, rota_data)
         return horarios
 
@@ -743,7 +743,7 @@ class DelReiScraper(PlaywrightBaseScraper):
 
                             # Update route name if extracted from PDF
                             if rota.get("nome") and rota["nome"] != f"Linha {rota['numero']}":
-                                self.logger.info(f"Route {rota['numero']} name: {rota['nome']}")
+                                self.logger.debug(f"Route {rota['numero']} name: {rota['nome']}")
                         else:
                             self.logger.warning(
                                 f"Skipping route {rota['numero']} (0 schedules found - likely announcement or error)"
