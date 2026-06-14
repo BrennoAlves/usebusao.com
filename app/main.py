@@ -35,12 +35,11 @@ async def lifespan(app: FastAPI):
 
     if settings.admin_api_key == "change-me-in-production":
         if not settings.debug:
-            logger.critical(
-                "SEGURANÇA: admin_api_key está com valor padrão em produção! "
-                "O painel admin será bloqueado até que ADMIN_API_KEY seja definido no .env."
+            raise RuntimeError(
+                "SEGURANÇA: admin_api_key está com valor padrão em produção. "
+                "Defina ADMIN_API_KEY no .env antes de iniciar a aplicação."
             )
-        else:
-            logger.warning("AVISO: Usando admin_api_key padrão. Defina ADMIN_API_KEY no .env.")
+        logger.warning("AVISO: Usando admin_api_key padrão. Defina ADMIN_API_KEY no .env.")
 
     await init_db()
     logger.info("Database initialized")

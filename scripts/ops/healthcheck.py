@@ -24,7 +24,7 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-STATE_FILE = Path("/tmp/usebusao_healthcheck_state.json")
+STATE_FILE = Path("/tmp/usebusao_healthcheck_state.json")  # nosec B108 - caminho fixo de estado em servidor controlado
 
 
 def _fmt_time(iso: str | None = None) -> str:

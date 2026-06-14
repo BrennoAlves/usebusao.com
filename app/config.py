@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     # API
     api_prefix: str = "/api"
     cors_origins: list[str] = ["http://localhost:3000"]  # Restrictive default
+    # Hosts aceitos no header Host (TrustedHostMiddleware). Inclui localhost e
+    # testserver para health checks internos e a suíte de testes.
+    allowed_hosts: list[str] = [
+        "usebusao.com",
+        "*.usebusao.com",
+        "localhost",
+        "127.0.0.1",
+        "testserver",
+        "test",
+    ]
 
     # Rate limiting
     rate_limit_requests: int = 100

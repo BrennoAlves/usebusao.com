@@ -24,6 +24,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -97,6 +98,21 @@ def _sqlite_hot_backup(db_path: Path, dest: Path) -> None:
     finally:
         dst.close()
         src.close()
+
+
+def _verify_sqlite_integrity(path: Path) -> None:
+    """Confere que o backup é um SQLite íntegro antes de subir ao GCS.
+
+    Roda PRAGMA integrity_check; levanta RuntimeError se o arquivo estiver
+    corrompido, evitando enviar um backup inútil.
+    """
+    conn = sqlite3.connect(str(path))
+    try:
+        resultado = conn.execute("PRAGMA integrity_check").fetchone()
+    finally:
+        conn.close()
+    if not resultado or resultado[0] != "ok":
+        raise RuntimeError(f"integridade do backup falhou: {resultado}")
 
 
 def _compress(src: Path, dest: Path) -> None:
@@ -209,12 +225,16 @@ def run_backup(cfg: dict[str, str]) -> int:
     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     remote_name = f"usebusao_backup_{timestamp}.db.gz"
 
-    tmp_db = Path(f"/tmp/usebusao_backup_{timestamp}.db")
-    tmp_gz = Path(f"/tmp/usebusao_backup_{timestamp}.db.gz")
+    tmp_dir = Path(tempfile.mkdtemp(prefix="usebusao_backup_"))
+    tmp_db = tmp_dir / f"usebusao_backup_{timestamp}.db"
+    tmp_gz = tmp_dir / f"usebusao_backup_{timestamp}.db.gz"
 
     try:
         print(f"[{timestamp}] Iniciando backup do SQLite...")
         _sqlite_hot_backup(db_path, tmp_db)
+
+        print("Verificando integridade do backup...")
+        _verify_sqlite_integrity(tmp_db)
 
         print("Comprimindo...")
         _compress(tmp_db, tmp_gz)
@@ -241,8 +261,6 @@ def run_backup(cfg: dict[str, str]) -> int:
         return 0
 
     except Exception as exc:
-        for tmp in [tmp_db, tmp_gz]:
-            tmp.unlink(missing_ok=True)
         msg = (
             f"CC — usebusao\n\n"
             f"O backup falhou. Nem tudo dura para sempre — eu sei disso bem.\n\n"
@@ -251,6 +269,9 @@ def run_backup(cfg: dict[str, str]) -> int:
         print(msg, file=sys.stderr)
         _send_telegram(cfg["tg_token"], cfg["tg_chat"], msg)
         return 1
+
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def main() -> int:

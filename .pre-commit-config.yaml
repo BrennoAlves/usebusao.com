@@ -18,7 +18,18 @@ repos:
     rev: 1.8.3
     hooks:
       - id: bandit
-        args: ["-c", "pyproject.toml"]
+        # Falha só em severidade média+ com confiança média+: filtra ruído
+        # de baixa severidade (try/except/pass intencional, random não-cripto).
+        args: ["-c", "pyproject.toml", "--severity-level", "medium", "--confidence-level", "medium"]
+
+  - repo: local
+    hooks:
+      - id: pip-audit
+        name: pip-audit
+        # Escaneia as dependências reais (ambiente uv) por CVEs conhecidos.
+        entry: uv run --with pip-audit pip-audit --skip-editable
+        language: system
+        pass_filenames: false
 
   - repo: local
     hooks:

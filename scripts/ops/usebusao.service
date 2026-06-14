@@ -16,5 +16,15 @@ ExecStart=/app/usebusao/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8
 Restart=always
 RestartSec=5
 
+# Hardening (sandbox). ProtectHome NÃO é usado de propósito: o Playwright/Chromium
+# do scraping vive em /home/desk/.cache/ms-playwright e seria escondido por ele.
+# ProtectSystem=full deixa /usr, /etc e /boot só-leitura, mantendo /app e /home graváveis.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
 [Install]
 WantedBy=multi-user.target

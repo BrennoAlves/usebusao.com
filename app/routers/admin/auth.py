@@ -10,6 +10,7 @@ import hmac
 from fastapi import APIRouter, Cookie, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from ...config import get_logger
 from .dependencias import (
     ADMIN_PREFIX,
     REMEMBER_MAX_AGE_SECONDS,
@@ -24,6 +25,7 @@ from .dependencias import (
 )
 
 router = APIRouter()
+logger = get_logger()
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -52,6 +54,9 @@ async def admin_login(
 
     # Verifica rate limit
     if not check_login_rate_limit(client_ip):
+        logger.warning(
+            "Login admin bloqueado por rate limit", extra={"extra_data": {"ip": client_ip}}
+        )
         return RedirectResponse(
             url=f"{ADMIN_PREFIX}/login?error=Muitas tentativas. Aguarde 15 minutos.",
             status_code=303,
@@ -92,6 +97,7 @@ async def admin_login(
 
     # Registra tentativa falhada
     record_login_attempt(client_ip)
+    logger.warning("Tentativa de login admin falhou", extra={"extra_data": {"ip": client_ip}})
     return RedirectResponse(url=f"{ADMIN_PREFIX}/login?error=Senha incorreta", status_code=303)
 
 

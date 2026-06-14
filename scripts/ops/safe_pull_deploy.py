@@ -97,7 +97,7 @@ def wait_for_health(
     while time.monotonic() < deadline:
         req = Request(health_url, method="GET")
         try:
-            with urlopen(req, timeout=5) as resp:
+            with urlopen(req, timeout=5) as resp:  # nosec B310 - URL fixa de health (http localhost)
                 if int(resp.status) == 200:
                     return
                 last_error = f"status={resp.status}"
@@ -115,7 +115,7 @@ def http_smoke(urls: list[str]) -> dict[str, int]:
     for url in urls:
         req = Request(url, method="GET")
         try:
-            with urlopen(req, timeout=15) as resp:
+            with urlopen(req, timeout=15) as resp:  # nosec B310 - URLs de smoke fixas no deploy
                 status = int(resp.status)
                 out[url] = status
                 if status != 200:
@@ -218,17 +218,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--backup-dir",
-        default="/tmp",
+        default="/tmp",  # nosec B108 - default configurável; servidor controlado
         help="Diretório para backup SQLite antes do deploy",
     )
     parser.add_argument(
         "--state-file",
-        default="/tmp/usebusao_safe_pull_state.json",
+        default="/tmp/usebusao_safe_pull_state.json",  # nosec B108 - default configurável
         help="Arquivo com último resultado do safe pull deploy",
     )
     parser.add_argument(
         "--log-file",
-        default="/tmp/usebusao_safe_pull_log.jsonl",
+        default="/tmp/usebusao_safe_pull_log.jsonl",  # nosec B108 - default configurável
         help="Arquivo append-only de histórico do safe pull deploy",
     )
     parser.add_argument("--status", action="store_true", help="Mostra último estado e sai.")

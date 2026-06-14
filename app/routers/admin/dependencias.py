@@ -36,8 +36,8 @@ SESSION_MAX_AGE_SECONDS = 24 * 3600
 LOGIN_MAX_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 900  # 15 minutos
 
-# Remember-me: validade de 30 dias
-REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 3600
+# Remember-me: validade de 7 dias (janela curta reduz risco se o cookie vazar)
+REMEMBER_MAX_AGE_SECONDS = 7 * 24 * 3600
 
 
 def check_login_rate_limit(ip: str) -> bool:

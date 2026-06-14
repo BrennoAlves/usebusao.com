@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from .config import Settings
@@ -72,7 +73,14 @@ _CSP = (
     "https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google; "
     "connect-src 'self' https://pagead2.googlesyndication.com "
     "https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google "
-    "https://ep2.adtrafficquality.google https://csi.gstatic.com;"
+    "https://ep2.adtrafficquality.google https://csi.gstatic.com; "
+    # Diretivas de endurecimento sem quebrar scripts inline nem o AdSense:
+    # 'unsafe-inline' em script-src/style-src é mantido de propósito — o Google
+    # AdSense injeta scripts inline próprios sem nonce e quebraria com CSP estrito.
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'self';"
 )
 
 
@@ -185,6 +193,9 @@ def setup_middlewares(app: FastAPI, settings: Settings) -> None:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-API-Key", "Authorization"],
     )
+    # Valida o header Host contra a lista de domínios esperados (anti host-confusion).
+    # Inclui localhost/testserver para health checks internos e suíte de testes.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
