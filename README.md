@@ -109,9 +109,19 @@ usebusao/
 
 ## Segurança
 
-- Rate limiting por IP (in-memory)
-- IPs armazenados como hash com salt (LGPD)
-- Auth admin: cookie + remember-me HMAC stateless (30 dias)
+**Aplicação**
+- Rate limiting por IP (in-memory) + `TrustedHostMiddleware` (valida o header `Host`) + CORS restrito a métodos/headers explícitos
+- Auth admin: cookie 24h + remember-me HMAC stateless (7 dias); rate limit 5/15min com tentativas falhas logadas; **boot bloqueado em produção se `ADMIN_API_KEY` for o default**
 - Anti-spam no formulário: honeypot + timestamp assinado + desafio JS + checkbox + rate limit — sem CAPTCHA
-- Secrets nunca no código: apenas em `.env` (gitignored)
-- Guardrails automáticos: ruff, bandit, gitleaks no pre-commit
+- IPs armazenados como hash com salt (LGPD) · uploads validados por magic bytes + recompressão
+- CSP com `object-src 'none'`, `base-uri`, `form-action`, `frame-ancestors` (+ HSTS e headers de segurança)
+- Secrets nunca no código: apenas em `.env` (gitignored, permissão `600` em prod)
+
+**Infra (produção)**
+- Firewall GCP: origem só acessível pela Cloudflare; SSH protegido por `fail2ban`
+- systemd com hardening (`NoNewPrivileges`, `ProtectSystem=full`, `PrivateTmp`, …)
+- Cloudflare WAF: bloqueio de paths de scanner na borda + rate limit de `POST`
+- nginx bloqueia scanners com `444` antes de chegar ao Python
+
+**Guardrails (pre-commit)**
+- `ruff`, `ruff-format`, `gitleaks`, `bandit` (cobre `app/` e `scripts/`), `pip-audit` (CVEs de dependências), `ty`
