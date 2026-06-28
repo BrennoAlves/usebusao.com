@@ -37,9 +37,8 @@
                             <input type="text" id="honeypot_field" name="honeypot_field" tabindex="-1" autocomplete="off">
                         </div>
 
-                        <!-- Anti-spam: timestamp assinado + desafio JS -->
+                        <!-- Anti-spam: timestamp assinado -->
                         <input type="hidden" name="fts" value="{{ form_token }}">
-                        <input type="hidden" name="fjsc" id="fjsc" value="">
 
                         <div class="mb-3">
                             <label for="nome" class="form-label fw-bold">Seu Nome</label>
@@ -91,6 +90,11 @@
                             </div>
                         </div>
 
+                        {% if turnstile_site_key %}
+                        <!-- Cloudflare Turnstile (anti-bot verificado no servidor) -->
+                        <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"></div>
+                        {% endif %}
+
                         <div class="d-grid">
                             <button type="submit" class="btn btn-brutal btn-lg bg-warning">
                                 <i class="bi bi-send-fill me-2"></i>Enviar Mensagem
@@ -138,19 +142,8 @@
                 }
             });
 
-            (function() {
-                var ts = document.querySelector('input[name="fts"]').value;
-                if (!ts) return;
-                var tsPart = ts.split('.')[0];
-                var data = new TextEncoder().encode(tsPart + 'usebusao');
-                crypto.subtle.digest('SHA-256', data).then(function(buf) {
-                    var hash = Array.from(new Uint8Array(buf)).map(function(b) {
-                        return b.toString(16).padStart(2, '0');
-                    }).join('');
-                    document.getElementById('fjsc').value = hash;
-                });
-            })();
             </script>
+            {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 
             {% endif %}
         </div>

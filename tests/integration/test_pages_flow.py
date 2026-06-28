@@ -9,7 +9,6 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Recado
-from app.routers.pages import _expected_js_challenge
 from tests.factories import (
     make_empresa,
     make_evento,
@@ -33,7 +32,8 @@ def _make_antispam_fields() -> dict[str, str]:
     ts = str(int(_time.time()) - 5)  # 5s atrás → passa o mínimo de 3s
     sig = _hmac.new(_get_antispam_key().encode(), ts.encode(), hashlib.sha256).hexdigest()
     token = f"{ts}.{sig}"
-    return {"fts": token, "fjsc": _expected_js_challenge(token)}
+    # Turnstile é pulado nos testes (TURNSTILE_SECRET_KEY vazio em _verify_turnstile).
+    return {"fts": token}
 
 
 @pytest.mark.integration
@@ -257,7 +257,7 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
     second = await app_client.post(
         "/contato",
         data={
-            **{k: v for k, v in payload.items() if k not in ("fts", "fjsc")},
+            **{k: v for k, v in payload.items() if k != "fts"},
             "mensagem": "Segunda tentativa rápida",
             **_make_antispam_fields(),
         },

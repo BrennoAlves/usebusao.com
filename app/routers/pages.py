@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 from app.utils import state_store
 from app.utils.timeutils import utcnow
 
+from ..config import get_settings
 from ..database import get_db
 from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
 from ..services.diff import get_recent_changes as get_recent_diff_changes
@@ -227,6 +228,9 @@ templates = Jinja2Templates(directory=app_path / "templates")
 
 # Cache busting: timestamp gerado ao iniciar o app (muda a cada deploy/restart)
 templates.env.globals["cache_v"] = str(int(time.time()))
+
+# Site key pública do Turnstile, disponível em todos os templates (anti-bot).
+templates.env.globals["turnstile_site_key"] = get_settings().turnstile_site_key
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -707,7 +711,6 @@ from pathlib import Path as FsPath
 
 from fastapi import File, Form, UploadFile
 
-from ..config import get_settings
 from ..models import AnimalAdocao, Recado
 
 # Diretório de uploads de imagens do contato
@@ -779,12 +782,37 @@ def _verify_form_token(token: str | None) -> bool:
     return True
 
 
-def _expected_js_challenge(token: str | None) -> str:
-    """Calcula o valor esperado do desafio JavaScript."""
-    if not token or "." not in token:
-        return ""
-    ts_str = token.split(".", 1)[0]
-    return hashlib.sha256(f"{ts_str}usebusao".encode()).hexdigest()
+async def _verify_turnstile(token: str | None, remote_ip: str | None) -> bool:
+    """Valida o token do Cloudflare Turnstile via API (server-side).
+
+    Diferente de um desafio computado no cliente (forjável, pois qualquer valor
+    que o navegador calcula um bot também calcula), o Turnstile devolve um token
+    que só a Cloudflare sabe validar — o bot não consegue gerar um válido.
+
+    Se ``turnstile_secret_key`` não estiver configurada (dev/testes), a verificação
+    é pulada (retorna ``True``) e um aviso é logado. Em produção, configure o secret.
+    """
+    import logging
+
+    secret = get_settings().turnstile_secret_key
+    if not secret:
+        logging.getLogger(__name__).warning(
+            "TURNSTILE_SECRET_KEY não configurada — verificação anti-bot pulada."
+        )
+        return True
+    if not token:
+        return False
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=5) as client:
+            resp = await client.post(
+                "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+                data={"secret": secret, "response": token, "remoteip": remote_ip or ""},
+            )
+        return bool(resp.json().get("success"))
+    except Exception:
+        return False
 
 
 def _check_contact_rate_limit(ip: str) -> bool:
@@ -884,7 +912,7 @@ async def contato_post(
     honeypot_field: str | None = Form(None),
     is_human: str | None = Form(None),
     form_ts: str | None = Form(None, alias="fts"),
-    form_jsc: str | None = Form(None, alias="fjsc"),
+    cf_turnstile_response: str | None = Form(None, alias="cf-turnstile-response"),
     db: AsyncSession = Depends(get_db),
 ):
     """Processa envio do formulário de contato com proteção anti-spam multicamada."""
@@ -917,9 +945,9 @@ async def contato_post(
             },
         )
 
-    # 3. Desafio JavaScript
-    expected_jsc = _expected_js_challenge(form_ts)
-    if not form_jsc or not hmac.compare_digest(form_jsc, expected_jsc):
+    # 3. Cloudflare Turnstile (anti-bot verificado no servidor)
+    client_ip = request.client.host if request.client else "unknown"
+    if not await _verify_turnstile(cf_turnstile_response, client_ip):
         return templates.TemplateResponse(
             request,
             "contato.html",
@@ -932,7 +960,6 @@ async def contato_post(
         )
 
     # 4. Rate Limit
-    client_ip = request.client.host if request.client else "unknown"
     if not _check_contact_rate_limit(client_ip):
         return templates.TemplateResponse(
             request,
@@ -1133,18 +1160,6 @@ async def pagina_adote_enviar(request: Request):
     )
 
 
-def _adocao_js_challenge(fts: str | None) -> str:
-    """Simple numeric JS challenge that doesn't depend on crypto.subtle."""
-    if not fts or "." not in fts:
-        return ""
-    ts_str = fts.split(".", 1)[0]
-    try:
-        num = int(ts_str)
-    except ValueError:
-        return ""
-    return str((num % 99991) * 7 + 42)
-
-
 def _sanitize_text(text: str) -> str:
     """Strip HTML tags and escape special chars."""
     import html as _html
@@ -1247,7 +1262,7 @@ async def processar_adote_enviar(
     nome_responsavel: str = Form(""),
     honeypot_field: str = Form(""),
     fts: str = Form(""),
-    fjsc: str = Form(""),
+    cf_turnstile_response: str | None = Form(None, alias="cf-turnstile-response"),
     is_human: str = Form(""),
     foto1: UploadFile | None = File(None),
     foto2: UploadFile | None = File(None),
@@ -1283,8 +1298,9 @@ async def processar_adote_enviar(
     if not _verify_form_token(fts):
         return _erro("Formulário expirado. Recarregue a página e tente novamente.")
 
-    if fjsc != _adocao_js_challenge(fts):
-        return _erro("Verificação de segurança falhou. Habilite JavaScript e tente novamente.")
+    client_ip_turnstile = request.client.host if request.client else None
+    if not await _verify_turnstile(cf_turnstile_response, client_ip_turnstile):
+        return _erro("Verificação anti-robô falhou. Recarregue a página e tente novamente.")
 
     if is_human != "true":
         return _erro("Confirme que você é humano.")

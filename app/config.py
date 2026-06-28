@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     cloudflare_api_token: str = ""
     cloudflare_zone_id: str = ""
 
+    # Cloudflare Turnstile — anti-bot dos formulários públicos (adoção/contato).
+    # Sem secret configurado, a verificação Turnstile é pulada (dev/testes); em
+    # produção, DEFINA ambos para a proteção ficar ativa.
+    turnstile_site_key: str = ""  # chave pública (vai no HTML)
+    turnstile_secret_key: str = ""  # secret (validação server-side; NUNCA no front)
+
 
 @lru_cache
 def get_settings() -> Settings:

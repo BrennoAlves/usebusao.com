@@ -3,6 +3,7 @@
 {% block meta_robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 
 {% block extra_head %}
+{% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -171,7 +172,6 @@
 
                         <!-- Anti-spam tokens -->
                         <input type="hidden" name="fts" value="{{ form_token }}">
-                        <input type="hidden" name="fjsc" id="fjsc" value="">
 
                         <div class="mb-3">
                             <label for="nome_animal" class="form-label fw-bold campo-obrigatorio">Nome do Animal</label>
@@ -247,6 +247,11 @@
                             </label>
                         </div>
 
+                        {% if turnstile_site_key %}
+                        <!-- Cloudflare Turnstile (anti-bot verificado no servidor) -->
+                        <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"></div>
+                        {% endif %}
+
                         <div class="d-grid">
                             <button type="submit" id="btn-submit" class="btn btn-lg fw-bold text-uppercase"
                                     style="background: var(--brutal-pink); color: #fff; border: 3px solid #000; box-shadow: 4px 4px 0 0 #000; font-family: var(--font-display); border-radius: 8px;">
@@ -266,16 +271,6 @@
 {% block extra_scripts %}
 <script>
 (function() {
-    // ── Anti-spam JS challenge (ad-blocker safe, no crypto.subtle) ──
-    var tsInput = document.querySelector('input[name="fts"]');
-    if (tsInput && tsInput.value) {
-        var tsPart = tsInput.value.split('.')[0];
-        // Simple numeric challenge that doesn't depend on crypto APIs
-        var num = parseInt(tsPart, 10) || 0;
-        var challenge = String((num % 99991) * 7 + 42);
-        document.getElementById('fjsc').value = challenge;
-    }
-
     // ── Description char counter ──
     var desc = document.getElementById('descricao');
     var counter = document.getElementById('desc-counter');
