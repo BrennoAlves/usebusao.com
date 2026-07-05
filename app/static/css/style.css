@@ -33,10 +33,10 @@
 .direcao-tabs {
     display: flex;
     gap: 0;
-    border: 2px solid var(--brutal-black, #1A1A1A);
-    border-radius: var(--radius-md, 8px);
+    border: 2.5px solid var(--brutal-black, #17130D);
+    border-radius: 999px;
     overflow: hidden;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
 }
 
 .direcao-tab {
@@ -55,7 +55,7 @@
 }
 
 .direcao-tab + .direcao-tab {
-    border-left: var(--border-width, 3px) solid var(--brutal-black, #1A1A1A);
+    border-left: var(--border-width, 3px) solid var(--brutal-black, #17130D);
 }
 
 .direcao-tab-dest {
@@ -77,20 +77,20 @@
 }
 
 .direcao-tab.active {
-    background: var(--brutal-pink, #FF6B9D);
+    background: var(--brutal-pink, #F6558C);
     color: #fff;
 }
 
 .direcao-tab:not(.active):hover {
-    background: var(--brutal-gray-200, #E8E8E8);
+    background: var(--brutal-gray-200, #E7E5E4);
 }
 
 /* ---- Schedule Table ---- */
 .direcao-panel {
-    border: 2px solid var(--brutal-black, #1A1A1A);
+    border: 2px solid var(--brutal-black, #17130D);
     border-radius: var(--radius-md, 8px);
     overflow: hidden;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
     margin-bottom: 1rem;
     background: #fff;
 }
@@ -101,7 +101,7 @@
     font-size: 0.78rem;
     text-transform: uppercase;
     padding: 0.4rem 0.6rem;
-    border-bottom: 2px solid var(--brutal-black, #1A1A1A);
+    border-bottom: 2px solid var(--brutal-black, #17130D);
     letter-spacing: -0.3px;
 }
 
@@ -113,13 +113,13 @@
 }
 
 .horarios-header-dir1 {
-    background-color: var(--brutal-pink, #FF6B9D);
+    background-color: var(--brutal-pink, #F6558C);
     color: #fff;
 }
 
 .horarios-header-dir2 {
-    background-color: var(--brutal-yellow, #FFE156);
-    color: var(--brutal-black, #1A1A1A);
+    background-color: var(--brutal-yellow, #FFD02E);
+    color: var(--brutal-black, #17130D);
 }
 
 /* Layout: table + legendas side by side on desktop */
@@ -145,7 +145,7 @@
     .horarios-layout.has-legendas .horarios-legendas {
         width: 200px;
         flex-shrink: 0;
-        border-left: var(--border-width, 3px) solid var(--brutal-black, #1A1A1A);
+        border-left: var(--border-width, 3px) solid var(--brutal-black, #17130D);
         border-top: none;
     }
 }
@@ -164,7 +164,7 @@
     text-transform: uppercase;
     text-align: center;
     background-color: var(--brutal-gray-100, #F5F5F5);
-    border-bottom: 2px solid var(--brutal-black, #1A1A1A);
+    border-bottom: 2px solid var(--brutal-black, #17130D);
     padding: 0.35rem 0.2rem;
     letter-spacing: -0.3px;
 }
@@ -173,7 +173,7 @@
     padding: 0.12rem 0.4rem 0.12rem 0.1rem;
     vertical-align: middle;
     text-align: center;
-    border-bottom: 1px solid var(--brutal-gray-200, #E8E8E8);
+    border-bottom: 1px solid var(--brutal-gray-200, #E7E5E4);
     overflow: visible;
 }
 
@@ -191,7 +191,7 @@
     align-items: baseline;
     justify-content: center;
     text-align: center;
-    color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
     position: relative;
 }
 
@@ -199,7 +199,7 @@
     .horario-badge {
         padding: 0.2rem 0.35rem;
         background: #fff;
-        border: 1.5px solid var(--brutal-black, #1A1A1A);
+        border: 1.5px solid var(--brutal-black, #17130D);
         border-radius: var(--radius-sm, 4px);
         min-width: 44px;
     }
@@ -207,7 +207,7 @@
 
 .nota-sup {
     font-size: 0.62rem;
-    color: var(--brutal-purple, #9B5DE5);
+    color: var(--brutal-purple, #7C5CE0);
     font-weight: 700;
     position: relative;
     top: auto;
@@ -230,16 +230,16 @@
     padding: 0.35rem 0.75rem;
     font-size: 0.72rem;
     font-weight: 600;
-    color: var(--brutal-gray-500, #6B7280);
-    border-top: 1px solid var(--brutal-gray-200, #E8E8E8);
+    color: var(--brutal-gray-500, #57534E);
+    border-top: 1px solid var(--brutal-gray-200, #E7E5E4);
     text-align: center;
 }
 
 /* Legendas sidebar */
 .horarios-legendas {
     padding: 0.75rem;
-    background: var(--brutal-cream, #FFF8E7);
-    border-top: var(--border-width, 3px) solid var(--brutal-black, #1A1A1A);
+    background: var(--brutal-cream, #FFFBF0);
+    border-top: var(--border-width, 3px) solid var(--brutal-black, #17130D);
 }
 
 .legendas-title {
@@ -248,7 +248,7 @@
     font-size: 0.8rem;
     text-transform: uppercase;
     margin-bottom: 0.5rem;
-    color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
 }
 
 .legenda-item {
@@ -264,24 +264,24 @@
 .legenda-sigla {
     display: block;
     font-weight: 800;
-    color: var(--brutal-purple, #9B5DE5);
+    color: var(--brutal-purple, #7C5CE0);
     font-size: 0.75rem;
 }
 
 .legenda-desc {
     display: block;
-    color: var(--brutal-gray-500, #6B7280);
+    color: var(--brutal-gray-500, #57534E);
     font-size: 0.75rem;
     margin-top: 1px;
 }
 
 /* ---- Observations (collapsible, closed by default) ---- */
 .obs-box {
-    background-color: var(--brutal-cream, #FFF8E7);
-    border: var(--border-width, 3px) solid var(--brutal-black, #1A1A1A);
+    background-color: var(--brutal-cream, #FFFBF0);
+    border: var(--border-width, 3px) solid var(--brutal-black, #17130D);
     border-radius: var(--radius-md, 8px);
     overflow: hidden;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
 }
 
 .obs-header {
@@ -314,7 +314,7 @@
 .obs-body--open {
     max-height: 500px;
     padding: 0.75rem 1rem;
-    border-top: 2px solid var(--brutal-black, #1A1A1A);
+    border-top: 2px solid var(--brutal-black, #17130D);
 }
 
 .obs-item {
@@ -330,7 +330,7 @@
 
 .obs-sigla {
     display: inline-block;
-    background: var(--brutal-purple, #9B5DE5);
+    background: var(--brutal-purple, #7C5CE0);
     color: #fff;
     font-family: var(--font-display, 'Space Grotesk', sans-serif);
     font-weight: 700;
@@ -343,9 +343,9 @@
 
 /* ---- Route List Items ---- */
 .route-list-item {
-    border: 2px solid var(--brutal-black, #1A1A1A);
+    border: 2px solid var(--brutal-black, #17130D);
     margin-bottom: 6px;
-    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #17130D);
     border-radius: var(--radius-md, 8px);
     background: #fff;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -353,8 +353,8 @@
 
 .route-list-item:hover {
     transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0 0 var(--brutal-black, #1A1A1A);
-    border-color: var(--brutal-pink, #FF6B9D);
+    box-shadow: 6px 6px 0 0 var(--brutal-black, #17130D);
+    border-color: var(--brutal-pink, #F6558C);
 }
 
 /* ---- Journey Strip ---- */
@@ -363,7 +363,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
-    border: 2px solid var(--brutal-black, #1A1A1A);
+    border: 2px solid var(--brutal-black, #17130D);
     border-radius: var(--radius-md, 8px);
     background: var(--brutal-gray-100, #F5F5F5);
     font-weight: 600;
@@ -378,7 +378,7 @@
 }
 
 .journey-strip i {
-    color: var(--brutal-gray-500, #6B7280);
+    color: var(--brutal-gray-500, #57534E);
 }
 
 /* ---- Favorite Tour Tooltip ---- */
@@ -386,7 +386,7 @@
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
-    background: var(--brutal-pink, #FF6B9D);
+    background: var(--brutal-pink, #F6558C);
     color: #fff;
     padding: 0.5rem 0.75rem;
     border-radius: 6px;
@@ -394,7 +394,7 @@
     font-weight: 600;
     white-space: nowrap;
     z-index: 100;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
     display: flex;
     align-items: center;
     animation: tourFadeIn 0.3s ease;
@@ -407,7 +407,7 @@
     right: 12px;
     border-left: 6px solid transparent;
     border-right: 6px solid transparent;
-    border-bottom: 6px solid var(--brutal-pink, #FF6B9D);
+    border-bottom: 6px solid var(--brutal-pink, #F6558C);
 }
 
 @keyframes tourFadeIn {
@@ -420,12 +420,12 @@
    ============================================ */
 
 .evento-banner {
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     padding: 1rem 1.25rem;
     position: relative;
     overflow: hidden;
-    box-shadow: 5px 5px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 5px 5px 0 0 var(--brutal-black, #17130D);
 }
 
 .evento-banner-content {
@@ -443,7 +443,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 4px;
     flex-shrink: 0;
 }
@@ -493,29 +493,29 @@
 }
 
 .evento-audio iframe {
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     background: #fff;
 }
 
 .especial-regular-divider {
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     padding: 0.65rem 0.9rem;
-    background: var(--brutal-cream, #FFF8E7);
-    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+    background: var(--brutal-cream, #FFFBF0);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #17130D);
 }
 
 .especial-regular-divider .divider-text {
     font-weight: 700;
     font-size: 0.9rem;
     text-align: center;
-    color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
 }
 
 .horarios-header-evento {
     position: relative;
-    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 40%, #9B5DE5 100%);
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 40%, #7C5CE0 100%);
     color: #fff;
 }
 
@@ -532,7 +532,7 @@
 }
 
 .evento-audio-details {
-    border: 2px solid var(--brutal-black, #1A1A1A);
+    border: 2px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.65);
     padding: 0.4rem 0.55rem;
@@ -551,10 +551,10 @@
 /* Toggle Especial/Regular */
 .schedule-type-tabs {
     display: flex;
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
 }
 
 .schedule-type-tab {
@@ -573,7 +573,7 @@
 }
 
 .schedule-type-tab:first-child {
-    border-right: 3px solid var(--brutal-black, #1A1A1A);
+    border-right: 3px solid var(--brutal-black, #17130D);
 }
 
 .schedule-type-tab:hover:not(.active) {
@@ -581,13 +581,13 @@
 }
 
 .schedule-type-tab.active {
-    background: var(--brutal-pink, #FF6B9D);
+    background: var(--brutal-pink, #F6558C);
     color: #fff;
 }
 
 /* --- Tema: Carnaval --- */
 .tema-carnaval .evento-banner {
-    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 40%, #9B5DE5 100%);
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 40%, #7C5CE0 100%);
     color: #fff;
 }
 
@@ -617,7 +617,7 @@
 }
 
 .tema-carnaval .schedule-type-tab.active {
-    background: linear-gradient(135deg, #FF6B9D, #9B5DE5);
+    background: linear-gradient(135deg, #F6558C, #7C5CE0);
     color: #fff;
 }
 
@@ -630,7 +630,7 @@
 .tema-natal .evento-icon {
     background: #2d5016;
     border-color: rgba(255,255,255,0.4);
-    color: #FFE156;
+    color: #FFD02E;
 }
 
 .tema-natal .schedule-type-tab.active {
@@ -640,7 +640,7 @@
 
 /* --- Tema: Semana Santa --- */
 .tema-semana_santa .evento-banner {
-    background: linear-gradient(135deg, #9B5DE5 0%, #7B2D8E 100%);
+    background: linear-gradient(135deg, #7C5CE0 0%, #7B2D8E 100%);
     color: #fff;
 }
 
@@ -651,20 +651,20 @@
 }
 
 .tema-semana_santa .schedule-type-tab.active {
-    background: #9B5DE5;
+    background: #7C5CE0;
     color: #fff;
 }
 
 /* --- Tema: Default --- */
 .tema-default .evento-banner {
-    background: var(--brutal-cyan, #4ECDC4);
-    color: var(--brutal-black, #1A1A1A);
+    background: var(--brutal-cyan, #00B37E);
+    color: var(--brutal-black, #17130D);
 }
 
 .tema-default .evento-icon {
-    background: var(--brutal-yellow, #FFE156);
-    border-color: var(--brutal-black, #1A1A1A);
-    color: var(--brutal-black, #1A1A1A);
+    background: var(--brutal-yellow, #FFD02E);
+    border-color: var(--brutal-black, #17130D);
+    color: var(--brutal-black, #17130D);
 }
 
 /* Responsivo */
@@ -691,10 +691,10 @@
    ============================================ */
 
 .home-evento-alerta {
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #17130D);
     background: #fff;
     margin-bottom: 0.8rem;
 }
@@ -704,7 +704,7 @@
     align-items: center;
     gap: 0.45rem;
     padding: 0.45rem 0.8rem;
-    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 55%, #7C5CE0 100%);
     color: #fff;
     font-family: var(--font-display, 'Space Grotesk', sans-serif);
     font-size: 0.78rem;
@@ -717,7 +717,7 @@
     font-size: 0.92rem;
     font-weight: 500;
     line-height: 1.35;
-    color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
 }
 
 .home-evento-alerta-rotas {
@@ -747,14 +747,14 @@
     left: 0;
     right: 0;
     height: 6px;
-    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 55%, #7C5CE0 100%);
 }
 
 .home-apoio-link {
     white-space: nowrap;
-    background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 55%, #7C5CE0 100%);
     color: #fff;
-    border-color: var(--brutal-black, #1A1A1A);
+    border-color: var(--brutal-black, #17130D);
 }
 
 .home-apoio-link:hover,
@@ -763,7 +763,7 @@
 }
 
 .home-apoio-qr-wrap {
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 8px;
     background: #fff;
     overflow: visible;
@@ -808,9 +808,9 @@
 .institutional-hero {
     position: relative;
     overflow: hidden;
-    border: 3px solid var(--brutal-black, #1A1A1A);
+    border: 3px solid var(--brutal-black, #17130D);
     border-radius: 10px;
-    box-shadow: 6px 6px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 6px 6px 0 0 var(--brutal-black, #17130D);
     margin-bottom: 1rem;
     background: #fff;
 }
@@ -821,23 +821,20 @@
 }
 
 .institutional-hero-lines span:nth-child(1) {
-    background: var(--brutal-pink, #FF6B9D);
+    background: var(--brutal-pink, #F6558C);
 }
 
 .institutional-hero-lines span:nth-child(2) {
-    background: var(--brutal-yellow, #FFE156);
+    background: var(--brutal-yellow, #FFD02E);
 }
 
 .institutional-hero-lines span:nth-child(3) {
-    background: var(--brutal-cyan, #4ECDC4);
+    background: var(--brutal-cyan, #00B37E);
 }
 
 .institutional-hero-content {
-    padding: 1.2rem 1rem 1.3rem;
-    background:
-        radial-gradient(rgba(26, 26, 26, 0.08) 1px, transparent 0),
-        var(--brutal-cream, #FFF8E7);
-    background-size: 18px 18px, auto;
+    padding: 1.6rem 1.3rem 1.7rem;
+    background: var(--brutal-yellow, #FFD02E);
 }
 
 .institutional-hero h1 {
@@ -850,18 +847,21 @@
 }
 
 .institutional-hero h1 span {
-    background: #fff;
-    padding: 0 0.4rem;
-    border: 3px solid var(--brutal-black, #1A1A1A);
-    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
+    background: var(--brutal-pink, #F6558C);
+    color: #fff;
+    padding: 0 0.5rem;
+    border: 3px solid var(--brutal-black, #17130D);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #17130D);
     display: inline-block;
+    transform: rotate(-1deg);
+    margin-top: 4px;
 }
 
 .institutional-hero p {
     max-width: 860px;
     margin: 0;
     font-weight: 700;
-    color: var(--brutal-gray-500, #6B7280);
+    color: var(--brutal-gray-500, #57534E);
 }
 
 .anchor-nav {
@@ -875,11 +875,11 @@
     align-items: center;
     justify-content: center;
     padding: 0.44rem 0.78rem;
-    border: 2.5px solid var(--brutal-black, #1A1A1A);
+    border: 2.5px solid var(--brutal-black, #17130D);
     border-radius: 999px;
-    box-shadow: 3px 3px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 3px 3px 0 0 var(--brutal-black, #17130D);
     background: #fff;
-    color: var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
     font-family: var(--font-display, 'Space Grotesk', sans-serif);
     font-size: 0.8rem;
     font-weight: 700;
@@ -890,7 +890,7 @@
 }
 
 .anchor-pill:nth-child(odd) {
-    background: var(--brutal-yellow, #FFE156);
+    background: var(--brutal-yellow, #FFD02E);
 }
 
 .anchor-pill:nth-child(even) {
@@ -899,12 +899,12 @@
 
 .anchor-pill:hover {
     transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 0 var(--brutal-black, #1A1A1A);
-    color: var(--brutal-black, #1A1A1A);
+    box-shadow: 4px 4px 0 0 var(--brutal-black, #17130D);
+    color: var(--brutal-black, #17130D);
 }
 
 .bg-cream {
-    background-color: var(--brutal-cream, #FFF8E7);
+    background-color: var(--brutal-cream, #FFFBF0);
 }
 
 .bg-yellow-soft {
@@ -920,12 +920,12 @@
     display: inline-block;
     margin-bottom: 0.5rem;
     padding: 0.18rem 0.45rem;
-    border: 2px solid var(--brutal-black, #1A1A1A);
+    border: 2px solid var(--brutal-black, #17130D);
     font-family: var(--font-display, 'Space Grotesk', sans-serif);
     font-size: 0.74rem;
     font-weight: 700;
     background: #fff;
-    box-shadow: 2px 2px 0 0 var(--brutal-black, #1A1A1A);
+    box-shadow: 2px 2px 0 0 var(--brutal-black, #17130D);
 }
 
 .process-card--pink {
@@ -956,15 +956,15 @@
 .cta-vibe {
     background:
         radial-gradient(rgba(26, 26, 26, 0.08) 1px, transparent 0),
-        var(--brutal-cream, #FFF8E7);
+        var(--brutal-cream, #FFFBF0);
     background-size: 18px 18px, auto;
-    color: var(--brutal-black, #1A1A1A);
-    border: 3px solid var(--brutal-black, #1A1A1A);
-    box-shadow: 6px 6px 0 0 var(--brutal-black, #1A1A1A);
+    color: var(--brutal-black, #17130D);
+    border: 3px solid var(--brutal-black, #17130D);
+    box-shadow: 6px 6px 0 0 var(--brutal-black, #17130D);
 }
 
 .cta-vibe p {
-    color: var(--brutal-gray-500, #6B7280);
+    color: var(--brutal-gray-500, #57534E);
 }
 
 .cta-actions {

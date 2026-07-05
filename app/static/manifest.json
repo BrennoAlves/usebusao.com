@@ -4,8 +4,8 @@
   "description": "Consulte horários de ônibus atualizados e rotas em tempo real.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#FF6B9D",
+  "background_color": "#FFFBF0",
+  "theme_color": "#F6558C",
   "orientation": "portrait",
   "icons": [
     {

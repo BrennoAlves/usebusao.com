@@ -7,8 +7,18 @@
 {% block og_title %}Todas as Linhas de Ônibus | usebusao.com{% endblock %}
 {% block og_description %}Veja todas as linhas e horários de ônibus disponíveis em São João del Rei, Tiradentes e região. Atualizado!{% endblock %}
 
+{% block navbar %}
+<header class="rota-ctx-bar">
+    <div class="container rota-ctx-header">
+        <a href="/" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <span class="ctx-title">Todas as rotas</span>
+    </div>
+</header>
+<div class="rota-desktop-nav">{{ super() }}</div>
+{% endblock %}
+
 {% block breadcrumb %}
-<div class="breadcrumb-container">
+<div class="breadcrumb-container d-none d-lg-block">
     <div class="container">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="/">Início</a></li>
@@ -20,7 +30,7 @@
 
 {% block content %}
 <section class="mb-5">
-    <div class="d-flex align-items-center mb-4 gap-3">
+    <div class="d-none d-lg-flex align-items-center mb-4 gap-3">
         <h1 class="section-label section-label--white mb-0">
             <i class="bi bi-list-ol me-2"></i>Todas as Rotas
         </h1>
@@ -28,28 +38,49 @@
     </div>
 
     {% if rotas %}
-    <div class="list-group">
-        {% for rota in rotas %}
-        <a href="/rota/{{ rota.slug }}" class="list-group-item list-group-item-action route-list-item d-flex w-100 justify-content-between align-items-center">
-            <div class="d-flex align-items-center">
-                <span class="badge-route-number me-3" style="width: 60px; display: inline-block; text-align: center;">
-                    {{ rota.numero }}
-                </span>
-                <div>
-                    <strong class="fs-6 d-block text-uppercase mb-1" style="font-family: var(--font-display);">{{ rota.nome }}</strong>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge" style="background: var(--brutal-gray-100); font-size: 0.75rem;">
-                            <i class="bi bi-building me-1"></i>{{ rota.empresa.nome }}
-                        </span>
-                        {% if rota.tipo == 'intermunicipal' %}
-                        <span class="badge badge-intermunicipal">INTERMUNICIPAL</span>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
-        </a>
+    <!-- Busca -->
+    <div class="hero-search-box mb-3" style="max-width: none;">
+        <div class="input-group">
+            <span class="input-group-text bg-white border-0 ps-3">
+                <i class="bi bi-search" style="color: var(--brutal-gray-500);"></i>
+            </span>
+            <input type="search" id="filtro-rotas-texto" class="form-control border-0"
+                   placeholder="Filtrar por número ou nome…" aria-label="Filtrar rotas">
+        </div>
+    </div>
+
+    <!-- Filtro por viação -->
+    <div class="d-flex flex-wrap gap-2 mb-4" id="filtro-viacao-pills">
+        <button type="button" class="nav-pill{% if not viacao_inicial %} active{% endif %}" data-viacao="todas">Todas</button>
+        {% for grupo in rotas|groupby('empresa.nome') %}
+        {% set gslug = grupo.list[0].empresa.slug %}
+        <button type="button" class="nav-pill{% if viacao_inicial == gslug %} active{% endif %}" data-viacao="{{ gslug }}">{{ grupo.grouper|replace('Viação ', '')|replace(' Transporte', '')|replace('Viacao ', '') }}</button>
         {% endfor %}
+    </div>
+
+    <div id="rotas-lista">
+        {% for grupo in rotas|groupby('empresa.nome') %}
+        {% set slug = grupo.list[0].empresa.slug %}
+        <div class="mb-4" data-grupo-viacao="{{ slug }}">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="fw-bold text-uppercase" style="font-family: var(--font-display); letter-spacing: -0.3px;">{{ grupo.grouper }}</span>
+                <span class="small fw-bold" style="color: var(--brutal-gray-500);">{{ grupo.list|length }} rotas</span>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for rota in grupo.list %}
+                <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press rota-item"
+                   data-filtro-texto="{{ (rota.numero ~ ' ' ~ rota.nome)|lower }}">
+                    <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+                    <span class="flex-grow-1 fw-bold text-truncate">{{ rota.nome }}</span>
+                    <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <div id="rotas-lista-vazio" class="brutal-box p-4 text-center d-none">
+        <i class="bi bi-emoji-neutral me-2"></i>Nenhuma rota encontrada para esse filtro.
     </div>
     {% else %}
     <div class="brutal-box p-4 text-center">
@@ -57,29 +88,59 @@
         Nenhuma rota encontrada no sistema.
     </div>
     {% endif %}
-
-    {% if total_pages > 1 %}
-    <nav aria-label="Navegação de rotas" class="mt-4">
-        <ul class="pagination justify-content-center">
-            <li class="page-item {% if page == 1 %}disabled{% endif %}">
-                <a class="page-link" href="?page={{ page - 1 }}" tabindex="-1">Anterior</a>
-            </li>
-
-            {% for p in range(1, total_pages + 1) %}
-                {% if p == page or p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
-                    <li class="page-item {% if p == page %}active{% endif %}">
-                        <a class="page-link" href="?page={{ p }}">{{ p }}</a>
-                    </li>
-                {% elif p == page - 3 or p == page + 3 %}
-                    <li class="page-item disabled"><span class="page-link">...</span></li>
-                {% endif %}
-            {% endfor %}
-
-            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
-                <a class="page-link" href="?page={{ page + 1 }}">Próxima</a>
-            </li>
-        </ul>
-    </nav>
-    {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const textoInput = document.getElementById('filtro-rotas-texto');
+        const pills = document.querySelectorAll('#filtro-viacao-pills .nav-pill');
+        const grupos = document.querySelectorAll('#rotas-lista [data-grupo-viacao]');
+        const vazio = document.getElementById('rotas-lista-vazio');
+        let viacaoAtiva = {{ (viacao_inicial or 'todas') | tojson }};
+        // Se o slug da URL não bate com nenhuma pill (viação inativa/inexistente), volta pra "Todas".
+        if (viacaoAtiva !== 'todas' && ![...pills].some(p => p.dataset.viacao === viacaoAtiva)) {
+            viacaoAtiva = 'todas';
+            pills.forEach(p => p.classList.toggle('active', p.dataset.viacao === 'todas'));
+        }
+
+        function aplicarFiltro() {
+            const texto = (textoInput.value || '').trim().toLowerCase();
+            let algumVisivel = false;
+
+            grupos.forEach(grupo => {
+                const grupoViacao = grupo.dataset.grupoViacao;
+                const grupoAtivo = viacaoAtiva === 'todas' || grupoViacao === viacaoAtiva;
+                let algumItemVisivel = false;
+
+                grupo.querySelectorAll('.rota-item').forEach(item => {
+                    const bate = !texto || item.dataset.filtroTexto.includes(texto);
+                    const visivel = grupoAtivo && bate;
+                    item.style.display = visivel ? '' : 'none';
+                    if (visivel) algumItemVisivel = true;
+                });
+
+                grupo.style.display = algumItemVisivel ? '' : 'none';
+                if (algumItemVisivel) algumVisivel = true;
+            });
+
+            vazio.classList.toggle('d-none', algumVisivel);
+        }
+
+        textoInput.addEventListener('input', aplicarFiltro);
+
+        pills.forEach(pill => {
+            pill.addEventListener('click', function() {
+                pills.forEach(p => p.classList.remove('active'));
+                this.classList.add('active');
+                viacaoAtiva = this.dataset.viacao;
+                aplicarFiltro();
+            });
+        });
+
+        // Aplica o filtro inicial (ex.: veio de /rotas?viacao=slug)
+        aplicarFiltro();
+    });
+</script>
 {% endblock %}

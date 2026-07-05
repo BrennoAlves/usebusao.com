@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from ..database import get_db
-from ..models import Empresa, Rota
+from ..models import Rota
 from ..utils.cache import cache_1h
 
 router = APIRouter()
@@ -95,19 +95,8 @@ async def _gerar_sitemap() -> str:
                 f"        <priority>0.9</priority>\n    </url>"
             )
 
-        result = await db.execute(select(Empresa).where(Empresa.ativa == True))  # noqa: E712
-        for empresa in result.scalars().all():
-            updated = (
-                empresa.ultima_atualizacao.strftime("%Y-%m-%d")
-                if empresa.ultima_atualizacao
-                else today
-            )
-            xml.append(
-                f"\n    <url>\n        <loc>{base_url}/empresa/{empresa.slug}</loc>\n"
-                f"        <lastmod>{updated}</lastmod>\n"
-                f"        <changefreq>weekly</changefreq>\n"
-                f"        <priority>0.8</priority>\n    </url>"
-            )
+        # /empresa/{slug} foi consolidado em /rotas?viacao= (301) no redesign v2 —
+        # não entra mais no sitemap (evita URLs que só redirecionam / conteúdo duplicado).
         break
 
     xml.append("\n</urlset>")

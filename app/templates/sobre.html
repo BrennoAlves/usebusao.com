@@ -1,12 +1,22 @@
 {% extends "base.html" %}
 
-{% block title %}Sobre o usebusao.com - Projeto Comunitário{% endblock %}
-{% block meta_description %}Conheça o projeto usebusao.com, como atualizamos os horários, quais fontes públicas usamos e como a comunidade pode ajudar.{% endblock %}
-{% block og_title %}Sobre o usebusao.com{% endblock %}
-{% block og_description %}Projeto comunitário de mobilidade: missão, metodologia, fontes e transparência em um só lugar.{% endblock %}
+{% block title %}Sobre o usebusão - Projeto Comunitário{% endblock %}
+{% block meta_description %}Conheça o usebusão, projeto comunitário que reúne os horários de ônibus da região de São João del-Rei num lugar só. Feito por voluntários, sem fins lucrativos.{% endblock %}
+{% block og_title %}Sobre o usebusão{% endblock %}
+{% block og_description %}Projeto comunitário de mobilidade, feito por quem anda de busão.{% endblock %}
+
+{% block navbar %}
+<header class="rota-ctx-bar">
+    <div class="container rota-ctx-header">
+        <a href="/" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <span class="ctx-title">Sobre</span>
+    </div>
+</header>
+<div class="rota-desktop-nav">{{ super() }}</div>
+{% endblock %}
 
 {% block breadcrumb %}
-<div class="breadcrumb-container">
+<div class="breadcrumb-container d-none d-lg-block">
     <div class="container">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="/">Início</a></li>
@@ -18,177 +28,70 @@
 
 {% block content %}
 <section class="institutional-hero animate-on-scroll">
-    <div class="institutional-hero-lines" aria-hidden="true">
-        <span></span><span></span><span></span>
-    </div>
     <div class="institutional-hero-content">
-        <h1>
-            SOBRE O <span>USEBUSAO.COM</span>
-        </h1>
+        <h1>FEITO POR QUEM<br><span>ANDA DE BUSÃO</span></h1>
         <p>
-            Sabe aquela situação de abrir três sites diferentes no ponto pra descobrir se o busão já passou?
-            Então. A gente também passou por isso.
+            O usebusão é um projeto comunitário, sem fins lucrativos, que junta os horários das viações da
+            região de São João del-Rei num lugar só. Atualizados todo dia, de graça.
         </p>
     </div>
 </section>
 
-<nav class="anchor-nav mb-4 animate-on-scroll" aria-label="Seções da página Sobre">
-    <a href="#missao" class="anchor-pill">Missão</a>
-    <a href="#como-funciona" class="anchor-pill">Como Funciona</a>
-    <a href="#metodologia" class="anchor-pill">Metodologia</a>
-    <a href="#fontes" class="anchor-pill">Fontes</a>
-    <a href="#faq" class="anchor-pill">FAQ</a>
-    <a href="#contato" class="anchor-pill">Contato</a>
-</nav>
-
-<section id="missao" class="row g-4 mb-4 scroll-mt-navbar animate-on-scroll">
-    <div class="col-lg-8">
-        <div class="brutal-box p-4 h-100 bg-cream">
-            <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-                <i class="bi bi-bullseye me-2"></i>Missão
-            </h2>
-            <p class="fw-bold mb-2">
-                Colocar os horários de ônibus da região num lugar só, de um jeito que funcione no celular sem travar, sem encher de anúncio, sem precisar de PIN pra ver uma tabela.
-            </p>
-            <p class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
-                Você entra, procura a linha e vê o horário. Sem mistério, sem cadastro, sem nada.
+<section class="mb-4 mt-4 animate-on-scroll">
+    <div class="d-flex flex-column gap-3">
+        <div class="brutal-box p-4">
+            <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;">
+                <i class="bi bi-arrow-repeat me-2" style="color: var(--brutal-cyan);"></i>Como funciona
+            </div>
+            <p class="mb-0 fw-bold" style="color: var(--brutal-gray-500);">
+                Todo dia buscamos os horários direto nas fontes oficiais das viações Del Rei, Presidente, DKN e Edilson.
+                Comparamos com o que já estava no ar e, se algo muda, o site avisa. Reporte da galera entra na fila de revisão.
             </p>
         </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="brutal-box p-4 h-100 bg-yellow-soft">
-            <h2 class="h6 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-                <i class="bi bi-lightning-fill me-2"></i>O que tem aqui
-            </h2>
-            <ul class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
-                <li>Busca por linha e viação.</li>
-                <li>Tabela clara: dia útil, sábado e domingo/feriado.</li>
-                <li>Aviso quando algo mudou recentemente.</li>
-                <li>Campo pra reportar erro sem precisar de formulário de 5 páginas.</li>
-            </ul>
+        <div class="brutal-box p-4">
+            <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;">
+                <i class="bi bi-shield-check me-2" style="color: var(--brutal-purple);"></i>Privacidade
+            </div>
+            <p class="mb-0 fw-bold" style="color: var(--brutal-gray-500);">
+                Seus favoritos ficam só no seu celular. Coletamos o mínimo para o site funcionar e ficar seguro,
+                além do que você envia voluntariamente no contato.
+                <a href="/privacidade" style="color: var(--brutal-pink); text-decoration: underline;">Ver política completa</a>.
+            </p>
+        </div>
+        <div class="brutal-box p-4">
+            <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;">
+                <i class="bi bi-chat-heart-fill me-2" style="color: var(--brutal-pink);"></i>Fale com a gente
+            </div>
+            <p class="mb-3 fw-bold" style="color: var(--brutal-gray-500);">
+                Horário errado, sugestão ou só um oi. Manda um recado que a gente lê tudo.
+            </p>
+            <a href="/contato" class="btn btn-brutal-pink btn-sm">Enviar recado <i class="bi bi-arrow-right ms-1"></i></a>
         </div>
     </div>
 </section>
 
-<section id="como-funciona" class="mb-4 scroll-mt-navbar animate-on-scroll">
-    <h2 class="section-label section-label--pink mb-3">
-        <i class="bi bi-diagram-3-fill me-2"></i>Como Funciona
-    </h2>
-    <div class="row g-3">
-        <div class="col-md-6 col-xl-3">
-            <article class="brutal-box p-3 h-100 process-card process-card--pink">
-                <span class="process-step">01</span>
-                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Coleta</h3>
-                <p class="small fw-bold mb-0">O sistema vai atrás dos dados públicos das viações, sem intervenção humana.</p>
-            </article>
-        </div>
-        <div class="col-md-6 col-xl-3">
-            <article class="brutal-box p-3 h-100 process-card process-card--yellow">
-                <span class="process-step">02</span>
-                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Organização</h3>
-                <p class="small fw-bold mb-0">Arruma o formato, padroniza os horários e deixa legível sem precisar de óculos.</p>
-            </article>
-        </div>
-        <div class="col-md-6 col-xl-3">
-            <article class="brutal-box p-3 h-100 process-card process-card--cyan">
-                <span class="process-step">03</span>
-                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Comparação</h3>
-                <p class="small fw-bold mb-0">Compara com o que já estava no ar pra detectar mudanças antes de publicar.</p>
-            </article>
-        </div>
-        <div class="col-md-6 col-xl-3">
-            <article class="brutal-box p-3 h-100 process-card process-card--white">
-                <span class="process-step">04</span>
-                <h3 class="h6 fw-bold text-uppercase mb-2" style="font-family: var(--font-display);">Publicação</h3>
-                <p class="small fw-bold mb-0">Publica, marca o que mudou e o resto conta como histório de linha.</p>
-            </article>
-        </div>
-    </div>
-</section>
-
-<section id="metodologia" class="mb-4 scroll-mt-navbar animate-on-scroll">
-    <div class="brutal-box p-4">
-        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-            <i class="bi bi-journal-check me-2"></i>Como a gente atualiza
-        </h2>
-        <ul class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
-            <li>Cada viação ativa entra numa rotina de verificação periódica.</li>
-            <li>Quando chega dado novo, compara com o anterior pra ver o que mudou.</li>
-            <li>Se vier coisa estranha ou suspeita, fica em espera e não sobe sozinho.</li>
-            <li>Reporte da galera entra na fila de revisão. Não cai no vazio.</li>
-            <li>Em caso de conflito entre versões, vale o que a fonte oficial da viação disser.</li>
-        </ul>
-    </div>
-</section>
-
-<section id="fontes" class="mb-4 scroll-mt-navbar animate-on-scroll">
-    <h2 class="section-label section-label--yellow mb-3">
-        <i class="bi bi-link-45deg me-2"></i>Fontes Públicas
-    </h2>
-    <div class="row row-cols-1 row-cols-md-2 g-3">
-        <div class="col">
-            <div class="brutal-box p-3 h-100 bg-white">
-                <h3 class="h6 fw-bold mb-2" style="font-family: var(--font-display);">Viação Del Rei</h3>
-                <a href="https://viacaodelrei.com.br/linhas/" target="_blank" rel="noopener" class="small fw-bold text-break">
-                    https://viacaodelrei.com.br/linhas/
+<section class="mb-4 animate-on-scroll">
+    <div class="brutal-box brutal-box--pink p-4 home-apoio-card home-apoio-shell">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-7">
+                <h2 class="h5 fw-bold mb-3" style="font-family: var(--font-display);">
+                    <i class="bi bi-cup-straw me-2"></i>Pague uma Pepsi pros devs
+                </h2>
+                <p class="mb-3 fw-bold">
+                    Manter o site no ar custa mais de R$ 400 por ano. Se o usebusão te ajuda no dia a dia,
+                    qualquer trocado ajuda a manter tudo rodando.
+                </p>
+                <a href="https://livepix.gg/usebusao" target="_blank" rel="noopener" class="btn home-apoio-link">
+                    <i class="bi bi-heart-fill me-2"></i>Apoiar o projeto
                 </a>
             </div>
-        </div>
-        <div class="col">
-            <div class="brutal-box p-3 h-100 bg-white">
-                <h3 class="h6 fw-bold mb-2" style="font-family: var(--font-display);">DKN Transporte</h3>
-                <a href="https://dkntransporte.com.br/horarios" target="_blank" rel="noopener" class="small fw-bold text-break">
-                    https://dkntransporte.com.br/horarios
-                </a>
+            <div class="col-lg-5 d-none d-lg-block">
+                <div class="home-apoio-qr-wrap">
+                    <a href="https://livepix.gg/usebusao" target="_blank" rel="noopener" aria-label="Apoiar no LivePix">
+                        <img src="/static/img/livepix-apoio-qrcode.png" alt="QR Code para apoiar o usebusão" class="home-apoio-qr-img" loading="lazy">
+                    </a>
+                </div>
             </div>
-        </div>
-        <div class="col">
-            <div class="brutal-box p-3 h-100 bg-white">
-                <h3 class="h6 fw-bold mb-2" style="font-family: var(--font-display);">Viação Edilson</h3>
-                <a href="https://viacaoedilson.com.br/horarios.html" target="_blank" rel="noopener" class="small fw-bold text-break">
-                    https://viacaoedilson.com.br/horarios.html
-                </a>
-            </div>
-        </div>
-        <div class="col">
-            <div class="brutal-box p-3 h-100 bg-white">
-                <h3 class="h6 fw-bold mb-2" style="font-family: var(--font-display);">Viação Presidente</h3>
-                <a href="https://presidentesjdr.com.br/" target="_blank" rel="noopener" class="small fw-bold text-break">
-                    https://presidentesjdr.com.br/
-                </a>
-            </div>
-        </div>
-    </div>
-</section>
-
-<section id="faq" class="mb-4 scroll-mt-navbar animate-on-scroll">
-    <div class="brutal-box p-4 bg-cream">
-        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-            <i class="bi bi-question-circle-fill me-2"></i>Perguntas Frequentes
-        </h2>
-        <div class="faq-list">
-            <p class="fw-bold mb-2"><strong>É o site oficial das viações?</strong> Não. Somos um agregador comunitário. Sem vínculo com nenhuma empresa de ônibus.</p>
-            <p class="fw-bold mb-2"><strong>Dá pra confiar no horário?</strong> Sim, pra consulta do dia a dia. Mas se a viagem for crítica (consulta médica, entrevista de emprego...), vale confirmar também com a viação.</p>
-            <p class="fw-bold mb-0"><strong>Tá errado?</strong> Manda a gente um recado com o número da linha e o que está diferente. A gente revisa e corrige.</p>
-        </div>
-    </div>
-</section>
-
-<section id="contato" class="scroll-mt-navbar animate-on-scroll">
-    <div class="brutal-box p-4 cta-vibe">
-        <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-            <i class="bi bi-megaphone-fill me-2"></i>Fala com a Gente
-        </h2>
-        <p class="fw-bold mb-3">
-            Viu horário errado, link quebrado, texto confuso ou só quer dizer oi? Pode mandar. A gente lê tudo.
-        </p>
-        <div class="cta-actions">
-            <a href="/contato" class="btn btn-brutal-yellow cta-btn">
-                <i class="bi bi-send-fill me-1"></i>Enviar mensagem
-            </a>
-            <a href="/privacidade" class="btn btn-brutal-outline cta-btn">
-                <i class="bi bi-shield-lock me-1"></i>Privacidade
-            </a>
         </div>
     </div>
 </section>

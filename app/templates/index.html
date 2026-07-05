@@ -1,204 +1,92 @@
 {% extends "base.html" %}
+{% import "_partials.html" as ui %}
 
 {% block meta_description %}O seu guia de transporte público! Consulte, horários de ônibus, itinerários e rotas da Viação Presidente, Del Rei e muito mais. São João del Rei, Tiradentes e região.{% endblock %}
 
 {% block content %}
-<!-- Hero Section + Search -->
-<section class="hero-search text-center brutal-border">
-    <div class="container hero-content">
-        <h1 class="mb-4">
-            QUAL SEU <br>
-            <span class="hero-highlight">DESTINO?</span>
-        </h1>
+<script type="application/json" id="rotas-populares-json">{{ (rotas_populares or []) | tojson }}</script>
 
-        <div class="row justify-content-center">
-            <div class="col-md-8 col-lg-6">
-                <!-- Live Search Component -->
-                <form id="hero-search-form" action="/" method="get" class="search-form position-relative">
-                    <div class="hero-search-box">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text bg-white border-0 ps-3">
-                                <i class="bi bi-search" style="font-size: 1.3rem;"></i>
-                            </span>
-                            <input type="search"
-                                   id="hero-search-input"
-                                   class="form-control border-0 text-uppercase"
-                                   name="q"
-                                   placeholder="DIGITE A LINHA OU VIAÇÃO..."
-                                   aria-label="Buscar rota"
-                                   autocomplete="off">
-                            <button class="btn-hero" type="submit">IR</button>
-                        </div>
-                    </div>
-                    <!-- Live Suggestions Container -->
-                    <div id="suggestions-container" class="list-group position-absolute start-0 end-0 mt-2 text-start brutal-shadow brutal-border"
-                         style="z-index: 1000; display: none; background: white; max-height: 300px; overflow-y: auto; border-radius: var(--radius-md);">
-                    </div>
-                </form>
-
-                <div class="mt-3 d-flex gap-2 justify-content-center flex-wrap">
-                    <span class="city-tag">
-                        <i class="bi bi-geo-alt-fill me-1" style="color: var(--brutal-danger);"></i>São João del Rei
-                    </span>
-                    <span class="city-tag">
-                        <i class="bi bi-geo-alt-fill me-1" style="color: var(--brutal-pink);"></i>Santa Cruz
-                    </span>
-                    <span class="city-tag">
-                        <i class="bi bi-geo-alt-fill me-1" style="color: var(--brutal-success);"></i>Tiradentes
-                    </span>
-                    <span class="city-tag">
-                        <i class="bi bi-geo-alt-fill me-1" style="color: var(--brutal-yellow);"></i>Ritápolis
-                    </span>
+<!-- Linha 1: hero "sua linha de sempre" + favoritos (lado a lado em ≥768) -->
+<div class="home-hero-grid mb-4 mb-lg-5 animate-on-scroll">
+    <div class="hero-col">
+        <!-- HERO: preenchido via JS (histórico de acessos → fallback popular) -->
+        <section class="d-none" id="hero-linha-sempre-wrap">
+            <a href="#" id="hero-linha-sempre" class="hero-linha-sempre brutal-press">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="hero-linha-tag" id="hero-linha-tag">Sua linha de sempre</span>
+                    <button type="button" class="hero-linha-trocar" id="hero-linha-trocar">trocar</button>
                 </div>
-            </div>
-        </div>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="badge-route-number" style="font-size: 1.4rem;" id="hero-linha-numero"></span>
+                    <div style="min-width: 0;">
+                        <div class="hero-linha-nome" id="hero-linha-nome"></div>
+                        <div class="hero-linha-sub" id="hero-linha-sub"></div>
+                    </div>
+                </div>
+                <div class="hero-linha-next" id="hero-linha-next" style="display: none;">
+                    <div style="flex: 1;">
+                        <div class="hero-linha-next-label">Próximo sai às</div>
+                        <div class="hero-linha-next-time" id="hero-linha-time">--:--</div>
+                    </div>
+                    <span class="hero-linha-next-pill" id="hero-linha-pill"></span>
+                </div>
+                <div class="hero-linha-grid" id="hero-linha-grid" style="display: none;">
+                    <div class="hero-linha-mini">
+                        <div class="hero-linha-mini-label">Já saiu</div>
+                        <div class="fw-bold" id="hero-linha-antes">--</div>
+                    </div>
+                    <div class="hero-linha-mini">
+                        <div class="hero-linha-mini-label">Depois</div>
+                        <div class="fw-bold" id="hero-linha-depois">--</div>
+                    </div>
+                </div>
+                <div id="hero-linha-vazio" class="small fw-bold mt-2" style="display: none; color: #fff;">
+                    <i class="bi bi-moon me-1"></i><span id="hero-linha-vazio-msg">Sem horários hoje</span>
+                </div>
+            </a>
+        </section>
+
+        <!-- Busca (só no corpo em mobile; ≥768 fica no header) -->
+        <div class="d-md-none mt-3">{{ ui.search_box() }}</div>
     </div>
-</section>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const searchInput = document.getElementById('hero-search-input');
-        const suggestionsContainer = document.getElementById('suggestions-container');
-        const searchForm = document.getElementById('hero-search-form');
-        let debounceTimer;
+    <div class="fav-col">
+        <section id="favoritos-section" class="favoritos-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h2 class="mb-0" style="font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.5px;">Favoritos</h2>
+                <button type="button" id="fav-editar" class="link-btn">editar</button>
+            </div>
+            <div id="favoritos-list" class="favoritos-list"></div>
+            <p id="favoritos-empty" class="mb-0 mt-2 small fw-bold" style="color: var(--brutal-gray-500);">
+                <i class="bi bi-star me-1"></i>Favorite linhas (botão ⭐ na página da rota) para ver os próximos horários aqui, direto na Home.
+            </p>
+        </section>
+    </div>
+</div>
 
-        searchInput.addEventListener('input', function() {
-            const query = this.value.trim();
-            clearTimeout(debounceTimer);
-
-            if (query.length < 1) {
-                suggestionsContainer.style.display = 'none';
-                return;
-            }
-
-            debounceTimer = setTimeout(() => {
-                fetch(`/api/rotas/sugestoes?q=${encodeURIComponent(query)}`)
-                    .then(response => response.json())
-                    .then(data => {
-                        suggestionsContainer.innerHTML = '';
-
-                        if (data.length > 0) {
-                            data.forEach(item => {
-                                const a = document.createElement('a');
-                                a.href = `/rota/${item.slug}`;
-                                a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
-                                a.style.cssText = 'border: none; border-bottom: 1px solid var(--brutal-gray-200); padding: 0.75rem 1rem;';
-                                a.innerHTML = `
-                                    <div>
-                                        <span class="badge-route-number me-2" style="font-size: 0.8rem; padding: 0.2rem 0.5rem;">${item.numero}</span>
-                                        <strong>${item.nome}</strong>
-                                    </div>
-                                    <small style="color: var(--brutal-gray-500);">${item.empresa_nome || ''}</small>
-                                `;
-                                suggestionsContainer.appendChild(a);
-                            });
-                            suggestionsContainer.style.display = 'block';
-                        } else {
-                            suggestionsContainer.innerHTML = `
-                                <div class="list-group-item text-center py-3" style="border: none; color: var(--brutal-gray-500);">
-                                    <i class="bi bi-emoji-neutral me-1"></i> Nenhuma rota encontrada
-                                </div>
-                            `;
-                            suggestionsContainer.style.display = 'block';
-                        }
-                    })
-                    .catch(err => {
-                        console.error('Error fetching suggestions:', err);
-                        suggestionsContainer.style.display = 'none';
-                    });
-            }, 300);
-        });
-
-        // Prevent form submit — use inline results
-        searchForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const query = searchInput.value.trim();
-            if (query.length < 1) return;
-
-            fetch(`/api/rotas/sugestoes?q=${encodeURIComponent(query)}`)
-                .then(response => response.json())
-                .then(data => {
-                    suggestionsContainer.innerHTML = '';
-
-                    if (data.length > 0) {
-                        // If only one result, navigate directly
-                        if (data.length === 1) {
-                            window.location.href = `/rota/${data[0].slug}`;
-                            return;
-                        }
-
-                        data.forEach(item => {
-                            const a = document.createElement('a');
-                            a.href = `/rota/${item.slug}`;
-                            a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
-                            a.style.cssText = 'border: none; border-bottom: 1px solid var(--brutal-gray-200); padding: 0.75rem 1rem;';
-                            a.innerHTML = `
-                                <div>
-                                    <span class="badge-route-number me-2" style="font-size: 0.8rem; padding: 0.2rem 0.5rem;">${item.numero}</span>
-                                    <strong>${item.nome}</strong>
-                                </div>
-                                <small style="color: var(--brutal-gray-500);">${item.empresa_nome || ''}</small>
-                            `;
-                            suggestionsContainer.appendChild(a);
-                        });
-                    } else {
-                        suggestionsContainer.innerHTML = `
-                            <div class="list-group-item text-center py-3" style="border: none; color: var(--brutal-gray-500);">
-                                <i class="bi bi-emoji-neutral me-1"></i> Nenhuma rota encontrada para "<strong>${query}</strong>"
-                            </div>
-                        `;
-                    }
-                    suggestionsContainer.style.display = 'block';
-                });
-        });
-
-        document.addEventListener('click', function(e) {
-            if (!searchInput.contains(e.target) && !suggestionsContainer.contains(e.target)) {
-                suggestionsContainer.style.display = 'none';
-            }
-        });
-    });
-</script>
-
+<!-- Alerta de evento (pré-início ou ativo) -->
 {% if eventos_especiais_home %}
 <section class="mb-4 animate-on-scroll">
     {% for item in eventos_especiais_home %}
     {% set evento = item.evento %}
-    <div class="home-evento-alerta">
-        <div class="home-evento-alerta-header">
-            <i class="bi bi-heart-fill"></i>
-            <span>OBRIGADO PELO APOIO NOS TESTES</span>
+    <div class="rota-obs-box" style="background: #FFF4CC;">
+        <div style="font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 0.85rem; margin-bottom: 6px;">
+            <i class="bi bi-calendar-event-fill me-2"></i>{{ evento.nome }}
         </div>
-        <div class="home-evento-alerta-body">
+        <div class="fw-bold" style="font-size: 0.95rem;">
             {% if item.pre_evento %}
-            O evento <strong>{{ evento.nome }}</strong> começa em
-            <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> e vai até
-            <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
+            O evento <strong>{{ evento.nome }}</strong> começa em <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> e vai até <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
             {% else %}
-            Estamos com <strong>{{ evento.nome }}</strong> ativo de
-            <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> a
-            <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
+            Estamos com <strong>{{ evento.nome }}</strong> ativo de <strong>{{ evento.data_inicio.strftime('%d/%m/%Y') }}</strong> a <strong>{{ evento.data_fim.strftime('%d/%m/%Y') }}</strong>, com ajuste temporário de horários.
             {% endif %}
-            <span class="home-evento-alerta-rotas">
-                Rotas impactadas: <strong>{{ item.rotas_resumo_texto }}</strong>
-                ({{ item.total_rotas_impactadas }} no total).
-            </span>
+            <span class="d-block mt-1">Rotas impactadas: <strong>{{ item.rotas_resumo_texto }}</strong> ({{ item.total_rotas_impactadas }} no total).</span>
         </div>
     </div>
     {% endfor %}
 </section>
 {% endif %}
 
-<!-- Favorites Section -->
-<section id="favoritos-section" class="mb-5 d-none animate-on-scroll">
-    <h2 class="section-label section-label--yellow">
-        <i class="bi bi-star-fill me-2"></i>Meus Favoritos
-    </h2>
-    <div id="favoritos-list" class="row row-cols-1 row-cols-md-2 g-4">
-    </div>
-</section>
-
-<!-- Eventos Especiais Ativos -->
+<!-- Horários especiais ativos (condicional) -->
 {% if eventos_especiais_home %}
 {% set eventos_com_linhas = eventos_especiais_home|rejectattr('pre_evento')|list %}
 {% if eventos_com_linhas %}
@@ -206,7 +94,6 @@
     <h2 class="section-label section-label--yellow">
         <i class="bi bi-calendar-event-fill me-2"></i>Horários Especiais Ativos
     </h2>
-
     {% for item in eventos_com_linhas %}
     {% set evento = item.evento %}
     <div class="brutal-box p-3 mb-3">
@@ -219,20 +106,16 @@
                 {{ evento.data_inicio.strftime('%d/%m/%Y') }} até {{ evento.data_fim.strftime('%d/%m/%Y') }}
             </small>
         </div>
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        <div class="d-flex flex-column gap-2">
             {% for rota in item.rotas %}
-            <div class="col">
-                <a href="/rota/{{ rota.slug }}" class="card card--route h-100 text-decoration-none text-dark">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <span class="badge-route-number" style="font-size: 1rem;">{{ rota.numero }}</span>
-                            <span class="badge bg-warning border border-dark text-dark">{{ rota.horarios_count }} horários</span>
-                        </div>
-                        <h3 class="h6 fw-bold mt-2 mb-1" style="font-family: var(--font-display);">{{ rota.nome }}</h3>
-                        <small style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</small>
-                    </div>
-                </a>
-            </div>
+            <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
+                <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="fw-bold text-truncate">{{ rota.nome }}</div>
+                    <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
+                </div>
+                <span class="badge bg-warning border border-dark text-dark">{{ rota.horarios_count }} horários</span>
+            </a>
             {% endfor %}
         </div>
     </div>
@@ -241,180 +124,72 @@
 {% endif %}
 {% endif %}
 
-<!-- Popular Routes Section -->
+<!-- Linhas populares -->
 {% if rotas_populares %}
-<section class="mb-5 animate-on-scroll">
-    <h2 class="section-label section-label--pink">
-        <i class="bi bi-graph-up me-2"></i>Rotas Populares
-    </h2>
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+<section class="mb-4 mb-lg-5 animate-on-scroll">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="mb-0" style="font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.5px;">Linhas populares</h2>
+        <a href="/rotas" class="link-btn">ver todas</a>
+    </div>
+    <div class="populares-list">
         {% for rota in rotas_populares %}
-        <div class="col">
-            <a href="/rota/{{ rota.slug }}" class="card card--route h-100 text-decoration-none text-dark">
-                <div class="card-body text-center d-flex flex-column justify-content-center align-items-center">
-                    <span class="badge-route-number fs-4 mb-3">{{ rota.numero }}</span>
-                    <h3 class="card-title h6 fw-bold mb-2 w-100 text-wrap" style="font-family: var(--font-display);">{{ rota.nome }}</h3>
-                    {% if rota.intermunicipal %}
-                    <span class="badge badge-intermunicipal">INTERMUNICIPAL</span>
-                    {% endif %}
-                </div>
-            </a>
-        </div>
-        {% endfor %}
-    </div>
-    <div class="text-center mt-4">
-        <a href="/rotas" class="btn btn-brutal-outline">
-            <i class="bi bi-list-ol me-2"></i>Ver todas as rotas
+        <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
+            <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+            <div class="flex-grow-1" style="min-width: 0;">
+                <div class="fw-bold text-truncate">{{ rota.nome }}</div>
+                <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
+            </div>
+            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
         </a>
+        {% endfor %}
     </div>
 </section>
 {% endif %}
 
-<!-- Companies Section -->
-<section id="empresas-section" class="mb-5 animate-on-scroll">
-    <h2 class="section-label section-label--white">
-        <i class="bi bi-building me-2"></i>Busque por viação
-    </h2>
-
-    {% if empresas %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+<!-- Viações (só ≥768) -->
+{% if empresas %}
+<section class="mb-4 mb-lg-5 animate-on-scroll d-none d-md-block">
+    <h2 class="mb-3" style="font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.5px;">Viações</h2>
+    <div class="viacoes-grid">
         {% for empresa in empresas %}
-        <div class="col">
-            <div class="card h-100">
-                <div class="card-body">
-                    <h3 class="card-title h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display); letter-spacing: -0.5px;">
-                        <a href="/empresa/{{ empresa.slug }}" class="stretched-link text-decoration-none text-dark">
-                            {{ empresa.nome }}
-                        </a>
-                    </h3>
-                    <div class="d-flex align-items-center">
-                         <span class="badge bg-warning">
-                            <i class="bi bi-signpost-2 me-1"></i>{{ empresa.rotas_count }} rotas
-                         </span>
-                    </div>
-                </div>
-                <div class="card-footer bg-transparent border-top-0 pt-0 pb-3">
-                    <small class="fw-bold" style="color: var(--brutal-gray-500);">
-                        {% if empresa.ultima_atualizacao %}
-                        <i class="bi bi-clock me-1"></i>{{ empresa.ultima_atualizacao.strftime('%d/%m/%Y') }}
-                        {% else %}
-                        <i class="bi bi-hourglass me-1"></i>Aguardando dados
-                        {% endif %}
-                    </small>
-                </div>
+        <a href="/rotas?viacao={{ empresa.slug }}" class="viacao-card brutal-press">
+            <div style="font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; text-transform: uppercase; letter-spacing: -0.3px; margin-bottom: 8px;">{{ empresa.nome }}</div>
+            <div class="d-flex justify-content-between align-items-center small fw-bold" style="color: var(--brutal-gray-500);">
+                <span>{{ empresa.rotas_count }} rotas</span>
+                {% if empresa.ultima_atualizacao %}
+                <span><i class="bi bi-clock me-1"></i>{{ empresa.ultima_atualizacao.strftime('%d/%m') }}</span>
+                {% endif %}
             </div>
-        </div>
-        {% endfor %}
-    </div>
-    {% else %}
-    <div class="brutal-box p-3">
-        <i class="bi bi-info-circle-fill me-2"></i>
-        Nenhuma empresa cadastrada ainda.
-    </div>
-    {% endif %}
-</section>
-
-<!-- Recent Changes Section -->
-{% if mudancas_recentes %}
-<section class="mb-5 animate-on-scroll">
-    <h2 class="section-label section-label--yellow">
-        <i class="bi bi-bell me-2"></i>Mudanças Recentes
-    </h2>
-    <div class="list-group">
-        {% for mudanca in mudancas_recentes[:5] %}
-        <a href="{% if mudanca.rota %}/rota/{{ mudanca.rota.slug }}{% else %}#{% endif %}"
-           class="list-group-item list-group-item-action route-list-item d-flex w-100 justify-content-between align-items-center">
-            <div class="d-flex align-items-center">
-                <span class="badge
-                    {% if mudanca.tipo == 'adicao' %}bg-success
-                    {% elif mudanca.tipo == 'remocao' %}bg-danger
-                    {% elif mudanca.tipo == 'alteracao_horario' %}bg-info
-                    {% else %}bg-warning{% endif %} me-3 fs-6 p-2">
-                    {% if mudanca.tipo == 'adicao' %}<i class="bi bi-plus-lg"></i>
-                    {% elif mudanca.tipo == 'remocao' %}<i class="bi bi-trash"></i>
-                    {% elif mudanca.tipo == 'alteracao_horario' %}<i class="bi bi-arrow-left-right"></i>
-                    {% else %}<i class="bi bi-pencil"></i>{% endif %}
-                </span>
-                <div>
-                    {% if mudanca.rota %}
-                        <strong class="fs-6 d-block">ROTA {{ mudanca.rota.numero }}</strong>
-                        <span class="small fw-bold" style="color: var(--brutal-gray-500);">{{ mudanca.rota.nome }}</span>
-                    {% else %}
-                        <strong class="fs-6 d-block" style="color: var(--brutal-danger);">Rota Indisponível</strong>
-                        <span class="small fw-bold" style="color: var(--brutal-gray-500);">ID: {{ mudanca.rota_id }}</span>
-                    {% endif %}
-                    <div class="mt-1" style="color: var(--brutal-black);">{{ mudanca.detalhes or mudanca.tipo }}</div>
-                </div>
-            </div>
-            <small class="fw-bold bg-white border border-2 border-dark px-2 py-1 ms-2" style="border-radius: var(--radius-sm); box-shadow: 2px 2px 0 0 var(--brutal-black);">{{ mudanca.data.strftime('%d/%m') }}</small>
         </a>
         {% endfor %}
     </div>
 </section>
 {% endif %}
 
-<!-- Community & Legal Notices -->
-<section class="mt-5 mb-4 animate-on-scroll">
-    <div class="row g-4">
-        <div class="col-md-6">
-            <div class="brutal-box p-4 h-100">
-                <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);"><i class="bi bi-people-fill me-2"></i>Projeto Comunitário</h2>
-                <p class="small mb-0 fw-bold" style="color: var(--brutal-gray-500);">
-                    O <strong style="color: var(--brutal-black);">usebusao.com</strong> é uma iniciativa sem fins lucrativos criada para incentivar o uso do transporte público na região.
-                    <br><br>
-                    Quer ajudar, dar uma sugestão ou mandar um recado? <a href="/contato" style="color: var(--brutal-primary); text-decoration: underline;">Entre em contato conosco</a>.
-                </p>
+<!-- Comunidade + Apoio -->
+<section class="mb-4 animate-on-scroll">
+    <div class="home-comunidade-grid">
+        <div class="brutal-box p-4">
+            <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;"><i class="bi bi-people-fill me-2"></i>Projeto comunitário</div>
+            <p class="mb-3 fw-bold" style="color: var(--brutal-gray-500);">O usebusão é feito por voluntários, sem fins lucrativos. Achou um horário errado ou quer ajudar?</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/sobre" class="btn btn-brutal-yellow btn-sm">Sobre o projeto</a>
+                <a href="/contato" class="btn btn-brutal-outline btn-sm">Contato</a>
             </div>
         </div>
-        <div class="col-md-6">
-            <div class="brutal-box p-4 h-100">
-                <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);"><i class="bi bi-shield-lock-fill me-2"></i>Privacidade & Anúncios</h2>
-                <p class="small mb-2 fw-bold" style="color: var(--brutal-gray-500);">
-                    Coletamos apenas dados mínimos para operação e segurança do serviço, além de dados que você envia voluntariamente no contato.
-                    Favoritos continuam salvos localmente no seu navegador.
-                </p>
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    <a href="/privacidade" class="btn btn-brutal-outline btn-sm">Política de Privacidade</a>
-                    <a href="/privacidade#termos" class="btn btn-brutal-outline btn-sm">Termos de Uso</a>
-                    <a href="/sobre#metodologia" class="btn btn-brutal-outline btn-sm">Metodologia</a>
-                    <a href="/sobre#fontes" class="btn btn-brutal-outline btn-sm">Fontes</a>
+        <div class="brutal-box brutal-box--pink p-4 home-apoio-card">
+            <div class="row g-3 align-items-center">
+                <div class="col-8">
+                    <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;"><i class="bi bi-cup-straw me-2"></i>Pague uma Pepsi pros devs</div>
+                    <p class="mb-3 fw-bold" style="font-size: 0.9rem;">Manter o site no ar custa mais de R$ 400 por ano. Qualquer trocado ajuda a manter tudo rodando.</p>
+                    <a href="https://livepix.gg/usebusao" target="_blank" rel="noopener" class="btn home-apoio-link btn-sm"><i class="bi bi-heart-fill me-2"></i>Apoiar o projeto</a>
                 </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Apoio ao Projeto -->
-<section class="mt-4 mb-4 animate-on-scroll">
-    <div class="brutal-box p-4 home-apoio-card home-apoio-shell">
-        <div class="row g-4 align-items-center">
-            <div class="col-lg-7">
-                <h2 class="h5 fw-bold text-uppercase mb-3" style="font-family: var(--font-display);">
-                    <i class="bi bi-cup-straw me-2"></i>Projeto Voluntário
-                </h2>
-                <p class="mb-2 fw-bold" style="color: var(--brutal-black);">
-                    Somos um projeto voluntário. Manter o site no ar custa mais de R$ 400/ano entre servidor e domínio, sem contar mão de obra.
-                    Se o usebusao.com te ajuda no dia a dia e você quiser comprar uma Pepsi para os devs, use o QR Code ao lado. 
-                </p>
-                <p class="small mb-3 fw-bold" style="color: var(--brutal-gray-500);">
-                    Seu apoio + os anúncios do site ajudam a manter tudo funcionando e os horários atualizados.
-                </p>
-                <a href="https://livepix.gg/usebusao"
-                   target="_blank"
-                   rel="noopener"
-                   class="btn home-apoio-link">
-                    <i class="bi bi-heart-fill me-2"></i>Doar
-                </a>
-            </div>
-            <div class="col-lg-5">
-                <div class="home-apoio-qr-wrap">
-                    <a href="https://livepix.gg/usebusao" target="_blank" rel="noopener" aria-label="Abrir apoio do usebusao no LivePix">
-                        <img
-                            src="/static/img/livepix-apoio-qrcode.png"
-                            alt="QR Code para apoiar o projeto usebusao.com"
-                            class="home-apoio-qr-img"
-                            loading="lazy">
-                    </a>
+                <div class="col-4">
+                    <div class="home-apoio-qr-wrap">
+                        <a href="https://livepix.gg/usebusao" target="_blank" rel="noopener" aria-label="Apoiar no LivePix">
+                            <img src="/static/img/livepix-apoio-qrcode.png" alt="QR Code para apoiar o usebusão" class="home-apoio-qr-img" loading="lazy">
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -426,6 +201,111 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         Favoritos.renderFavoritosHome();
+        renderHeroLinhaSempre();
+
+        const editBtn = document.getElementById('fav-editar');
+        if (editBtn) editBtn.addEventListener('click', () => Favoritos.toggleEditFavoritos());
+
+        // "trocar": ligado UMA vez (fora do render, que roda várias vezes)
+        const trocar = document.getElementById('hero-linha-trocar');
+        if (trocar) trocar.addEventListener('click', function(e) { e.preventDefault(); abrirSeletorLinha(); });
     });
+
+    function renderHeroLinhaSempre(excluded) {
+        excluded = excluded || new Set();
+        const wrap = document.getElementById('hero-linha-sempre-wrap');
+        if (!wrap) return;
+
+        let linha = AcessoRotas.escolhidaOuMaisAcessada();
+        let tag = AcessoRotas.getFixada() ? 'Sua linha de sempre' : (AcessoRotas.maisAcessada() ? 'Sua linha de sempre' : 'Linha mais popular');
+
+        // Se a escolhida já foi tentada e não existe mais, cai no fallback popular.
+        if (linha && excluded.has(linha.rotaId)) linha = null;
+
+        if (!linha) {
+            const raw = document.getElementById('rotas-populares-json');
+            const populares = raw ? JSON.parse(raw.textContent || '[]') : [];
+            // Pula rotas já tentadas (evita loop quando a popular tb foi removida).
+            const p = populares.find(x => !excluded.has(x.id));
+            if (!p) { wrap.classList.add('d-none'); return; }
+            linha = { rotaId: p.id, rotaSlug: p.slug, rotaNumero: p.numero, rotaNome: p.nome, empresaSlug: p.empresa_slug, empresaNome: p.empresa_nome };
+            tag = 'Linha mais popular';
+        }
+
+        document.getElementById('hero-linha-tag').textContent = tag;
+        document.getElementById('hero-linha-numero').textContent = linha.rotaNumero;
+        document.getElementById('hero-linha-nome').textContent = linha.rotaNome;
+        document.getElementById('hero-linha-sub').textContent = linha.rotaOrigem
+            ? `Saída do ${linha.rotaOrigem} · ${linha.empresaNome || ''}`
+            : (linha.empresaNome || '');
+        document.getElementById('hero-linha-sempre').href = `/rota/${linha.rotaSlug || linha.rotaId}`;
+        wrap.classList.remove('d-none');
+
+        Favoritos.fetchProximosHorarios(linha.rotaId).then(data => {
+            // Linha escolhida foi removida/renomeada: limpa, marca como tentada e reescolhe
+            if (data && data.gone) {
+                AcessoRotas.remover(linha.rotaId);
+                excluded.add(linha.rotaId);
+                wrap.classList.add('d-none');
+                renderHeroLinhaSempre(excluded);
+                return;
+            }
+            if (!data || !data.proximos || data.proximos.length === 0) {
+                document.getElementById('hero-linha-vazio-msg').textContent = data?.mensagem || 'Sem horários hoje';
+                document.getElementById('hero-linha-vazio').style.display = 'block';
+                return;
+            }
+            const p0 = data.proximos[0];
+            document.getElementById('hero-linha-time').textContent = p0.hora;
+            // Se o próximo é em outro dia, o pill mostra o dia (ex.: "amanhã") no lugar de "em X min".
+            document.getElementById('hero-linha-pill').textContent = p0.dia_label ? p0.dia_label : `em ${Favoritos.formatMinutos(p0.minutos_restantes)}`;
+            document.getElementById('hero-linha-next').style.display = 'flex';
+            document.getElementById('hero-linha-antes').innerHTML = p0.anterior
+                ? `${p0.anterior} <span class="mini-sub">há ${Favoritos.formatMinutos(p0.anterior_minutos)}</span>`
+                : '—';
+            document.getElementById('hero-linha-depois').textContent = (p0.depois && p0.depois.length) ? p0.depois.join('  ') : '—';
+            document.getElementById('hero-linha-grid').style.display = 'grid';
+        });
+    }
+
+    function abrirSeletorLinha() {
+        const favs = Favoritos.getAll();
+        const raw = document.getElementById('rotas-populares-json');
+        const populares = raw ? JSON.parse(raw.textContent || '[]').map(p => ({
+            rotaId: p.id, rotaSlug: p.slug, rotaNumero: p.numero, rotaNome: p.nome, empresaSlug: p.empresa_slug, empresaNome: p.empresa_nome
+        })) : [];
+        const seen = new Set();
+        const opcoes = [];
+        favs.concat(populares).forEach(o => {
+            if (o && o.rotaId && !seen.has(o.rotaId)) { seen.add(o.rotaId); opcoes.push(o); }
+        });
+        const overlay = document.getElementById('seletor-linha-overlay');
+        const lista = document.getElementById('seletor-linha-lista');
+        lista.innerHTML = '';
+        opcoes.forEach(o => {
+            const b = document.createElement('button');
+            b.className = 'linha-row linha-row--popular brutal-press w-100';
+            b.style.border = '2.5px solid var(--brutal-black)';
+            b.innerHTML = `<span class="linha-badge" style="background:${corLinha(o.rotaNumero)};">${o.rotaNumero}</span><div class="flex-grow-1 text-start" style="min-width:0;"><div class="fw-bold text-truncate">${o.rotaNome}</div><div class="small" style="color:var(--brutal-gray-500);">${o.empresaNome || ''}</div></div>`;
+            b.addEventListener('click', () => {
+                AcessoRotas.fixar(o);
+                overlay.classList.remove('open');
+                renderHeroLinhaSempre();
+            });
+            lista.appendChild(b);
+        });
+        overlay.classList.add('open');
+    }
 </script>
+
+<!-- Overlay do seletor "trocar" -->
+<div id="seletor-linha-overlay" class="seletor-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="seletor-modal brutal-box">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h3 class="mb-0" style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">Trocar linha de sempre</h3>
+            <button type="button" class="ctx-icon-btn" style="width:36px;height:36px;" onclick="document.getElementById('seletor-linha-overlay').classList.remove('open')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div id="seletor-linha-lista" class="d-flex flex-column gap-2"></div>
+    </div>
+</div>
 {% endblock %}

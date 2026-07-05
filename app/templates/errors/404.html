@@ -7,30 +7,36 @@
     <title>Linha 404 - O Mistério - usebusao.com</title>
     <style>
         /* CSS mínimo inline: a página fica leve mesmo se o CSS do jogo não carregar
-           (scanners/bots recebem só este shell, sem baixar os estáticos do jogo). */
-        :root { --ink: #1A1A1A; --pink: #FF6B9D; --cream: #FFF8E7; }
+           (scanners/bots recebem só este shell, sem baixar os estáticos do jogo).
+           Segue o novo design system (neobrutalismo, paleta creme/tinta/rosa/amarelo). */
+        :root { --ink: #17130D; --pink: #F6558C; --yellow: #FFD02E; --cream: #FFFBF0; --gray: #57534E; }
         * { box-sizing: border-box; }
         body {
-            margin: 0; padding: 1.5rem 1rem; background: var(--cream); color: var(--ink);
+            margin: 0; padding: 2rem 1rem; background: var(--cream); color: var(--ink);
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         }
         .nf {
-            max-width: 800px; margin: 0 auto; background: #fff;
+            max-width: 620px; margin: 0 auto; background: #fff;
+            border: 3px solid var(--ink); box-shadow: 6px 6px 0 0 var(--ink);
+            border-radius: 16px; padding: 2rem 1.5rem; text-align: center;
+        }
+        .nf-404 {
+            display: inline-block; font-size: 2.6rem; font-weight: 800; letter-spacing: -2px;
+            color: #fff; background: var(--pink); padding: 0.1rem 1rem;
             border: 3px solid var(--ink); box-shadow: 5px 5px 0 0 var(--ink);
-            border-radius: 8px; overflow: hidden;
+            border-radius: 12px; transform: rotate(-2deg); margin-bottom: 1.2rem;
         }
-        .nf h1 {
-            margin: 0; padding: 0.6rem 0.9rem; font-size: 1rem; text-transform: uppercase;
-            color: #fff; background: linear-gradient(135deg, #FFE156 0%, #FF6B9D 55%, #9B5DE5 100%);
+        .nf h1 { margin: 0 0 0.6rem; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; }
+        .nf p { margin: 0 0 1.2rem; font-weight: 600; color: var(--gray); }
+        .nf-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+        .btn-primary, .btn-outline {
+            display: inline-block; font-weight: 700; text-decoration: none;
+            padding: 0.6rem 1.2rem; border: 3px solid var(--ink);
+            box-shadow: 4px 4px 0 0 var(--ink); border-radius: 999px; color: var(--ink);
         }
-        .nf .body { padding: 0.9rem; }
-        .nf p { margin: 0.3rem 0 0.8rem; font-weight: 700; }
-        .home {
-            display: inline-block; background: var(--pink); color: #fff; font-weight: 700;
-            text-decoration: none; padding: 0.55rem 1rem;
-            border: 3px solid var(--ink); box-shadow: 4px 4px 0 0 var(--ink);
-        }
-        .note { font-weight: 600; color: #6B7280; margin-top: 0.8rem; }
+        .btn-primary { background: var(--pink); color: #fff; }
+        .btn-outline { background: #fff; }
+        .note { font-weight: 600; color: var(--gray); margin: 1.4rem 0 0 !important; font-size: 0.9rem; }
         /* O jogo só aparece quando há JavaScript (bots não chegam aqui). */
         #terminal { display: none; }
     </style>
@@ -38,12 +44,14 @@
 </head>
 <body>
     <div class="nf">
-        <h1>Página não encontrada</h1>
-        <div class="body">
-            <p>Opa, essa página não está por aqui (ou mudou de lugar).</p>
-            <a class="home" href="/">← Voltar para o início</a>
-            <p class="note">Se quiser, abaixo tem uma gracinha de 404 pra brincar.</p>
+        <div class="nf-404">404</div>
+        <h1>Essa linha não existe (ou mudou de itinerário)</h1>
+        <p>A página que você procurou não está por aqui. Pode ter sido renomeada, removida ou o link está velho.</p>
+        <div class="nf-actions">
+            <a class="btn-primary" href="/">Voltar para o início</a>
+            <a class="btn-outline" href="/rotas">Ver todas as rotas</a>
         </div>
+        <p class="note">Ou brinca com a gracinha de 404 aqui embaixo 👇</p>
     </div>
 
     <div id="terminal" class="terminal-window">

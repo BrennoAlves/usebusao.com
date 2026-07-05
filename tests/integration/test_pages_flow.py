@@ -272,7 +272,7 @@ async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_sessi
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_session):
-    """Páginas /empresa/{slug} e /rotas devem renderizar com dados."""
+    """A lista /rotas (com e sem filtro por viação) deve renderizar com dados."""
     empresa = await make_empresa(
         integration_db_session, nome="Empresa Pública", slug="empresa-publica"
     )
@@ -290,9 +290,9 @@ async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_se
         observacao="Saída Centro",
     )
 
-    page_empresa = await app_client.get(f"/empresa/{empresa.slug}")
-    assert page_empresa.status_code == 200
-    assert "Linha Pública" in page_empresa.text
+    page_filtrada = await app_client.get(f"/rotas?viacao={empresa.slug}")
+    assert page_filtrada.status_code == 200
+    assert "Linha Pública" in page_filtrada.text
 
     page_rotas = await app_client.get("/rotas")
     assert page_rotas.status_code == 200
@@ -301,12 +301,8 @@ async def test_empresa_e_rotas_publicas_renderizam(app_client, integration_db_se
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_session):
-    """Links gerados na página /empresa/{slug} devem usar o slug da rota, não o ID numérico.
-
-    Esse teste valida a correção do Bug #1: o dicionário rotas_data em empresa_page
-    precisa incluir o campo 'slug' para o template empresa.html gerar links corretos.
-    """
+async def test_empresa_redireciona_para_rotas_filtradas(app_client, integration_db_session):
+    """No redesign v2, /empresa/{slug} foi consolidada em /rotas?viacao={slug} (301)."""
     empresa = await make_empresa(
         integration_db_session, nome="Empresa Slug Test", slug="empresa-slug-test"
     )
@@ -318,11 +314,14 @@ async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_sessio
     )
     await make_horario(integration_db_session, rota_id=rota.id, hora=time(9, 0))
 
-    resp = await app_client.get(f"/empresa/{empresa.slug}")
-    assert resp.status_code == 200
+    resp = await app_client.get(f"/empresa/{empresa.slug}", follow_redirects=False)
+    assert resp.status_code == 301
+    assert resp.headers["location"] == f"/rotas?viacao={empresa.slug}"
 
-    # O link deve conter o slug da rota, não um número puro em /rota/{id}
-    assert f"/rota/{rota.slug}" in resp.text
+    # Seguindo o redirect, a lista de rotas mostra a rota da viação com link por slug.
+    destino = await app_client.get(resp.headers["location"])
+    assert destino.status_code == 200
+    assert f"/rota/{rota.slug}" in destino.text
     # Garante que o ID numérico não está sendo usado como href
     assert f'/rota/{rota.id}"' not in resp.text
 
@@ -332,7 +331,7 @@ async def test_empresa_links_de_rota_usam_slug(app_client, integration_db_sessio
 async def test_paginas_institucionais_renderizam(app_client):
     """Páginas institucionais consolidadas devem responder 200 e exibir seções-chave."""
     checks = {
-        "/sobre": "SOBRE O",
+        "/sobre": "ANDA DE BUSÃO",
         "/privacidade": "PRIVACIDADE",
     }
 
@@ -347,8 +346,8 @@ async def test_paginas_institucionais_renderizam(app_client):
 async def test_rotas_institucionais_antigas_redirecionam_para_ancoras(app_client):
     """Rotas antigas devem redirecionar com 301 para âncoras nas páginas consolidadas."""
     checks = {
-        "/metodologia": "/sobre#metodologia",
-        "/fontes": "/sobre#fontes",
+        "/metodologia": "/sobre",
+        "/fontes": "/sobre",
         "/termos": "/privacidade#termos",
     }
 

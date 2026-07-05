@@ -1,132 +1,241 @@
 {% extends "base.html" %}
+{% import "_partials.html" as ui %}
 
 {% block title %}Horário de Ônibus {{ rota.numero }} {{ rota.nome }} - {{ empresa.nome }} | USEBUSAO.COM{% endblock %}
-
 {% block meta_description %}Confira o horário de ônibus da linha {{ rota.numero }} - {{ rota.nome }} ({{ empresa.nome }}). Itinerário completo, paradas, ida e volta em São João del Rei e região. Atualizado!{% endblock %}
-
 {% block og_title %}Horário Rota {{ rota.numero }} - {{ rota.nome }} | usebusao.com{% endblock %}
 {% block og_description %}Veja os horários atualizados da linha {{ rota.numero }} {{ rota.nome }} ({{ empresa.nome }}). Dias úteis, sábados e domingos.{% endblock %}
 
+{% set cor_badge = cor_linha(rota.numero) %}
+{% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "")|replace("Saída ", "") %}
+{% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "")|replace("Saída ", "") %}
+{% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
+{% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
+
+{# Atributos do botão de favoritar (repetidos no header mobile e desktop) #}
+{% set fav_attrs %}data-rota-id="{{ rota.id }}" data-rota-slug="{{ rota.slug }}" data-rota-numero="{{ rota.numero }}" data-rota-nome="{{ rota.nome }}" data-rota-origem="{{ rota.origem or '' }}" data-empresa-slug="{{ empresa.slug }}" data-empresa-nome="{{ empresa.nome }}"{% endset %}
+
+{% block navbar %}
+<!-- Header contextual (mobile/tablet) -->
+<header class="rota-ctx-bar">
+    <div class="container rota-ctx-header">
+        <a href="/rotas?viacao={{ empresa.slug }}" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <span class="ctx-title d-md-none">Linha {{ rota.numero }}</span>
+        <div class="d-none d-md-block flex-grow-1 position-relative">{{ ui.search_box(button=false) }}</div>
+        <span class="ms-auto d-flex gap-2">
+            <button class="ctx-icon-btn ctx-icon-btn--yellow brutal-press js-fav-btn" {{ fav_attrs }} aria-label="Favoritar"><i class="bi bi-star js-fav-icon"></i></button>
+            <button class="ctx-icon-btn ctx-icon-btn--report brutal-press" data-bs-toggle="modal" data-bs-target="#reportModal" aria-label="Reportar erro"><i class="bi bi-flag-fill"></i></button>
+        </span>
+    </div>
+</header>
+<!-- Header padrão (desktop) -->
+<div class="rota-desktop-nav">{{ super() }}</div>
+{% endblock %}
+
 {% block breadcrumb %}
-<div class="breadcrumb-container">
+<div class="breadcrumb-container d-none d-lg-block">
     <div class="container">
         <ol class="breadcrumb mb-0">
             <li class="breadcrumb-item"><a href="/">Início</a></li>
-            <li class="breadcrumb-item"><a href="/empresa/{{ empresa.slug }}">{{ empresa.nome }}</a></li>
-            <li class="breadcrumb-item active" aria-current="page">{{ rota.numero }}</li>
+            <li class="breadcrumb-item"><a href="/rotas?viacao={{ empresa.slug }}">{{ empresa.nome }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Linha {{ rota.numero }}</li>
         </ol>
     </div>
 </div>
 {% endblock %}
 
 {% block content %}
-<!-- Route Header -->
-<div class="d-flex justify-content-between align-items-start mb-3">
-    <div class="flex-grow-1">
-        <h1 class="mb-2 d-flex align-items-center gap-2" style="font-family: var(--font-display); font-size: 0;">
-            <span class="badge-route-number" style="font-size: 1.4rem;">{{ rota.numero }}</span>
-            {% if rota.origem and rota.destino %}
-            <span class="journey-strip" style="font-size: 0.82rem;">
-                {{ rota.origem }} <i class="bi bi-arrow-left-right mx-1"></i> {{ rota.destino }}
-            </span>
-            {% endif %}
-        </h1>
-
-        {% if rota.descricao %}
-        <p class="small mb-2" style="color: var(--brutal-gray-500);">
-            <i class="bi bi-signpost-2 me-1"></i>
-            <em>{{ rota.descricao }}</em>
-        </p>
-        {% endif %}
-
-        {% if rota.tipo %}
-        <span class="badge badge-intermunicipal mb-2">{{ rota.tipo|upper }}</span>
-        {% endif %}
+<!-- Título da rota -->
+<div class="d-flex align-items-center gap-3 mb-4">
+    <span class="badge-route-number badge-route-number--lg" style="font-size: 1.9rem; background: {{ cor_badge }}; color: #fff;">{{ rota.numero }}</span>
+    <div class="flex-grow-1" style="min-width: 0;">
+        <h1 class="mb-1" style="font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -1px;">{{ rota.nome }}</h1>
+        <div class="small fw-bold" style="color: var(--brutal-gray-500);">
+            {{ empresa.nome }}{% if rota.tipo %} · {{ rota.tipo }}{% endif %}{% if rota.origem and rota.destino %} · {{ rota.origem }} <i class="bi bi-arrow-left-right mx-1"></i> {{ rota.destino }}{% endif %}
+        </div>
     </div>
-
-    <div class="d-flex flex-column flex-sm-row gap-2 flex-shrink-0 ms-2">
-        <div class="position-relative">
-            <button class="btn btn-brutal-yellow" id="btn-favorito"
-                    data-rota-id="{{ rota.id }}"
-                    data-rota-slug="{{ rota.slug }}"
-                    data-rota-numero="{{ rota.numero }}"
-                    data-rota-nome="{{ rota.nome }}"
-                    data-empresa-slug="{{ empresa.slug }}"
-                    data-empresa-nome="{{ empresa.nome }}"
-                    style="padding: 0.5rem 0.75rem;">
-                <i class="bi bi-star" id="favorito-icon"></i>
-                <span class="d-none d-sm-inline" id="favorito-text">Favoritar</span>
-            </button>
-            <div id="fav-tour" class="fav-tour-balloon d-none">
-                Favorite para ver os próximos horários!
-            </div>
-        </div>
-
-        <div class="position-relative">
-            <button class="btn btn-brutal-outline" data-bs-toggle="modal" data-bs-target="#reportModal"
-                    style="padding: 0.5rem 0.75rem; color: var(--brutal-danger);">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                <span class="d-none d-sm-inline">Reportar</span>
-            </button>
-            <div id="report-tour" class="fav-tour-balloon d-none">
-                Horário errado? Reporte aqui!
-            </div>
-        </div>
+    <!-- Botões (desktop) -->
+    <div class="d-none d-lg-flex gap-2">
+        <button class="btn btn-brutal-yellow js-fav-btn" {{ fav_attrs }}>
+            <i class="bi bi-star js-fav-icon"></i> <span class="js-fav-text">Favoritar</span>
+        </button>
+        <button class="btn btn-brutal-outline" data-bs-toggle="modal" data-bs-target="#reportModal" style="color: var(--brutal-danger);">
+            <i class="bi bi-flag-fill"></i> Reportar
+        </button>
     </div>
 </div>
 
 {% set obs_gerais = observacoes_lista|rejectattr('sigla')|list %}
-{% if obs_gerais %}
-<div class="obs-box mb-3">
-    <div class="obs-header" id="obs-toggle" role="button" aria-expanded="false" aria-controls="obs-body">
-        <div class="d-flex align-items-center justify-content-between">
-            <span>
-                <i class="bi bi-info-circle-fill me-2"></i>
-                <strong>{{ obs_gerais|length }} Observação(ões)</strong>
-            </span>
-            <i class="bi bi-chevron-down obs-chevron"></i>
+
+<!-- Card "próximo" (mobile) -->
+<div class="rota-next-card mb-3 d-md-none" id="rota-next-card" style="display: none;">
+    <span class="rota-next-icon"><i class="bi bi-lightning-charge-fill"></i></span>
+    <div style="flex: 1;">
+        <div class="hero-linha-next-label">Próximo sai às</div>
+        <div class="hero-linha-next-time" id="rota-next-time">--:--</div>
+    </div>
+    <span class="hero-linha-next-pill" id="rota-next-pill"></span>
+</div>
+<div class="d-md-none mb-3" id="rota-next-grid" style="display: none;">
+    <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr;">
+        <div class="text-center" style="background:#fff; border:2.5px solid var(--brutal-black); border-radius: var(--radius-md); box-shadow: 3px 3px 0 0 var(--brutal-black); padding: 8px 12px;">
+            <div class="hero-linha-mini-label">Já saiu</div>
+            <div class="fw-bold" id="rota-next-antes">—</div>
+        </div>
+        <div class="text-center" style="background:#fff; border:2.5px solid var(--brutal-black); border-radius: var(--radius-md); box-shadow: 3px 3px 0 0 var(--brutal-black); padding: 8px 12px;">
+            <div class="hero-linha-mini-label">Depois</div>
+            <div class="fw-bold" id="rota-next-depois">—</div>
         </div>
     </div>
-    <div class="obs-body" id="obs-body">
-        <ul class="list-unstyled mb-0">
-            {% for item in obs_gerais %}
-            <li class="obs-item">
-                {{ item.descricao }}
-            </li>
-            {% endfor %}
-        </ul>
+</div>
+
+<!-- Tabs de sentido (mobile) -->
+{% if tem_dir1 and tem_dir2 %}
+<div class="direcao-tabs mb-3 d-md-none" role="tablist">
+    <button class="direcao-tab active js-dir-tab" data-dir="dir1"><span class="direcao-tab-dest">← Saída {{ nome_dir1 }}</span></button>
+    <button class="direcao-tab js-dir-tab" data-dir="dir2"><span class="direcao-tab-dest">Saída {{ nome_dir2 }} →</span></button>
+</div>
+{% endif %}
+
+<!-- Seletor de dia -->
+<div class="day-selector mb-3" id="day-selector">
+    <button class="day-btn js-day-btn" data-dia="uteis">Seg–Sex</button>
+    <button class="day-btn js-day-btn" data-dia="sabado">Sábado</button>
+    <button class="day-btn js-day-btn" data-dia="domingo">Dom/Fer</button>
+</div>
+
+{% set esp = horarios_especiais_tabela %}
+{% set tem_esp1 = (esp.dir1.todos if esp else none) %}
+{% set tem_esp2 = (esp.dir2.todos if esp else none) %}
+{% set nome_esp1 = ((esp.dir1.nome if esp else "") or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saída ", "") %}
+{% set nome_esp2 = ((esp.dir2.nome if esp else "") or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saída ", "") %}
+
+{% macro painel_esp(todos, dir_label, header_cls, icon) %}
+<div class="painel-direcao-v2">
+    <div class="painel-header-v2 {{ header_cls }}"><span><i class="bi bi-{{ icon }} me-2"></i>Saída {{ dir_label }}</span></div>
+    <div class="chips-grid">
+        {% for entry in todos %}
+        <span class="chip-horario">{{ entry.hora }}{% if entry.nota %}<sup class="chip-nota">{{ entry.nota }}</sup>{% endif %}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro bloco_especial() %}
+<section class="mb-4">
+    <div class="rota-obs-box mb-3" style="background: #FFE3EE;">
+        <div style="font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 0.9rem;">
+            <i class="bi bi-star-fill me-2"></i>Horário Especial · {{ evento_ativo.nome }}
+        </div>
+        <div class="small fw-bold mt-1">Válido de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.</div>
+    </div>
+    {% if tem_esp1 or tem_esp2 %}
+    <div class="sentidos-grid">
+        {% if tem_esp1 %}{{ painel_esp(esp.dir1.todos, nome_esp1, 'painel-header-v2--dir1', 'geo-alt-fill') }}{% endif %}
+        {% if tem_esp2 %}{{ painel_esp(esp.dir2.todos, nome_esp2, 'painel-header-v2--dir2', 'geo-alt') }}{% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{% if evento_ativo and horarios_especiais_tabela and not evento_pre_inicio %}
+{{ bloco_especial() }}
+<div class="rota-obs-box mb-4" style="background: #FFF4CC;">
+    <div class="small fw-bold"><i class="bi bi-info-circle-fill me-1"></i> Abaixo: horário regular. O quadro acima vale durante o evento {{ evento_ativo.nome }}.</div>
+</div>
+{% endif %}
+
+{% macro painel(dir_key, dir_data, dir_label, header_cls, icon) %}
+<div class="painel-direcao-v2 js-painel" data-dir="{{ dir_key }}">
+    <div class="painel-header-v2 {{ header_cls }}">
+        <span><i class="bi bi-{{ icon }} me-2"></i>Saída {{ dir_label }}</span>
+        <span class="painel-prox-pill js-prox-pill" data-dir="{{ dir_key }}" style="display: none;"></span>
+    </div>
+    {% for dia in ['uteis', 'sabado', 'domingo'] %}
+    <div class="chips-grid js-chips" data-dir="{{ dir_key }}" data-dia="{{ dia }}" hidden>
+        {% for entry in dir_data[dia] %}
+        <span class="chip-horario js-chip" data-min="{{ entry.hora[:2]|int * 60 + entry.hora[3:5]|int }}">{{ entry.hora }}{% if entry.nota %}<sup class="chip-nota">{{ entry.nota }}</sup>{% endif %}</span>
+        {% endfor %}
+        {% if dir_data[dia]|length == 0 %}
+        <div class="text-center small fw-bold" style="grid-column: 1 / -1; color: var(--brutal-gray-500); padding: 10px;">Sem horários neste dia.</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    <div class="chips-legenda js-legenda" data-dir="{{ dir_key }}" style="display: none;">
+        <span><span class="dot" style="background: var(--brutal-cyan);"></span>próximo</span>
+        <span><span class="dot" style="background: var(--brutal-cream); border: 2px solid var(--cream-muted);"></span>já saiu</span>
+    </div>
+</div>
+{% endmacro %}
+
+{% if tem_dir1 or tem_dir2 %}
+<div class="sentidos-grid mb-4" id="sentidos-grid">
+    {% if tem_dir1 %}{{ painel('dir1', horarios_tabela.dir1, nome_dir1, 'painel-header-v2--dir1', 'geo-alt-fill') }}{% endif %}
+    {% if tem_dir2 %}{{ painel('dir2', horarios_tabela.dir2, nome_dir2, 'painel-header-v2--dir2', 'geo-alt') }}{% endif %}
+</div>
+{% else %}
+<div class="brutal-box p-4 text-center mb-4">
+    <i class="bi bi-info-circle me-2"></i>Nenhum horário cadastrado para esta rota.
+</div>
+{% endif %}
+
+{% if evento_ativo and horarios_especiais_tabela and evento_pre_inicio %}
+<div class="rota-obs-box mb-3" style="background: #FFF4CC;">
+    <div class="small fw-bold"><i class="bi bi-info-circle-fill me-1"></i> Abaixo: prévia do horário especial, que passa a valer no evento {{ evento_ativo.nome }}.</div>
+</div>
+{{ bloco_especial() }}
+{% endif %}
+
+<!-- Observações (sempre abertas) -->
+{% if obs_gerais %}
+<div class="rota-obs-box mb-4">
+    <div style="font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 8px;">
+        <i class="bi bi-info-circle-fill me-2"></i>Observações
+    </div>
+    <ul class="list-unstyled mb-0">
+        {% for item in obs_gerais %}
+        <li class="fw-bold" style="font-size: 0.95rem; line-height: 1.5;{% if not loop.last %} margin-bottom: 6px;{% endif %}">{{ item.descricao }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<!-- Rotas relacionadas -->
+{% if rotas_relacionadas %}
+<div class="mb-4">
+    <h2 class="mb-3" style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">Rotas relacionadas</h2>
+    <div class="d-grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
+        {% for rr in rotas_relacionadas %}
+        <a href="/rota/{{ rr.slug }}" class="linha-row linha-row--popular brutal-press">
+            <span class="linha-badge" style="background: {{ cor_linha(rr.numero) }};">{{ rr.numero }}</span>
+            <span class="flex-grow-1 fw-bold text-truncate">{{ rr.nome }}</span>
+            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
+        </a>
+        {% endfor %}
     </div>
 </div>
 {% endif %}
 
-<!-- Report Modal -->
+<p class="small mb-4" style="color: var(--brutal-gray-500);">
+    <i class="bi bi-clock-history me-1"></i>Última atualização: {{ rota.updated_at.strftime('%d/%m/%Y às %H:%M') }}
+</p>
+
+<!-- Modal de reporte -->
 <div class="modal fade" id="reportModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content brutal-box" style="border: 4px solid var(--brutal-black);">
             <div class="modal-header" style="background-color: var(--brutal-danger); border-bottom: 3px solid var(--brutal-black);">
-                <h5 class="modal-title fw-bold text-uppercase text-white" style="font-family: var(--font-display);">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Reportar Erro
-                </h5>
+                <h5 class="modal-title fw-bold text-uppercase text-white" style="font-family: var(--font-display);"><i class="bi bi-flag-fill me-2"></i>Reportar Erro</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body" style="background: var(--brutal-gray-100);">
                 <p class="fw-bold mb-2">Qual o problema com esta rota?</p>
-                <div class="obs-box py-2 mb-3">
-                    <small><i class="bi bi-info-circle me-1"></i> Sejamos breves. Ajudar a comunidade é nosso objetivo!</small>
-                </div>
                 <form id="reportForm">
-                    <textarea class="form-control" id="reportText" rows="4"
-                              maxlength="500" placeholder="Ex: Horário desatualizado, itinerário divergente..." required></textarea>
-                    <div class="text-end mt-1">
-                        <small style="color: var(--brutal-gray-500);"><span id="charCount">0</span>/500</small>
-                    </div>
+                    <textarea class="form-control" id="reportText" rows="4" maxlength="500" placeholder="Ex: Horário desatualizado, itinerário divergente..." required></textarea>
+                    <div class="text-end mt-1"><small style="color: var(--brutal-gray-500);"><span id="charCount">0</span>/500</small></div>
                 </form>
-                <div id="reportSuccess" class="brutal-box p-3 mt-3 d-none" style="background: var(--brutal-success); color: #fff;">
-                    <i class="bi bi-check-circle-fill me-1"></i> Recebido! Obrigado por colaborar.
-                </div>
-                <div id="reportError" class="brutal-box p-3 mt-3 d-none" style="background: var(--brutal-danger); color: #fff;">
-                    <i class="bi bi-x-circle-fill me-1"></i> Erro ao enviar. Tente novamente.
-                </div>
+                <div id="reportSuccess" class="brutal-box p-3 mt-3 d-none" style="background: var(--brutal-success); color: #fff;"><i class="bi bi-check-circle-fill me-1"></i> Recebido! Obrigado por colaborar.</div>
+                <div id="reportError" class="brutal-box p-3 mt-3 d-none" style="background: var(--brutal-danger); color: #fff;"><i class="bi bi-x-circle-fill me-1"></i> Erro ao enviar. Tente novamente.</div>
             </div>
             <div class="modal-footer" style="border-top: 3px solid var(--brutal-black);">
                 <button type="button" class="btn btn-brutal-outline" data-bs-dismiss="modal" id="btnCancelReport">Cancelar</button>
@@ -136,586 +245,206 @@
     </div>
 </div>
 
-<!-- Recent Changes - Collapsible -->
-{% if mudancas %}
-<div class="mb-4">
-    <button class="btn btn-brutal-yellow btn-sm" type="button"
-            data-bs-toggle="collapse" data-bs-target="#mudancasCollapse"
-            aria-expanded="false" aria-controls="mudancasCollapse"
-            style="font-size: 0.85rem;">
-        <i class="bi bi-exclamation-triangle me-1"></i>
-        {{ mudancas|length }} mudança(s) recente(s)
-        <i class="bi bi-chevron-down ms-1"></i>
-    </button>
-    <div class="collapse mt-2" id="mudancasCollapse">
-        <div class="obs-box">
-            <ul class="mb-0 small">
-                {% for mudanca in mudancas[:5] %}
-                <li class="mb-1">
-                    <strong>{{ mudanca.data.strftime('%d/%m') }}</strong>: {{ mudanca.detalhes or mudanca.tipo }}
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- Macro: Renderiza tabela de horários para uma direção -->
-{% macro render_horarios_direcao(tabela, dir_key, dir_nome, dir_icon, max_rows, legendas_map, id_suffix="", header_class="", hidden=false) %}
-{% set dir_data = tabela[dir_key] %}
-{% set tem_dados = dir_data.uteis or dir_data.sabado or dir_data.domingo %}
-{% if tem_dados %}
-<div class="direcao-panel{% if hidden %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
-    <div class="horarios-header {{ header_class }}">
-        <i class="bi bi-{{ dir_icon }} me-2"></i>
-        <strong>SAÍDA {{ dir_nome|upper }}</strong>
-    </div>
-
-    {% set notas_list = [] %}
-    {% for entry in dir_data.uteis + dir_data.sabado + dir_data.domingo %}
-        {% if entry.nota and entry.nota not in notas_list %}
-            {% if notas_list.append(entry.nota) %}{% endif %}
-        {% endif %}
-    {% endfor %}
-
-    <div class="horarios-layout{% if notas_list %} has-legendas{% endif %}">
-        <div class="horarios-table-wrap">
-            <div class="table-responsive">
-                <table class="table table-sm mb-0 horarios-table">
-                    <thead>
-                        <tr>
-                            <th>Seg-Sex</th>
-                            <th>Sábado</th>
-                            <th>Dom/Feriado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for i in range(max_rows) %}
-                        {% if i < dir_data.uteis|length or i < dir_data.sabado|length or i < dir_data.domingo|length %}
-                        <tr>
-                            <td>
-                                {% if i < dir_data.uteis|length %}
-                                {% set entry = dir_data.uteis[i] %}
-                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if i < dir_data.sabado|length %}
-                                {% set entry = dir_data.sabado[i] %}
-                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if i < dir_data.domingo|length %}
-                                {% set entry = dir_data.domingo[i] %}
-                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endif %}
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="horarios-counter">
-                {{ dir_data.uteis|length }} úteis &middot;
-                {{ dir_data.sabado|length }} sáb &middot;
-                {{ dir_data.domingo|length }} dom
-            </div>
-        </div>
-
-        {% if notas_list %}
-        <div class="horarios-legendas">
-            <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
-            {% for nota in notas_list %}
-            <div class="legenda-item">
-                <span class="legenda-sigla">{{ nota }}</span>
-                {% if legendas_map.get(nota) %}
-                <span class="legenda-desc">{{ legendas_map[nota] }}</span>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </div>
-</div>
-{% endif %}
-{% endmacro %}
-
-{% macro render_horarios_evento_direcao(tabela, dir_key, dir_nome, dir_icon, legendas_map, id_suffix="-esp", header_class="", hidden=false) %}
-{% set dir_data = tabela[dir_key] %}
-{% set tem_dados = dir_data.todos %}
-{% if tem_dados %}
-<div class="direcao-panel{% if hidden %} d-none{% endif %}" id="panel-{{ dir_key }}{{ id_suffix }}">
-    <div class="horarios-header {{ header_class }}">
-        <i class="bi bi-{{ dir_icon }} me-2"></i>
-        <strong>SAÍDA {{ dir_nome|upper }}</strong>
-    </div>
-
-    {% set notas_list = [] %}
-    {% for entry in dir_data.todos %}
-        {% if entry.nota and entry.nota not in notas_list %}
-            {% if notas_list.append(entry.nota) %}{% endif %}
-        {% endif %}
-    {% endfor %}
-
-    <div class="horarios-layout{% if notas_list %} has-legendas{% endif %}">
-        <div class="horarios-table-wrap">
-            <div class="table-responsive">
-                <table class="table table-sm mb-0 horarios-table">
-                    <thead>
-                        <tr>
-                            <th>Todos os dias do evento</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for entry in dir_data.todos %}
-                        <tr>
-                            <td>
-                                <span class="horario-badge">{{ entry.hora }}{% if entry.nota %}<sup class="nota-sup">{{ entry.nota }}</sup>{% endif %}</span>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="horarios-counter">
-                {{ dir_data.todos|length }} horários válidos durante o evento
-            </div>
-        </div>
-
-        {% if notas_list %}
-        <div class="horarios-legendas">
-            <div class="legendas-title"><i class="bi bi-bookmark-fill me-1"></i>Legendas</div>
-            {% for nota in notas_list %}
-            <div class="legenda-item">
-                <span class="legenda-sigla">{{ nota }}</span>
-                {% if legendas_map.get(nota) %}
-                <span class="legenda-desc">{{ legendas_map[nota] }}</span>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </div>
-</div>
-{% endif %}
-{% endmacro %}
-
-<!-- Evento Especial Banner -->
-{% if evento_ativo %}
-<div class="evento-especial-wrapper tema-{{ evento_ativo.tema }}" id="evento-wrapper">
-    <div class="evento-banner mb-3">
-        <div class="evento-banner-content">
-            <div class="evento-icon">
-                {% if evento_ativo.tema == 'carnaval' %}
-                <i class="bi bi-music-note-beamed"></i>
-                {% elif evento_ativo.tema == 'natal' %}
-                <i class="bi bi-tree-fill"></i>
-                {% elif evento_ativo.tema == 'semana_santa' %}
-                <i class="bi bi-flower1"></i>
-                {% else %}
-                <i class="bi bi-calendar-event-fill"></i>
-                {% endif %}
-            </div>
-            <div>
-                <h3 class="evento-nome">{{ evento_ativo.nome }}</h3>
-                <div class="evento-datas-badge mt-1">
-                    <i class="bi bi-calendar-range me-1"></i>
-                    {% if evento_pre_inicio %}
-                    Começa amanhã:
-                    {% endif %}
-                    {{ evento_ativo.data_inicio.strftime('%d/%m') }} a {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- Painel Horário Especial -->
-<!-- Painel Horário Regular -->
-{% set tem_dir1 = horarios_tabela.dir1.uteis or horarios_tabela.dir1.sabado or horarios_tabela.dir1.domingo %}
-{% set tem_dir2 = horarios_tabela.dir2.uteis or horarios_tabela.dir2.sabado or horarios_tabela.dir2.domingo %}
-{% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set esp = horarios_especiais_tabela if horarios_especiais_tabela else None %}
-{% set tem_esp_dir1 = esp.dir1.todos if esp else [] %}
-{% set tem_esp_dir2 = esp.dir2.todos if esp else [] %}
-{% set nome_esp_dir1 = ((esp.dir1.nome if esp else "Direção 1") or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set nome_esp_dir2 = ((esp.dir2.nome if esp else "Direção 2") or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "") %}
-{% set exibir_especial_antes = evento_ativo and not evento_pre_inicio %}
-
-{% if exibir_especial_antes and evento_ativo and horarios_especiais_tabela %}
-<section id="panel-especial" class="mb-4">
-<h2 class="section-label section-label--pink mb-3">
-    <i class="bi bi-star-fill me-2"></i>Horário Especial
-</h2>
-{% if tem_esp_dir1 or tem_esp_dir2 %}
-<div class="horarios-container">
-    {% if tem_esp_dir1 and tem_esp_dir2 %}
-    <div class="direcao-tabs mb-3">
-        <button class="direcao-tab active" id="tab-esp-dir1" aria-label="Ver horários sentido {{ nome_esp_dir1 }}">
-            <i class="bi bi-geo-alt-fill"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir1 }}</span>
-        </button>
-        <button class="direcao-tab" id="tab-esp-dir2" aria-label="Ver horários sentido {{ nome_esp_dir2 }}">
-            <i class="bi bi-geo-alt"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir2 }}</span>
-        </button>
-    </div>
-    {% endif %}
-
-    {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
-    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2', hidden=(tem_esp_dir1 and tem_esp_dir2)) }}
-</div>
-{% else %}
-<div class="brutal-box p-4 text-center">
-    <i class="bi bi-info-circle me-2"></i>
-    Nenhum horário especial cadastrado para esta rota.
-</div>
-{% endif %}
-
-{% if evento_ativo.tema == 'carnaval' %}
-<details class="evento-audio-details mt-2" open>
-    <summary><i class="bi bi-music-note-beamed me-1"></i> Trilha de carnaval</summary>
-    <div class="evento-audio mt-2" id="carnaval-audio-player">
-        <iframe
-            title="Marchinhas de carnaval no SoundCloud"
-            width="100%"
-            height="110"
-            scrolling="no"
-            frameborder="no"
-            allow="autoplay"
-            loading="lazy"
-            src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/imoreirasalles/sets/marchinhas-de-carnaval&color=%23ff6b9d&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false"
-        ></iframe>
-    </div>
-</details>
-{% endif %}
-</section>
-
-<div class="especial-regular-divider mb-4">
-    <div class="divider-text">
-        <i class="bi bi-info-circle-fill me-1"></i>
-        Abaixo: horário regular da rota.
-        O quadro acima vale para o evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
-    </div>
-</div>
-{% endif %}
-
-<section id="panel-regular">
-<h2 class="section-label section-label--white mb-3">
-    <i class="bi bi-clock me-2"></i>Horário Regular
-</h2>
-{% if horarios_tabela and (tem_dir1 or tem_dir2) %}
-<div class="horarios-container">
-    <!-- Direction Switch -->
-    {% if tem_dir1 and tem_dir2 %}
-    <div class="direcao-tabs mb-3">
-        <button class="direcao-tab active" id="tab-dir1" aria-label="Ver horários sentido {{ nome_dir1 }}">
-            <i class="bi bi-geo-alt-fill"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_dir1 }}</span>
-        </button>
-        <button class="direcao-tab" id="tab-dir2" aria-label="Ver horários sentido {{ nome_dir2 }}">
-            <i class="bi bi-geo-alt"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_dir2 }}</span>
-        </button>
-    </div>
-    {% endif %}
-
-    {{ render_horarios_direcao(horarios_tabela, 'dir1', nome_dir1, 'geo-alt-fill', max_linhas, legendas, header_class='horarios-header-dir1') }}
-    {{ render_horarios_direcao(horarios_tabela, 'dir2', nome_dir2, 'geo-alt', max_linhas, legendas, header_class='horarios-header-dir2', hidden=(tem_dir1 and tem_dir2)) }}
-</div>
-{% else %}
-<div class="brutal-box p-4 text-center">
-    <i class="bi bi-info-circle me-2"></i>
-    Nenhum horário cadastrado para esta rota.
-</div>
-{% endif %}
-</section>
-
-{% if (not exibir_especial_antes) and evento_ativo and horarios_especiais_tabela %}
-<div class="especial-regular-divider mb-4 mt-4">
-    <div class="divider-text">
-        <i class="bi bi-info-circle-fill me-1"></i>
-        Abaixo: prévia do horário especial.
-        Esse quadro passa a valer no evento {{ evento_ativo.nome }}, de {{ evento_ativo.data_inicio.strftime('%d/%m/%Y') }} até {{ evento_ativo.data_fim.strftime('%d/%m/%Y') }}.
-    </div>
-</div>
-
-<section id="panel-especial" class="mb-4">
-<h2 class="section-label section-label--pink mb-3">
-    <i class="bi bi-star-fill me-2"></i>Horário Especial
-</h2>
-{% if tem_esp_dir1 or tem_esp_dir2 %}
-<div class="horarios-container">
-    {% if tem_esp_dir1 and tem_esp_dir2 %}
-    <div class="direcao-tabs mb-3">
-        <button class="direcao-tab active" id="tab-esp-dir1" aria-label="Ver horários sentido {{ nome_esp_dir1 }}">
-            <i class="bi bi-geo-alt-fill"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir1 }}</span>
-        </button>
-        <button class="direcao-tab" id="tab-esp-dir2" aria-label="Ver horários sentido {{ nome_esp_dir2 }}">
-            <i class="bi bi-geo-alt"></i>
-            <span class="direcao-tab-dest">SAÍDA {{ nome_esp_dir2 }}</span>
-        </button>
-    </div>
-    {% endif %}
-
-    {{ render_horarios_evento_direcao(esp, 'dir1', nome_esp_dir1, 'geo-alt-fill', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir1') }}
-    {{ render_horarios_evento_direcao(esp, 'dir2', nome_esp_dir2, 'geo-alt', legendas, id_suffix='-esp', header_class='horarios-header-evento horarios-header-dir2', hidden=(tem_esp_dir1 and tem_esp_dir2)) }}
-</div>
-{% else %}
-<div class="brutal-box p-4 text-center">
-    <i class="bi bi-info-circle me-2"></i>
-    Nenhum horário especial cadastrado para esta rota.
-</div>
-{% endif %}
-
-{% if evento_ativo.tema == 'carnaval' %}
-<details class="evento-audio-details mt-2" open>
-    <summary><i class="bi bi-music-note-beamed me-1"></i> Trilha de carnaval</summary>
-    <div class="evento-audio mt-2" id="carnaval-audio-player">
-        <iframe
-            title="Marchinhas de carnaval no SoundCloud"
-            width="100%"
-            height="110"
-            scrolling="no"
-            frameborder="no"
-            allow="autoplay"
-            loading="lazy"
-            src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/imoreirasalles/sets/marchinhas-de-carnaval&color=%23ff6b9d&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false"
-        ></iframe>
-    </div>
-</details>
-{% endif %}
-</section>
-{% endif %}
-
-{% if rotas_relacionadas %}
-<div class="mt-4 mb-4">
-    <h3 class="h5 fw-bold mb-3 pb-2" style="font-family: var(--font-display); border-bottom: 2px solid var(--brutal-black);">
-        <i class="bi bi-shuffle me-2"></i>Rotas Relacionadas
-    </h3>
-    <div class="related-routes-container">
-        {% for rr in rotas_relacionadas %}
-        <div class="card card--route related-route-card h-100">
-            <div class="card-body p-3">
-                <span class="badge-route-number mb-2" style="font-size: 0.85rem; padding: 0.25rem 0.5rem; display: inline-block;">{{ rr.numero }}</span>
-                <h6 class="card-title fw-bold text-truncate" title="{{ rr.nome }}" style="font-family: var(--font-display);">
-                    <a href="/rota/{{ rr.slug }}" class="text-dark text-decoration-none stretched-link">
-                        {{ rr.nome }}
-                    </a>
-                </h6>
-                <div class="small mb-0" style="color: var(--brutal-gray-500);">
-                    <i class="bi bi-geo-alt-fill me-1"></i>{{ rr.origem or '---' }}
-                    <i class="bi bi-arrow-right mx-1"></i>
-                    {{ rr.destino or '---' }}
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-
-<!-- Last Update Info -->
-<p class="small mt-3 mb-4" style="color: var(--brutal-gray-500);">
-    <i class="bi bi-clock-history me-1"></i>Última atualização: {{ rota.updated_at.strftime('%d/%m/%Y às %H:%M') }}
-</p>
-
-<!-- Schema.org Data (JSON-LD) -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BusTrip",
-  "name": "Rota {{ rota.numero }} - {{ rota.nome }}",
-  "busName": "{{ rota.numero }}",
-  "busNumber": "{{ rota.numero }}",
-  "description": "{{ rota.descricao or 'Rota de ônibus da ' + empresa.nome }}",
-  "provider": {
-    "@type": "Organization",
-    "name": "{{ empresa.nome }}"
-  },
-  "departureStation": {
-    "@type": "BusStation",
-    "name": "{{ rota.origem or 'Origem' }}"
-  },
-  "arrivalStation": {
-    "@type": "BusStation",
-    "name": "{{ rota.destino or 'Destino' }}"
-  }
-}
-</script>
+<script type="application/json" id="rota-meta">{{ {"diaHoje": dia_tipo_hoje} | tojson }}</script>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipTriggerList.forEach(function(tooltipTriggerEl) {
-            new bootstrap.Tooltip(tooltipTriggerEl);
-        });
-
         Favoritos.setupRotaButton();
 
-        // Direction tabs
-        const tabDir1 = document.getElementById('tab-dir1');
-        const tabDir2 = document.getElementById('tab-dir2');
-        const panelDir1 = document.getElementById('panel-dir1');
-        const panelDir2 = document.getElementById('panel-dir2');
-
-        if (tabDir1 && tabDir2 && panelDir1 && panelDir2) {
-            const rotaId = "{{ rota.id }}";
-
-            function switchToDir1() {
-                tabDir1.classList.add('active');
-                tabDir2.classList.remove('active');
-                panelDir1.classList.remove('d-none');
-                panelDir2.classList.add('d-none');
-                localStorage.setItem('usebusao_direcao_' + rotaId, 'dir1');
-            }
-
-            function switchToDir2() {
-                tabDir2.classList.add('active');
-                tabDir1.classList.remove('active');
-                panelDir2.classList.remove('d-none');
-                panelDir1.classList.add('d-none');
-                localStorage.setItem('usebusao_direcao_' + rotaId, 'dir2');
-            }
-
-            tabDir1.addEventListener('click', switchToDir1);
-            tabDir2.addEventListener('click', switchToDir2);
-
-            if (localStorage.getItem('usebusao_direcao_' + rotaId) === 'dir2') {
-                switchToDir2();
-            }
+        // Registra acesso para "sua linha de sempre"
+        const favBtn = document.querySelector('.js-fav-btn');
+        if (favBtn) {
+            AcessoRotas.registrar({
+                rotaId: parseInt(favBtn.dataset.rotaId), rotaSlug: favBtn.dataset.rotaSlug,
+                rotaNumero: favBtn.dataset.rotaNumero, rotaNome: favBtn.dataset.rotaNome,
+                rotaOrigem: favBtn.dataset.rotaOrigem || '',
+                empresaSlug: favBtn.dataset.empresaSlug, empresaNome: favBtn.dataset.empresaNome
+            });
         }
 
-        // Report Logic
+        initRotaPage();
+        initReport();
+    });
+
+    function initRotaPage() {
+        const meta = JSON.parse(document.getElementById('rota-meta').textContent);
+        const DIA_HOJE = meta.diaHoje;
+        let activeDia = DIA_HOJE;
+        let activeDir = 'dir1';
+
+        const dayBtns = Array.from(document.querySelectorAll('.js-day-btn'));
+        const dirTabs = Array.from(document.querySelectorAll('.js-dir-tab'));
+        const paineis = Array.from(document.querySelectorAll('.js-painel'));
+        if (paineis.length === 0) return;
+
+        function nowMin() {
+            const d = new Date();
+            return d.getHours() * 60 + d.getMinutes();
+        }
+        function fmtMin(m) {
+            if (m < 60) return m + ' min';
+            const h = Math.floor(m / 60), r = m % 60;
+            return r > 0 ? `${h}h ${r}min` : `${h}h`;
+        }
+
+        function paint() {
+            const isToday = activeDia === DIA_HOJE;
+            const now = nowMin();
+
+            paineis.forEach(painel => {
+                const dir = painel.dataset.dir;
+                // mostra a grade do dia ativo, esconde as demais
+                let grade = null;
+                painel.querySelectorAll('.js-chips').forEach(g => {
+                    const on = g.dataset.dia === activeDia;
+                    g.hidden = !on;
+                    if (on) grade = g;
+                });
+                const legenda = painel.querySelector('.js-legenda');
+                const pill = painel.querySelector('.js-prox-pill');
+                if (!grade) return;
+
+                const chips = Array.from(grade.querySelectorAll('.js-chip'));
+                chips.forEach(c => c.classList.remove('chip-horario--proximo', 'chip-horario--jasaiu'));
+
+                let proximo = null, anterior = null, depois = [];
+                if (isToday) {
+                    for (let i = 0; i < chips.length; i++) {
+                        const m = parseInt(chips[i].dataset.min);
+                        if (m > now) {
+                            proximo = { el: chips[i], min: m, hora: chips[i].textContent.trim().slice(0, 5) };
+                            depois = chips.slice(i + 1, i + 3).map(c => c.textContent.trim().slice(0, 5));
+                            break;
+                        }
+                        anterior = { min: m, hora: chips[i].textContent.trim().slice(0, 5) };
+                    }
+                    chips.forEach(c => { if (parseInt(c.dataset.min) <= now) c.classList.add('chip-horario--jasaiu'); });
+                    if (proximo) proximo.el.classList.add('chip-horario--proximo');
+                }
+
+                // pill do painel (tablet/desktop)
+                if (pill) {
+                    if (isToday && proximo) {
+                        pill.textContent = `${proximo.hora} · em ${fmtMin(proximo.min - now)}`;
+                        pill.style.display = '';
+                    } else { pill.style.display = 'none'; }
+                }
+                if (legenda) legenda.style.display = isToday ? 'flex' : 'none';
+
+                // card mobile (só do sentido ativo)
+                if (dir === activeDir) {
+                    const card = document.getElementById('rota-next-card');
+                    const grid = document.getElementById('rota-next-grid');
+                    if (isToday && proximo) {
+                        document.getElementById('rota-next-time').textContent = proximo.hora;
+                        document.getElementById('rota-next-pill').textContent = `em ${fmtMin(proximo.min - now)}`;
+                        document.getElementById('rota-next-antes').innerHTML = anterior ? `${anterior.hora} <span class="mini-sub">há ${fmtMin(now - anterior.min)}</span>` : '—';
+                        document.getElementById('rota-next-depois').textContent = depois.length ? depois.join('  ') : '—';
+                        card.style.display = 'flex';
+                        grid.style.display = 'block';
+                    } else {
+                        card.style.display = 'none';
+                        grid.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        function setDay(dia) {
+            activeDia = dia;
+            dayBtns.forEach(b => b.classList.toggle('active', b.dataset.dia === dia));
+            paint();
+            // cascata dos chips visíveis
+            document.querySelectorAll('.js-chips:not([hidden]) .js-chip').forEach((c, i) => {
+                c.classList.remove('chip-anim'); void c.offsetWidth;
+                c.style.animationDelay = Math.min(i * 15, 250) + 'ms';
+                c.classList.add('chip-anim');
+            });
+        }
+
+        function setDir(dir) {
+            activeDir = dir;
+            dirTabs.forEach(t => t.classList.toggle('active', t.dataset.dir === dir));
+            paineis.forEach(p => p.classList.toggle('dir-hidden-mobile', p.dataset.dir !== dir));
+            paint();
+        }
+
+        // Dias sem nenhum horário (em qualquer sentido) ficam bloqueados/cinza.
+        const diaTemHorario = {};
+        ['uteis', 'sabado', 'domingo'].forEach(dia => {
+            diaTemHorario[dia] = document.querySelectorAll(`.js-chips[data-dia="${dia}"] .js-chip`).length > 0;
+        });
+        dayBtns.forEach(b => { if (!diaTemHorario[b.dataset.dia]) b.disabled = true; });
+
+        dayBtns.forEach(b => b.addEventListener('click', () => { if (!b.disabled) setDay(b.dataset.dia); }));
+        dirTabs.forEach(t => t.addEventListener('click', () => setDir(t.dataset.dir)));
+
+        // estado inicial: hoje, mas se hoje não tem horário cai no primeiro dia com grade
+        let initialDia = DIA_HOJE;
+        if (!diaTemHorario[initialDia]) {
+            initialDia = ['uteis', 'sabado', 'domingo'].find(d => diaTemHorario[d]) || DIA_HOJE;
+        }
+        if (dirTabs.length) {
+            setDir('dir1');
+        } else {
+            // Sentido único: o card mobile precisa apontar pro painel real (pode ser dir2).
+            activeDir = paineis[0].dataset.dir;
+            paineis.forEach(p => p.classList.remove('dir-hidden-mobile'));
+        }
+        setDay(initialDia);
+        setInterval(paint, 30000);
+    }
+
+    function initReport() {
         const reportText = document.getElementById('reportText');
         const charCount = document.getElementById('charCount');
         const btnSendReport = document.getElementById('btnSendReport');
         const reportSuccess = document.getElementById('reportSuccess');
         const reportError = document.getElementById('reportError');
+        if (!reportText) return;
 
         const reportModalEl = document.getElementById('reportModal');
         if (reportModalEl) {
             reportModalEl.addEventListener('hidden.bs.modal', function () {
                 document.getElementById('reportForm').classList.remove('d-none');
-                document.getElementById('reportText').value = '';
-                document.getElementById('charCount').textContent = '0';
-                reportSuccess.classList.add('d-none');
-                reportError.classList.add('d-none');
+                reportText.value = ''; charCount.textContent = '0';
+                reportSuccess.classList.add('d-none'); reportError.classList.add('d-none');
                 btnSendReport.classList.remove('d-none');
                 document.getElementById('btnCancelReport').textContent = 'Cancelar';
             });
         }
-
-        reportText.addEventListener('input', function() {
-            charCount.textContent = this.value.length;
-        });
+        reportText.addEventListener('input', function() { charCount.textContent = this.value.length; });
 
         btnSendReport.addEventListener('click', async function() {
             const texto = reportText.value.trim();
-            if (texto.length < 3) {
-                alert('Por favor, descreva o problema.');
-                return;
-            }
-
+            if (texto.length < 3) { alert('Por favor, descreva o problema.'); return; }
             btnSendReport.disabled = true;
             btnSendReport.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando...';
-
             try {
                 const response = await fetch('/api/rotas/{{ rota.id }}/problemas', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ texto: texto })
                 });
-
                 if (response.ok) {
-                    reportSuccess.classList.remove('d-none');
-                    reportError.classList.add('d-none');
+                    reportSuccess.classList.remove('d-none'); reportError.classList.add('d-none');
                     document.getElementById('reportForm').classList.add('d-none');
                     btnSendReport.classList.add('d-none');
                     document.getElementById('btnCancelReport').textContent = 'Fechar';
-
-                    setTimeout(() => {
-                        var modal = bootstrap.Modal.getInstance(document.getElementById('reportModal'));
-                        modal.hide();
-                    }, 2000);
+                    setTimeout(() => bootstrap.Modal.getInstance(reportModalEl).hide(), 2000);
                 } else {
                     const data = await response.json();
                     reportError.textContent = 'Erro: ' + (data.detail || 'Erro desconhecido');
                     reportError.classList.remove('d-none');
                 }
             } catch (e) {
-                reportError.textContent = 'Erro de conexão.';
-                reportError.classList.remove('d-none');
+                reportError.textContent = 'Erro de conexão.'; reportError.classList.remove('d-none');
             } finally {
                 btnSendReport.disabled = false;
-                if (!document.getElementById('reportForm').classList.contains('d-none')) {
-                    btnSendReport.innerHTML = 'Enviar Reporte';
-                }
+                if (!document.getElementById('reportForm').classList.contains('d-none')) btnSendReport.innerHTML = 'Enviar Reporte';
             }
         });
-
-        // Observations Toggle (closed by default)
-        const obsToggle = document.getElementById('obs-toggle');
-        const obsBody = document.getElementById('obs-body');
-
-        if (obsToggle && obsBody) {
-            obsToggle.addEventListener('click', function() {
-                const isOpen = obsBody.classList.contains('obs-body--open');
-                if (isOpen) {
-                    obsBody.classList.remove('obs-body--open');
-                    obsToggle.setAttribute('aria-expanded', 'false');
-                    obsToggle.querySelector('.obs-chevron').style.transform = 'rotate(0deg)';
-                } else {
-                    obsBody.classList.add('obs-body--open');
-                    obsToggle.setAttribute('aria-expanded', 'true');
-                    obsToggle.querySelector('.obs-chevron').style.transform = 'rotate(180deg)';
-                }
-            });
-        }
-
-        // Special schedule direction tabs
-        const tabEspDir1 = document.getElementById('tab-esp-dir1');
-        const tabEspDir2 = document.getElementById('tab-esp-dir2');
-        const panelEspDir1 = document.getElementById('panel-dir1-esp');
-        const panelEspDir2 = document.getElementById('panel-dir2-esp');
-
-        if (tabEspDir1 && tabEspDir2 && panelEspDir1 && panelEspDir2) {
-            tabEspDir1.addEventListener('click', function() {
-                tabEspDir1.classList.add('active');
-                tabEspDir2.classList.remove('active');
-                panelEspDir1.classList.remove('d-none');
-                panelEspDir2.classList.add('d-none');
-            });
-            tabEspDir2.addEventListener('click', function() {
-                tabEspDir2.classList.add('active');
-                tabEspDir1.classList.remove('active');
-                panelEspDir2.classList.remove('d-none');
-                panelEspDir1.classList.add('d-none');
-            });
-        }
-
-        // Tour tooltips (first visit only)
-        if (!localStorage.getItem('usebusao_tour_done')) {
-            var favTour = document.getElementById('fav-tour');
-            var reportTour = document.getElementById('report-tour');
-            if (favTour) favTour.classList.remove('d-none');
-            if (reportTour) reportTour.classList.remove('d-none');
-            setTimeout(dismissTour, 4000);
-        }
-    });
-
-    function dismissTour() {
-        var tours = document.querySelectorAll('.fav-tour-balloon');
-        tours.forEach(function(t) { t.classList.add('d-none'); });
-        localStorage.setItem('usebusao_tour_done', '1');
     }
 </script>
 {% endblock %}

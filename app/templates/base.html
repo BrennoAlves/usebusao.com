@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% import "_partials.html" as ui %}<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -58,23 +58,29 @@
 
         :root {
             /* Core Colors */
-            --brutal-pink: #FF6B9D;
-            --brutal-yellow: #FFE156;
-            --brutal-purple: #9B5DE5;
-            --brutal-cyan: #4ECDC4;
+            --brutal-pink: #F6558C;
+            --brutal-yellow: #FFD02E;
+            --brutal-purple: #7C5CE0;
+            --brutal-cyan: #00B37E;
 
-            /* Neutrals */
-            --brutal-black: #1A1A1A;
-            --brutal-white: #FAFAFA;
-            --brutal-cream: #FFF8E7;
+            /* Neutrals — "papel" creme (não branco); cards ficam #fff pra contraste */
+            --brutal-black: #17130D;
+            --brutal-white: #FBF4E4;
+            --brutal-cream: #FBF4E4;
             --brutal-gray-100: #F5F5F5;
-            --brutal-gray-200: #E8E8E8;
-            --brutal-gray-500: #6B7280;
+            --brutal-gray-200: #E7E5E4;
+            --brutal-gray-500: #57534E;
 
             /* Semantic */
-            --brutal-success: #10B981;
+            --brutal-success: #00B37E;
             --brutal-danger: #EF4444;
             --brutal-info: #3B82F6;
+
+            /* Badges por viação (contraste AA sobre branco) */
+            --linha-del-rei: #B45309;
+            --linha-presidente: #D6336C;
+            --linha-dkn: #00805B;
+            --linha-edilson: #6A4BD1;
 
             /* Structural */
             --border-width: 3px;
@@ -82,6 +88,17 @@
             --radius-sm: 4px;
             --radius-md: 8px;
             --radius-lg: 12px;
+            --radius-xl: 16px;
+
+            /* Cream escuro para chips "já saiu" */
+            --cream-muted: #D6D3D1;
+
+            /* Motion — durações e curvas (a "física" neobrutalista) */
+            --dur-press: 90ms;
+            --dur-swap: 180ms;
+            --dur-enter: 350ms;
+            --ease-snap: cubic-bezier(.2, .9, .3, 1.15);
+            --ease-out: cubic-bezier(.22, 1, .36, 1);
 
             /* Typography */
             --font-display: 'Space Grotesk', sans-serif;
@@ -89,12 +106,13 @@
         }
 
         /* ---- Base ---- */
+        /* !important: o bootstrap.min.css carrega depois e força body branco (--bs-body-bg) */
         body {
             min-height: 100vh;
             display: flex;
             flex-direction: column;
             font-family: var(--font-body);
-            background-color: var(--brutal-white);
+            background-color: var(--brutal-white) !important;
             color: var(--brutal-black);
             overflow-x: hidden;
         }
@@ -131,7 +149,7 @@
             background-color: #fff;
             border: var(--border-width) solid var(--brutal-black);
             box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
-            border-radius: var(--radius-md);
+            border-radius: var(--radius-xl);
         }
 
         .no-radius { border-radius: 0 !important; }
@@ -160,21 +178,22 @@
             box-shadow: 0 0 0 0 var(--brutal-black);
         }
 
+        /* !important: o bootstrap.min.css carrega depois deste inline e zera o bg do .btn */
         .btn-brutal-pink {
-            background-color: var(--brutal-pink);
+            background-color: var(--brutal-pink) !important;
             color: #fff;
             border-color: var(--brutal-black);
         }
         .btn-brutal-pink:hover { color: #fff; }
 
         .btn-brutal-yellow {
-            background-color: var(--brutal-yellow);
+            background-color: var(--brutal-yellow) !important;
             color: var(--brutal-black);
             border-color: var(--brutal-black);
         }
 
         .btn-brutal-outline {
-            background-color: #fff;
+            background-color: #fff !important;
             color: var(--brutal-black);
             border-color: var(--brutal-black);
         }
@@ -182,7 +201,7 @@
         /* ---- Cards ---- */
         .card {
             border: var(--border-width) solid var(--brutal-black);
-            border-radius: var(--radius-md) !important;
+            border-radius: var(--radius-xl) !important;
             box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
             transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s ease;
             overflow: hidden;
@@ -198,17 +217,6 @@
             transform: translate(1px, 1px) rotate(0deg);
             box-shadow: 2px 2px 0 0 var(--brutal-black);
             transition-duration: 0.05s;
-        }
-
-        .card--route::before {
-            content: '';
-            display: block;
-            height: 4px;
-            background: var(--brutal-pink);
-        }
-
-        .card--route .card-body {
-            padding: 1.25rem;
         }
 
         /* ---- Badges ---- */
@@ -234,6 +242,13 @@
             border-radius: var(--radius-sm) !important;
             font-family: var(--font-display);
             font-weight: 700;
+        }
+        /* Badge grande da página de rota: cantos bem mais arredondados */
+        .badge-route-number--lg {
+            border: 3px solid var(--brutal-black);
+            border-radius: var(--radius-xl) !important;
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
+            padding: 0.35rem 0.9rem;
         }
 
         /* ---- Section Labels ---- */
@@ -290,9 +305,9 @@
 
         /* ---- Navbar ---- */
         .navbar {
-            background-color: var(--brutal-pink) !important;
+            background-color: var(--brutal-white) !important;
             border-bottom: var(--border-width) solid var(--brutal-black);
-            padding: 0.75rem 0;
+            padding: 0.85rem 0;
             height: auto;
         }
 
@@ -302,46 +317,107 @@
             font-size: 1.3rem;
             color: var(--brutal-black) !important;
             letter-spacing: -1px;
-            text-transform: uppercase;
-            text-shadow: none;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
-            background-color: var(--brutal-yellow);
-            padding: 0.3rem 0.8rem;
-            border: var(--border-width) solid var(--brutal-black);
-            box-shadow: 3px 3px 0 0 var(--brutal-black);
-            border-radius: var(--radius-sm);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            gap: 10px;
+            background: none;
+            padding: 0;
+            border: none;
+            box-shadow: none;
         }
 
         .navbar-brand:hover {
-            transform: translate(-1px, -1px);
-            box-shadow: 4px 4px 0 0 var(--brutal-black);
             color: var(--brutal-black) !important;
         }
 
-        .navbar-brand img {
-            width: 28px;
-            height: 28px;
+        .brand-icon-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            background-color: var(--brutal-yellow);
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
 
-        .navbar .form-control {
-            border-radius: var(--radius-md) 0 0 var(--radius-md) !important;
-            border-right: none;
-            font-size: 0.9rem;
-            padding: 0.5rem 0.75rem;
+        .navbar-brand:hover .brand-icon-box {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
         }
 
-        .navbar .btn {
-            padding: 0.5rem 0.75rem;
-            box-shadow: none;
-            border-radius: 0 var(--radius-md) var(--radius-md) 0 !important;
+        .brand-icon-box img {
+            width: 24px;
+            height: 24px;
         }
 
-        .navbar .btn:hover {
-            transform: none;
-            box-shadow: none;
+        .nav-pill {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: -0.2px;
+            color: var(--brutal-black);
+            text-decoration: none;
+            background: none;
+            border: 2.5px solid transparent;
+            border-radius: 999px;
+            padding: 0.5rem 1rem;
+            transition: border-color 0.15s ease;
+            display: inline-block;
+            cursor: pointer;
+        }
+
+        .nav-pill:hover {
+            color: var(--brutal-black);
+            border-color: var(--brutal-black);
+        }
+
+        .nav-pill.active {
+            background-color: var(--brutal-pink);
+            color: #fff !important;
+            border-color: var(--brutal-black);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+        }
+
+        /* Pills de filtro (Todas as rotas): sempre com borda tinta visível */
+        #filtro-viacao-pills .nav-pill {
+            border-color: var(--brutal-black);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+        }
+        #filtro-viacao-pills .nav-pill:not(.active) { background-color: #fff; }
+
+        .navbar-clock {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.8rem;
+            color: var(--brutal-black);
+            background-color: #fff;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: 999px;
+            padding: 0.4rem 0.8rem;
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            white-space: nowrap;
+        }
+
+        .navbar-clock-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--brutal-cyan);
+            animation: pulseDot 1.6s ease-in-out infinite;
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
         }
 
         img[width="32"] { width: 32px; height: 32px; }
@@ -387,7 +463,7 @@
             background: white;
             box-shadow: 6px 6px 0 0 var(--brutal-black);
             border: var(--border-width) solid var(--brutal-black);
-            border-radius: var(--radius-md);
+            border-radius: var(--radius-lg);
             overflow: hidden;
             max-width: 600px;
             margin: 0 auto;
@@ -422,7 +498,7 @@
         }
 
         .hero-search-box .btn-hero:hover {
-            background-color: #e8558a;
+            background-color: #d9407a;
             transform: none;
             box-shadow: none;
             animation: btnBounce 0.3s ease;
@@ -434,26 +510,152 @@
             100% { transform: scale(1); }
         }
 
-        .city-tag {
-            font-family: var(--font-display);
-            font-weight: 700;
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            background: white;
-            padding: 0.3rem 0.6rem;
-            border: 2px solid var(--brutal-black);
-            box-shadow: 2px 2px 0 0 var(--brutal-black);
-            border-radius: var(--radius-sm);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
-            display: inline-block;
+        /* ---- Hero "Sua linha de sempre" ---- */
+        .hero-linha-sempre {
+            display: block;
+            min-height: 232px; /* tamanho fixo mesmo quando não há próximo/depois */
+            background: var(--brutal-pink);
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-lg);
+            box-shadow: 6px 6px 0 0 var(--brutal-black);
+            padding: 18px;
             text-decoration: none;
+            color: var(--brutal-black);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        .hero-linha-sempre:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 8px 8px 0 0 var(--brutal-black);
             color: var(--brutal-black);
         }
 
-        .city-tag:hover {
-            transform: translate(-1px, -1px);
-            box-shadow: 3px 3px 0 0 var(--brutal-black);
+        .hero-linha-tag {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #fff;
+            background: var(--brutal-black);
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+
+        .hero-linha-nome { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: #fff; }
+        .hero-linha-sub { font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.85); }
+
+        .hero-linha-next {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 16px;
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-lg);
+            padding: 12px 14px;
+        }
+
+        .hero-linha-next-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--brutal-gray-500);
+        }
+
+        .hero-linha-next-time {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 2rem;
+            letter-spacing: -1px;
+            line-height: 1;
             color: var(--brutal-black);
+        }
+
+        .hero-linha-next-pill {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.85rem;
+            background: var(--brutal-yellow);
+            border: 2.5px solid var(--brutal-black);
+            border-radius: 999px;
+            padding: 6px 14px;
+            white-space: nowrap;
+        }
+
+        .hero-linha-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+
+        .hero-linha-mini {
+            background: rgba(255,255,255,0.92);
+            border: 2px solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            padding: 8px 12px;
+            text-align: center;
+        }
+
+        .hero-linha-mini-label {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--brutal-gray-500);
+        }
+        /* "há X min" com peso/tamanho/cor diferentes da hora (como no mock) */
+        .mini-sub {
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 0.78em;
+            color: var(--brutal-gray-500);
+        }
+
+        /* ---- Linha badge por viação + linhas em lista ---- */
+        .linha-badge {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #fff;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-sm);
+            padding: 5px 10px;
+            min-width: 42px;
+            text-align: center;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .linha-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-radius: var(--radius-lg);
+            padding: 12px 14px;
+            text-decoration: none;
+            color: var(--brutal-black);
+            background: #fff;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+
+        .linha-row:hover {
+            transform: translate(-2px, -2px);
+            color: var(--brutal-black);
+        }
+
+        .linha-row--favorito {
+            border: var(--border-width) solid var(--brutal-black);
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
+        }
+        .linha-row--favorito:hover { box-shadow: 6px 6px 0 0 var(--brutal-black); }
+
+        .linha-row--popular {
+            border: 2.5px solid var(--brutal-black);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+        }
+        .linha-row--popular:hover { box-shadow: 5px 5px 0 0 var(--brutal-black); }
+
+        .brutal-box--pink {
+            background: var(--brutal-pink) !important;
+            color: #fff;
         }
 
         /* ---- Ads ---- */
@@ -510,9 +712,9 @@
 
         /* ---- Footer ---- */
         .footer {
-            border-top: 4px solid var(--brutal-pink);
-            background-color: var(--brutal-black) !important;
-            color: #fff !important;
+            border-top: var(--border-width) solid var(--brutal-black);
+            background-color: var(--brutal-white) !important;
+            color: var(--brutal-black) !important;
             font-family: var(--font-body);
             font-weight: 500;
             padding: 1.5rem 0;
@@ -520,15 +722,15 @@
         }
 
         .footer a {
-            color: var(--brutal-yellow) !important;
+            color: var(--brutal-black) !important;
             text-decoration: none;
             font-weight: 600;
-            transition: color 0.15s ease;
+            transition: text-decoration 0.15s ease;
             margin: 0 10px;
         }
 
         .footer a:hover {
-            color: var(--brutal-pink) !important;
+            text-decoration: underline;
         }
 
         /* ---- Breadcrumbs ---- */
@@ -559,12 +761,51 @@
 
         /* ---- Banner ---- */
         .launch-banner {
-            background-color: var(--brutal-cyan);
+            background-color: var(--brutal-yellow);
             border-bottom: var(--border-width) solid var(--brutal-black);
-            font-weight: 700;
-            font-family: var(--font-display);
             overflow: hidden;
         }
+        .launch-banner-inner {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+        }
+        .launch-banner-icon {
+            flex-shrink: 0;
+            width: 34px; height: 34px;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--brutal-black);
+            color: var(--brutal-yellow);
+            border-radius: var(--radius-md);
+            font-size: 1rem;
+        }
+        .launch-banner-text {
+            flex: 1;
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 0.9rem;
+            line-height: 1.35;
+            color: var(--brutal-black);
+        }
+        .launch-banner-close {
+            flex-shrink: 0;
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            background: #fff;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            color: var(--brutal-black);
+            cursor: pointer;
+            transition: transform var(--dur-press) var(--ease-out);
+        }
+        .launch-banner-close:active { transform: translate(2px, 2px); }
+
+        /* Colapso do banner ao fechar (item 12 do catálogo de motion) */
+        #banner-v6 { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s var(--ease-out), opacity 0.25s ease; }
+        #banner-v6 > * { overflow: hidden; min-height: 0; }
+        #banner-v6.banner-collapsing { grid-template-rows: 0fr; opacity: 0; }
 
         .banner-bus-ascii {
             animation: busSlideIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
@@ -585,13 +826,14 @@
             bottom: 0;
             left: 0;
             width: 100%;
-            background-color: #fff;
+            background-color: var(--brutal-white);
             border-top: var(--border-width) solid var(--brutal-black);
             z-index: 1040;
             display: none;
-            padding-bottom: env(safe-area-inset-bottom);
-            justify-content: space-around;
-            height: 68px;
+            padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+            gap: 8px;
+            align-items: center;
+            height: auto;
         }
 
         .bottom-nav-item {
@@ -600,46 +842,43 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
+            gap: 2px;
             color: var(--brutal-gray-500);
             text-decoration: none;
             font-family: var(--font-display);
             font-weight: 700;
-            font-size: 0.7rem;
+            font-size: 0.65rem;
             text-transform: uppercase;
             letter-spacing: 0.3px;
             transition: color 0.2s ease;
             position: relative;
             border: none;
             background: transparent;
+            padding: 8px 0;
+            border-radius: 999px;
         }
 
         .bottom-nav-item i {
             display: block;
-            font-size: 1.4rem;
-            margin-bottom: 2px;
+            font-size: 1.2rem;
             transition: transform 0.2s ease;
         }
 
         .bottom-nav-item.active {
-            color: var(--brutal-pink);
-            font-weight: 700;
-            background-color: transparent;
-            box-shadow: none;
+            flex: 1.4;
+            flex-direction: row;
+            gap: 8px;
+            color: #fff;
+            font-size: 0.8rem;
+            background-color: var(--brutal-pink);
+            border: 2.5px solid var(--brutal-black);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
         }
 
         .bottom-nav-item.active i {
             animation: iconBounce 0.3s ease;
-            color: var(--brutal-pink);
-        }
-
-        .bottom-nav-item.active::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            width: 48px;
-            height: 3px;
-            background-color: var(--brutal-pink);
-            border-radius: 0 0 3px 3px;
+            color: #fff;
+            font-size: 1.05rem;
         }
 
         @keyframes iconBounce {
@@ -710,6 +949,447 @@
             color: var(--brutal-black);
         }
 
+        /* ============================================
+           v2 — MOTION: física neobrutalista
+           ============================================ */
+        /* Press físico: aperta em direção à sombra; hover salta pra fora dela.
+           Move o elemento em vez de animar box-shadow (barato p/ o compositor). */
+        .brutal-press { transition: transform var(--dur-press) var(--ease-out); }
+        .brutal-press:active { transform: translate(2px, 2px) !important; }
+        @media (hover: hover) {
+            .brutal-press:hover { transform: translate(-2px, -2px); }
+        }
+
+        @keyframes favBounce {
+            0%   { transform: scale(1) rotate(0); }
+            35%  { transform: scale(1.25) rotate(-12deg); }
+            70%  { transform: scale(0.92) rotate(4deg); }
+            100% { transform: scale(1) rotate(0); }
+        }
+        .fav-pop { animation: favBounce 0.42s var(--ease-snap); }
+
+        @keyframes chipCascade {
+            from { opacity: 0; transform: scale(0.92) translateY(4px); }
+            to   { opacity: 1; transform: none; }
+        }
+        .chip-anim { animation: chipCascade var(--dur-swap) var(--ease-out) both; }
+
+        @keyframes popScale {
+            0% { transform: scale(1); } 45% { transform: scale(1.09); } 100% { transform: scale(1); }
+        }
+        .pop-scale { animation: popScale var(--dur-swap) var(--ease-snap); }
+
+        @keyframes suggestionsIn {
+            from { opacity: 0; transform: scaleY(0.95) translateY(-4px); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        @keyframes swapIn {
+            from { opacity: 0; transform: translateX(12px); }
+            to   { opacity: 1; transform: none; }
+        }
+        .swap-in { animation: swapIn var(--dur-swap) var(--ease-out); }
+
+        /* Entrada de seções (stagger via --stagger-i inline) */
+        .animate-on-scroll.visible {
+            animation-delay: calc(var(--stagger-i, 0) * 45ms);
+        }
+
+        /* View Transitions (MPA) — degrada a no-op onde não houver suporte */
+        @view-transition { navigation: auto; }
+        ::view-transition-group(*) { animation-duration: 0.22s; }
+        ::view-transition-old(root),
+        ::view-transition-new(root) { animation-duration: 0.2s; }
+
+        /* ============================================
+           v2 — HEADER: busca embutida + responsividade
+           ============================================ */
+        .header-search {
+            flex: 1;
+            max-width: 520px;
+            position: relative;
+        }
+        .header-search .hero-search-box {
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            border-radius: var(--radius-lg);
+            margin: 0;
+            max-width: none;
+        }
+        .header-search .form-control {
+            font-family: var(--font-body);
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.6rem 0.75rem;
+        }
+        .header-search .btn-hero { padding: 0 1.1rem; font-size: 0.9rem; }
+
+        /* Visibilidade responsiva do header (mobile → tablet → desktop).
+           Base = mobile: sem busca no header, sem pills. */
+        .header-search { display: none; }
+        .nav-pills-wrap { display: none; }
+        @media (min-width: 768px) {
+            .header-search { display: block; }
+        }
+        @media (min-width: 992px) {
+            .nav-pills-wrap { display: flex; }
+        }
+
+        /* Suggestions dropdown (compartilhado) */
+        .search-suggestions {
+            position: absolute;
+            left: 0; right: 0;
+            margin-top: 8px;
+            background: #fff;
+            max-height: 320px;
+            overflow-y: auto;
+            z-index: 1200;
+            border-radius: var(--radius-md);
+            transform-origin: top center;
+        }
+        .search-suggestions.open { animation: suggestionsIn 0.13s var(--ease-out); }
+        .sugestao-item {
+            border: none;
+            border-bottom: 1px solid var(--brutal-gray-200);
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            color: var(--brutal-black);
+            transition: transform 0.12s var(--ease-out), background-color 0.12s ease;
+        }
+        .sugestao-item:last-child { border-bottom: none; }
+        @media (hover: hover) {
+            .sugestao-item:hover { transform: translateX(3px); background: var(--brutal-gray-100); }
+        }
+        .sugestao-item--viacao { background: #FFF9E6; font-weight: 700; }
+
+        /* ============================================
+           v2 — HOME grids
+           ============================================ */
+        .link-btn {
+            background: none; border: none; padding: 0;
+            font-size: 0.85rem; font-weight: 700;
+            color: var(--brutal-black); text-decoration: underline;
+            cursor: pointer;
+        }
+        .hero-linha-trocar {
+            background: none; border: none; padding: 0;
+            font-size: 0.8rem; font-weight: 700; color: #fff;
+            text-decoration: underline; cursor: pointer;
+        }
+        .seletor-overlay {
+            position: fixed; inset: 0;
+            background: rgba(23, 19, 13, 0.55);
+            z-index: 1300;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 0;
+        }
+        .seletor-overlay.open { display: flex; animation: overlayIn 0.15s ease; }
+        @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+        .seletor-modal {
+            width: 100%; max-width: 480px;
+            max-height: 80vh; overflow-y: auto;
+            padding: 20px;
+            border-bottom: none;
+            border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+            animation: sheetUp 0.22s var(--ease-out);
+        }
+        @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+        @media (min-width: 768px) {
+            .seletor-overlay { align-items: center; }
+            .seletor-modal { border-radius: var(--radius-xl); border-bottom: var(--border-width) solid var(--brutal-black); }
+            @keyframes sheetUp { from { transform: scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
+        }
+
+        .home-hero-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (min-width: 768px) {
+            .home-hero-grid { grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: stretch; }
+        }
+        @media (min-width: 992px) {
+            .home-hero-grid { grid-template-columns: 7fr 5fr; gap: 24px; }
+        }
+
+        /* Mobile: favoritos é seção simples; ≥768 vira card ao lado do hero (5c/5a). */
+        .favoritos-card { height: 100%; min-height: 232px; }
+        @media (min-width: 768px) {
+            .favoritos-card {
+                background: #fff;
+                border: var(--border-width) solid var(--brutal-black);
+                border-radius: var(--radius-xl);
+                box-shadow: 5px 5px 0 0 var(--brutal-black);
+                padding: 20px;
+                display: flex;
+                flex-direction: column;
+            }
+        }
+        .favoritos-list { display: flex; flex-direction: column; gap: 12px; }
+        .fav-item { position: relative; }
+        .fav-item .linha-row { transition: transform 0.15s var(--ease-out); }
+        .favoritos-list.editing .linha-row { transform: translateX(-46px); }
+        .remove-fav {
+            position: absolute;
+            top: 50%; right: 0;
+            transform: translateY(-50%) scale(0);
+            width: 38px; height: 38px;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--brutal-pink);
+            color: #fff;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            cursor: pointer;
+            transition: transform 0.15s var(--ease-snap);
+        }
+        .favoritos-list.editing .remove-fav { transform: translateY(-50%) scale(1); }
+
+        /* Populares: rows no mobile/tablet, cards verticais em 5 colunas no desktop */
+        .populares-list { display: flex; flex-direction: column; gap: 10px; }
+        @media (min-width: 768px) {
+            .populares-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        }
+        @media (min-width: 992px) {
+            .populares-list { grid-template-columns: repeat(5, 1fr); gap: 14px; }
+            .populares-list .linha-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .populares-list .linha-row .bi-chevron-right { display: none; }
+        }
+
+        .viacoes-grid { display: none; }
+        @media (min-width: 768px) {
+            .viacoes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        }
+        @media (min-width: 992px) {
+            .viacoes-grid { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        }
+        .viacao-card {
+            background: #fff;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-lg);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            padding: 16px 18px;
+            text-decoration: none;
+            color: var(--brutal-black);
+            display: block;
+        }
+        .home-comunidade-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        @media (min-width: 992px) {
+            .home-comunidade-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
+        }
+
+        /* ============================================
+           v2 — ROTA: header contextual, seletor de dia, chips
+           ============================================ */
+        .rota-ctx-bar {
+            background: var(--brutal-white);
+            border-bottom: var(--border-width) solid var(--brutal-black);
+            position: sticky; top: 0; z-index: 1030;
+        }
+        @media (min-width: 992px) { .rota-ctx-bar { display: none; } }
+        .rota-ctx-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.7rem 0;
+        }
+        .rota-desktop-nav { display: none; }
+        @media (min-width: 992px) { .rota-desktop-nav { display: block; } }
+
+        /* No mobile, só o sentido ativo aparece */
+        .js-painel.dir-hidden-mobile { display: none; }
+        @media (min-width: 768px) { .js-painel.dir-hidden-mobile { display: block; } }
+
+        .ctx-icon-btn {
+            width: 42px; height: 42px;
+            flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            color: var(--brutal-black);
+            text-decoration: none;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .ctx-icon-btn--yellow { background: var(--brutal-yellow); }
+        .ctx-icon-btn--report { color: var(--brutal-danger); }
+        .ctx-title {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: -0.5px;
+        }
+
+        .day-selector { display: flex; gap: 8px; }
+        .day-btn {
+            flex: 1;
+            padding: 10px 4px;
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.82rem;
+            color: var(--brutal-gray-500);
+            cursor: pointer;
+            transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-swap) ease, color var(--dur-swap) ease;
+        }
+        .day-btn:active { transform: translate(2px, 2px); }
+        .day-btn.active {
+            background: var(--brutal-yellow);
+            color: var(--brutal-black);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+        }
+        /* Dia sem horários: bloqueado, cinza, sem sombra */
+        .day-btn:disabled {
+            background: var(--brutal-gray-100);
+            color: #B7B2AA;
+            border-color: var(--cream-muted);
+            box-shadow: inset 2px 2px 0 0 rgba(23,19,13,0.06);
+            cursor: not-allowed;
+            transform: none;
+        }
+        .day-btn:disabled:active { transform: none; }
+
+        /* Painel de sentido */
+        .sentidos-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        @media (min-width: 768px) { .sentidos-grid { grid-template-columns: 1fr 1fr; gap: 16px; } }
+
+        .painel-direcao-v2 {
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-xl);
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
+            overflow: hidden;
+        }
+        .painel-header-v2 {
+            display: none; /* mobile usa pill tabs; header colorido só ≥768 */
+            align-items: center; justify-content: space-between;
+            gap: 8px;
+            padding: 12px 18px;
+            border-bottom: var(--border-width) solid var(--brutal-black);
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+        }
+        @media (min-width: 768px) { .painel-header-v2 { display: flex; } }
+        .painel-header-v2--dir1 { background: var(--brutal-pink); color: #fff; }
+        .painel-header-v2--dir2 { background: var(--brutal-yellow); color: var(--brutal-black); }
+        .painel-prox-pill {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 0.78rem;
+            background: #fff;
+            color: var(--brutal-black);
+            border: 2px solid var(--brutal-black);
+            border-radius: 999px;
+            padding: 4px 12px;
+            white-space: nowrap;
+        }
+
+        /* auto-fit: mais colunas quando os horários são curtos, menos quando há notas longas */
+        .chips-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+            gap: 8px;
+            padding: 16px 18px;
+        }
+
+        .chip-horario {
+            text-align: center;
+            font-family: var(--font-body);
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 8px 4px;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            background: #fff;
+            color: var(--brutal-black);
+            position: relative;
+            min-width: 0;
+        }
+        .chip-horario--jasaiu {
+            border-color: var(--cream-muted);
+            background: var(--brutal-cream);
+            color: #A8A29E;
+        }
+        .chip-horario--proximo {
+            background: var(--brutal-cyan);
+            border-color: var(--brutal-black);
+            color: #fff;
+        }
+        .chip-horario--proximo::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border: 2.5px solid var(--brutal-cyan);
+            border-radius: 11px;
+            opacity: 0;
+            animation: pulseRing 2.4s var(--ease-out) 3;
+        }
+        @keyframes pulseRing {
+            0% { opacity: 0.7; transform: scale(1); }
+            70% { opacity: 0; transform: scale(1.12); }
+            100% { opacity: 0; transform: scale(1.12); }
+        }
+        .chip-nota {
+            display: block;
+            width: fit-content;
+            max-width: 100%;
+            margin: 3px auto 0;
+            font-size: 0.5rem;
+            font-weight: 700;
+            background: var(--brutal-purple);
+            color: #fff;
+            border-radius: 3px;
+            padding: 1px 4px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        .chip-horario--jasaiu .chip-nota { opacity: 0.55; }
+
+        .chips-legenda {
+            display: flex; gap: 16px;
+            padding: 0 18px 14px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--brutal-gray-500);
+        }
+        .chips-legenda .dot {
+            display: inline-block; width: 10px; height: 10px;
+            border-radius: 3px; margin-right: 5px; vertical-align: -1px;
+        }
+
+        .rota-obs-box {
+            background: #FFF4CC;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-lg);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            padding: 14px 16px;
+        }
+
+        /* Card "próximo sai às" na rota */
+        .rota-next-card {
+            display: flex; align-items: center; gap: 14px;
+            background: #fff;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-xl);
+            box-shadow: 5px 5px 0 0 var(--brutal-black);
+            padding: 16px 18px;
+        }
+        .rota-next-icon {
+            display: flex; align-items: center; justify-content: center;
+            width: 46px; height: 46px; flex-shrink: 0;
+            background: var(--brutal-cyan);
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            color: #fff; font-size: 1.25rem;
+        }
+
         /* ---- Reduced Motion ---- */
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
@@ -717,6 +1397,9 @@
                 animation-iteration-count: 1 !important;
                 transition-duration: 0.01ms !important;
             }
+            ::view-transition-group(*),
+            ::view-transition-old(root),
+            ::view-transition-new(root) { animation: none !important; }
         }
 
         /* ---- Mobile ---- */
@@ -813,7 +1496,7 @@
 
     <!-- PWA Manifest & Meta Tags -->
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#FF6B9D">
+    <meta name="theme-color" content="#F6558C">
     <link rel="apple-touch-icon" sizes="192x192" href="/static/img/icon-192.png">
 
     <script type="application/ld+json">
@@ -831,21 +1514,28 @@
 <body>
     <!-- Navigation -->
     {% block navbar %}
-    <nav class="navbar navbar-expand-lg sticky-top">
-        <div class="container">
+    {% set p = request.url.path %}
+    <nav class="navbar sticky-top">
+        <div class="container d-flex align-items-center gap-2 gap-md-3">
             <a class="navbar-brand" href="/">
-                <img src="/static/img/bus_custom.svg" alt="usebusao.com" width="28" height="28" class="me-2">
-                <span>usebusao.com</span>
+                <span class="brand-icon-box">
+                    <img src="/static/img/bus_custom.svg" alt="" width="24" height="24">
+                </span>
+                <span>usebusão</span>
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Abrir menu de navegação">
-                <span class="navbar-toggler-icon"></span>
-            </button>
+            <div class="header-search">{{ ui.search_box() }}</div>
 
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto"></ul>
+            <div class="nav-pills-wrap align-items-center gap-2 ms-auto">
+                <a class="nav-pill{% if p == '/' %} active{% endif %}" href="/">Agora</a>
+                <a class="nav-pill{% if p.startswith('/rotas') %} active{% endif %}" href="/rotas">Rotas</a>
+                <a class="nav-pill{% if p.startswith('/sobre') %} active{% endif %}" href="/sobre">Sobre</a>
             </div>
 
+            <span class="navbar-clock ms-auto ms-lg-2" id="navbar-clock">
+                <span class="navbar-clock-dot"></span>
+                <span id="clock-agora">--:--</span>
+            </span>
         </div>
     </nav>
     {% endblock %}
@@ -855,12 +1545,12 @@
     <div id="banner-v6" class="d-none">
         <div class="launch-banner">
             <div class="container">
-                <div class="d-flex align-items-center justify-content-between py-2 px-3 gap-3">
-                    <span style="font-size: 0.92rem;">
-                        <i class="bi bi-info-circle-fill me-2"></i>
-                        <strong>Horários atualizados!</strong> Os horários da Linha 118 (Rio das Mortes) foram corrigidos com base em comunicado no zap. Confira os novos horários =D
+                <div class="launch-banner-inner">
+                    <span class="launch-banner-icon"><i class="bi bi-megaphone-fill"></i></span>
+                    <span class="launch-banner-text">
+                        <strong>Horários atualizados!</strong> A Linha 118 (Rio das Mortes) foi corrigida com base em comunicado no zap. Confira os novos horários.
                     </span>
-                    <button type="button" class="btn-close flex-shrink-0" aria-label="Fechar" onclick="dismissBannerV6()" style="filter: none;"></button>
+                    <button type="button" class="launch-banner-close" aria-label="Fechar" onclick="dismissBannerV6()"><i class="bi bi-x-lg"></i></button>
                 </div>
             </div>
         </div>
@@ -873,7 +1563,13 @@
             }
         })();
         function dismissBannerV6() {
-            document.getElementById('banner-v6').classList.add('d-none');
+            var el = document.getElementById('banner-v6');
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                el.classList.add('d-none');
+            } else {
+                el.classList.add('banner-collapsing');
+                setTimeout(function() { el.classList.add('d-none'); el.classList.remove('banner-collapsing'); }, 260);
+            }
             localStorage.setItem('usebusao_banner_v6', '1');
         }
     </script>
@@ -909,26 +1605,26 @@
         <div class="container">
             <div class="row align-items-center gy-3">
                 <div class="col-md-4 text-center text-md-start">
-                    <span style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">USEBUSAO.COM</span>
-                    <p class="mb-0 mt-1" style="font-size: 0.75rem; color: #999;">Horários de ônibus da região de São João del Rei</p>
+                    <span style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">usebusão</span>
+                    <p class="mb-0 mt-1" style="font-size: 0.75rem; color: var(--brutal-gray-500);">Horários de ônibus da região de São João del Rei</p>
                 </div>
                 <div class="col-md-4 text-center">
                     <div class="d-flex justify-content-center flex-wrap gap-2" style="font-size: 0.8rem;">
                         <a href="/">Início</a>
-                        <span style="color: #555;">|</span>
+                        <span style="color: var(--brutal-gray-200);">|</span>
                         <a href="/rotas">Todas as Rotas</a>
-                        <span style="color: #555;">|</span>
+                        <span style="color: var(--brutal-gray-200);">|</span>
                         <a href="/sobre">Sobre</a>
-                        <span style="color: #555;">|</span>
+                        <span style="color: var(--brutal-gray-200);">|</span>
                         <a href="/privacidade">Privacidade</a>
-                        <span style="color: #555;">|</span>
+                        <span style="color: var(--brutal-gray-200);">|</span>
                         <a href="/contato">Contato</a>
                     </div>
                 </div>
                 <div class="col-md-4 text-center text-md-end">
-                    <span style="font-size: 0.75rem; color: #999;">2026 USEBUSAO.COM</span>
+                    <span style="font-size: 0.75rem; color: var(--brutal-gray-500);">2026 usebusão</span>
                     <br>
-                    <span style="font-size: 0.7rem; color: #666;">Projeto comunitário sem fins lucrativos</span>
+                    <span style="font-size: 0.7rem; color: var(--brutal-gray-500);">Projeto comunitário sem fins lucrativos</span>
                 </div>
             </div>
         </div>
@@ -938,13 +1634,13 @@
     {% block bottom_nav %}
     <nav class="bottom-nav">
         <a href="/" class="bottom-nav-item position-relative" id="nav-home">
-            <i class="bi bi-house-door"></i>Início
+            <i class="bi bi-lightning-charge"></i>Agora
+        </a>
+        <a href="/rotas" class="bottom-nav-item position-relative" id="nav-buscar">
+            <i class="bi bi-search"></i>Buscar
         </a>
         <a href="#favoritos-section" class="bottom-nav-item position-relative" id="nav-fav" onclick="handleNavClick('nav-fav', '/?#favoritos-section')">
             <i class="bi bi-star"></i>Favoritos
-        </a>
-        <a href="#empresas-section" class="bottom-nav-item position-relative" id="nav-empresas" onclick="handleNavClick('nav-empresas', '/?#empresas-section')">
-            <i class="bi bi-building"></i>Empresas
         </a>
     </nav>
     {% endblock %}
@@ -961,26 +1657,22 @@
                 el.classList.remove('active');
                 const i = el.querySelector('i');
                 if (i) {
-                    if (i.classList.contains('bi-house-door-fill')) { i.classList.replace('bi-house-door-fill', 'bi-house-door'); }
+                    if (i.classList.contains('bi-lightning-charge-fill')) { i.classList.replace('bi-lightning-charge-fill', 'bi-lightning-charge'); }
                     if (i.classList.contains('bi-star-fill')) { i.classList.replace('bi-star-fill', 'bi-star'); }
-                    if (i.classList.contains('bi-building-fill')) { i.classList.replace('bi-building-fill', 'bi-building'); }
                 }
             });
 
             let activeId = 'nav-home';
-            if (path.includes('/empresa')) activeId = 'nav-empresas';
-            else if (path.includes('/rota')) activeId = 'nav-home';
+            if (path.startsWith('/rota') || path.startsWith('/empresa')) activeId = 'nav-buscar';
             else if (hash === '#favoritos-section') activeId = 'nav-fav';
-            else if (hash === '#empresas-section') activeId = 'nav-empresas';
 
             const activeEl = document.getElementById(activeId);
             if (activeEl) {
                 activeEl.classList.add('active');
                 const i = activeEl.querySelector('i');
                 if (i) {
-                    if (i.classList.contains('bi-house-door')) { i.classList.remove('bi-house-door'); i.classList.add('bi-house-door-fill'); }
+                    if (i.classList.contains('bi-lightning-charge')) { i.classList.remove('bi-lightning-charge'); i.classList.add('bi-lightning-charge-fill'); }
                     if (i.classList.contains('bi-star')) { i.classList.remove('bi-star'); i.classList.add('bi-star-fill'); }
-                    if (i.classList.contains('bi-building')) { i.classList.remove('bi-building'); i.classList.add('bi-building-fill'); }
                 }
             }
         }
@@ -1002,7 +1694,16 @@
         window.addEventListener('load', updateActiveNav);
         window.addEventListener('hashchange', updateActiveNav);
 
-        // Scroll animations
+        // Relógio "agora" da navbar
+        function tickClock() {
+            const el = document.getElementById('clock-agora');
+            if (!el) return;
+            el.textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+        tickClock();
+        setInterval(tickClock, 30000);
+
+        // Scroll animations (com stagger por ordem de entrada)
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const scrollObserver = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
@@ -1014,9 +1715,82 @@
             }, { threshold: 0.1 });
 
             document.addEventListener('DOMContentLoaded', () => {
-                document.querySelectorAll('.animate-on-scroll').forEach(el => scrollObserver.observe(el));
+                document.querySelectorAll('.animate-on-scroll').forEach((el, i) => {
+                    el.style.setProperty('--stagger-i', Math.min(i, 6));
+                    scrollObserver.observe(el);
+                });
+            });
+        } else {
+            document.addEventListener('DOMContentLoaded', () => {
+                document.querySelectorAll('.animate-on-scroll').forEach(el => el.classList.add('visible'));
             });
         }
+
+        // ---- Busca com sugestões (compartilhada: header, home, todas as rotas) ----
+        function attachSearch(form) {
+            const input = form.querySelector('.search-input');
+            const box = form.querySelector('.search-suggestions');
+            if (!input || !box) return;
+            let timer;
+
+            function render(data, query) {
+                box.innerHTML = '';
+                if (!data || data.length === 0) {
+                    box.innerHTML = `<div class="list-group-item text-center py-3" style="border:none; color: var(--brutal-gray-500);"><i class="bi bi-emoji-neutral me-1"></i> Nenhum resultado${query ? ' para "' + query + '"' : ''}</div>`;
+                } else {
+                    data.forEach(item => {
+                        const a = document.createElement('a');
+                        a.href = item.href || (item.tipo === 'viacao' ? `/rotas?viacao=${item.empresa_slug || item.slug}` : `/rota/${item.slug}`);
+                        a.className = 'list-group-item list-group-item-action sugestao-item' + (item.tipo === 'viacao' ? ' sugestao-item--viacao' : '');
+                        if (item.tipo === 'viacao') {
+                            a.innerHTML = `<span><i class="bi bi-building me-2"></i><strong>${item.nome}</strong></span><small style="color: var(--brutal-gray-500);">${item.empresa_nome || ''}</small>`;
+                        } else {
+                            const cor = corLinha(item.numero);
+                            a.innerHTML = `<span><span class="linha-badge me-2" style="background:${cor}; font-size:0.78rem; padding:3px 8px; min-width:0;">${item.numero}</span><strong>${item.nome}</strong></span><small style="color: var(--brutal-gray-500);">${item.empresa_nome || ''}</small>`;
+                        }
+                        box.appendChild(a);
+                    });
+                }
+                box.style.display = 'block';
+                box.classList.remove('open');
+                void box.offsetWidth;
+                box.classList.add('open');
+            }
+
+            function fetchSug(query, cb) {
+                fetch(`/api/rotas/sugestoes?q=${encodeURIComponent(query)}`)
+                    .then(r => r.json()).then(cb)
+                    .catch(() => { box.style.display = 'none'; });
+            }
+
+            input.addEventListener('input', function() {
+                const query = this.value.trim();
+                clearTimeout(timer);
+                if (query.length < 1) { box.style.display = 'none'; return; }
+                timer = setTimeout(() => fetchSug(query, d => render(d, query)), 250);
+            });
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const query = input.value.trim();
+                if (query.length < 1) return;
+                fetchSug(query, d => {
+                    if (d && d.length === 1) {
+                        const it = d[0];
+                        window.location.href = it.href || `/rota/${it.slug}`;
+                        return;
+                    }
+                    render(d, query);
+                });
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!form.contains(e.target)) box.style.display = 'none';
+            });
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('form[data-search]').forEach(attachSearch);
+        });
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -1107,36 +1881,33 @@
         },
 
         setupRotaButton: function() {
-            const btn = document.getElementById("btn-favorito");
-            if (!btn) return;
+            const self = this;
+            const btns = Array.from(document.querySelectorAll(".js-fav-btn"));
+            if (btns.length === 0) return;
 
-            const rotaId = parseInt(btn.dataset.rotaId);
-            const icon = document.getElementById("favorito-icon");
-            const text = document.getElementById("favorito-text");
+            const rotaId = parseInt(btns[0].dataset.rotaId);
 
-            const updateButtonState = (isFav) => {
+            const paintOne = (btn, isFav, animate) => {
+                const icon = btn.querySelector(".js-fav-icon");
+                const text = btn.querySelector(".js-fav-text");
+                // Favoritar sempre amarelo (mock): só troca ícone (estrela cheia) e texto.
                 if (isFav) {
-                    btn.classList.remove("btn-brutal-yellow");
-                    btn.classList.add("btn-brutal-pink");
-                    btn.style.backgroundColor = "";
-                    btn.style.color = "";
-                    if (icon) icon.className = "bi bi-trash-fill";
-                    if (text) text.textContent = "Remover dos Favoritos";
+                    if (icon) icon.className = "bi bi-star-fill js-fav-icon";
+                    if (text) text.textContent = "Favoritado";
                 } else {
-                    btn.classList.remove("btn-brutal-pink");
-                    btn.classList.add("btn-brutal-yellow");
-                    btn.style.backgroundColor = "";
-                    btn.style.color = "";
-                    if (icon) icon.className = "bi bi-star";
+                    if (icon) icon.className = "bi bi-star js-fav-icon";
                     if (text) text.textContent = "Favoritar";
+                }
+                if (animate && isFav && icon) {
+                    icon.classList.remove("fav-pop"); void icon.offsetWidth; icon.classList.add("fav-pop");
                 }
             };
 
-            if (this.isFavorito(rotaId)) {
-                updateButtonState(true);
-            }
+            const paintAll = (isFav, animate) => btns.forEach(b => paintOne(b, isFav, animate));
 
-            btn.addEventListener("click", () => {
+            paintAll(self.isFavorito(rotaId), false);
+
+            btns.forEach(btn => btn.addEventListener("click", () => {
                 const rota = {
                     rotaId: rotaId,
                     rotaSlug: btn.dataset.rotaSlug,
@@ -1145,19 +1916,19 @@
                     empresaSlug: btn.dataset.empresaSlug,
                     empresaNome: btn.dataset.empresaNome
                 };
-                const isFavorito = this.toggle(rota);
-                updateButtonState(isFavorito);
-            });
+                const isFavorito = self.toggle(rota);
+                paintAll(isFavorito, true);
+            }));
         },
 
         fetchProximosHorarios: async function(rotaId) {
             try {
                 const response = await fetch(`/api/rotas/${rotaId}/proximos?limite=2`);
+                if (response.status === 404) return { gone: true };  // rota removida/renomeada
                 if (!response.ok) return null;
                 return await response.json();
             } catch (e) {
-                console.error("Error fetching next schedules:", e);
-                return null;
+                return null;  // erro transitório (rede): não remove nada
             }
         },
 
@@ -1176,72 +1947,55 @@
             if (!section || !list) return;
 
             const favorites = this.getAll();
-            if (favorites.length === 0) {
-                section.classList.add("d-none");
-                return;
-            }
-
+            const emptyHint = document.getElementById("favoritos-empty");
+            // Card sempre visível (tamanho fixo); mostra dica quando não há favoritos.
             section.classList.remove("d-none");
             list.innerHTML = "";
+            if (emptyHint) emptyHint.style.display = favorites.length === 0 ? "block" : "none";
+            if (favorites.length === 0) return;
 
             favorites.forEach(fav => {
-                const col = document.createElement("div");
-                col.className = "col";
-                col.innerHTML = `
-                    <div class="card h-100 card--route">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <a href="/rota/${fav.rotaSlug || fav.rotaId}" class="text-decoration-none d-flex align-items-center gap-2">
-                                    <span class="badge-route-number" style="font-size: 0.9rem; padding: 0.3rem 0.6rem;">${fav.rotaNumero}</span>
-                                    <span class="fw-bold text-truncate" style="max-width: 170px; color: var(--brutal-black);">${fav.rotaNome}</span>
-                                </a>
-                                <button class="btn btn-sm btn-brutal-pink remove-fav d-flex align-items-center justify-content-center"
-                                        data-rota-id="${fav.rotaId}" title="Remover dos favoritos"
-                                        style="width: 32px; height: 32px; padding: 0; box-shadow: 2px 2px 0 0 var(--brutal-black);">
-                                    <i class="bi bi-trash-fill" style="font-size: 0.8rem;"></i>
-                                </button>
-                            </div>
-                            <small class="d-block mb-2" style="color: var(--brutal-gray-500);">${fav.empresaNome}</small>
-                            <div class="proximos-horarios" data-rota-id="${fav.rotaId}">
-                                <div class="skeleton" style="width: 100%; height: 20px;"></div>
-                            </div>
+                const item = document.createElement("div");
+                item.className = "fav-item position-relative";
+                item.innerHTML = `
+                    <a href="/rota/${fav.rotaSlug || fav.rotaId}" class="linha-row linha-row--favorito brutal-press">
+                        <span class="linha-badge" style="background: ${corLinha(fav.rotaNumero)};">${fav.rotaNumero}</span>
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="fw-bold text-truncate">${fav.rotaNome}</div>
+                            <div class="small" style="color: var(--brutal-gray-500);">${fav.empresaNome}</div>
                         </div>
-                    </div>
+                        <div class="text-end proximos-horarios" data-rota-id="${fav.rotaId}">
+                            <div class="skeleton" style="width: 56px; height: 20px;"></div>
+                        </div>
+                    </a>
+                    <button class="remove-fav" data-rota-id="${fav.rotaId}" title="Remover dos favoritos" aria-label="Remover">
+                        <i class="bi bi-trash-fill"></i>
+                    </button>
                 `;
-                list.appendChild(col);
+                list.appendChild(item);
 
                 this.fetchProximosHorarios(fav.rotaId).then(data => {
-                    const container = list.querySelector(`.proximos-horarios[data-rota-id="${fav.rotaId}"]`);
-                    if (!container) return;
-
-                    if (!data || !data.proximos || data.proximos.length === 0) {
-                        container.innerHTML = `<small style="color: var(--brutal-gray-500);"><i class="bi bi-moon me-1"></i>${data?.mensagem || "Sem horários hoje"}</small>`;
+                    // Rota removida/renomeada: limpa o favorito morto e some o card
+                    if (data && data.gone) {
+                        this.remove(fav.rotaId);
+                        item.remove();
+                        if (this.getAll().length === 0) section.classList.add("d-none");
                         return;
                     }
-
-                    let html = '<div class="d-flex flex-column gap-2">';
-                    data.proximos.forEach((h) => {
-                        const isUrgente = h.minutos_restantes <= 15;
-                        html += `
-                            <div style="border: 2px solid var(--brutal-black); border-radius: var(--radius-sm); background: var(--brutal-gray-100); padding: 0.4rem 0.5rem;">
-                                <div class="fw-bold text-truncate mb-1" title="${h.direcao}" style="font-size: 0.85rem;">
-                                    <i class="bi bi-chevron-right me-1" style="font-size: 0.65rem;"></i>${h.direcao}
-                                </div>
-                                <div class="d-flex ${h.anterior ? 'justify-content-between' : 'justify-content-end'}" style="font-size: 0.85rem;">
-                                    ${h.anterior ? `
-                                    <span style="color: var(--brutal-gray-500);">
-                                        Saiu <strong>${h.anterior}</strong> <span style="font-size: 0.8em;">(${this.formatMinutos(h.anterior_minutos)})</span>
-                                    </span>
-                                    ` : ''}
-                                    <span class="${isUrgente ? 'urgente' : ''}">
-                                        Próximo <strong>${h.hora}</strong> <span style="font-size: 0.8em; color: var(--brutal-gray-500);">(${this.formatMinutos(h.minutos_restantes)})</span>
-                                    </span>
-                                </div>
-                            </div>
-                        `;
-                    });
-                    html += '</div>';
-                    container.innerHTML = html;
+                    const container = list.querySelector(`.proximos-horarios[data-rota-id="${fav.rotaId}"]`);
+                    if (!container) return;
+                    if (!data || !data.proximos || data.proximos.length === 0) {
+                        container.innerHTML = `<small style="color: var(--brutal-gray-500);"><i class="bi bi-moon"></i></small>`;
+                        return;
+                    }
+                    const h = data.proximos[0];
+                    const sub = h.dia_label
+                        ? `<span style="color: var(--brutal-gray-500);">${h.dia_label}</span>`
+                        : `<span style="color: ${h.minutos_restantes <= 20 ? 'var(--brutal-danger)' : 'var(--brutal-cyan)'};">em ${this.formatMinutos(h.minutos_restantes)}</span>`;
+                    container.innerHTML = `
+                        <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; line-height: 1;">${h.hora}</div>
+                        <div style="font-size: 0.75rem; font-weight: 700;">${sub}</div>
+                    `;
                 });
             });
 
@@ -1253,6 +2007,11 @@
                     this.renderFavoritosHome();
                 });
             });
+        },
+
+        toggleEditFavoritos: function() {
+            const list = document.getElementById("favoritos-list");
+            if (list) list.classList.toggle("editing");
         },
 
         markChangesSeen: function(rotaId) {
@@ -1301,6 +2060,84 @@
     document.addEventListener("DOMContentLoaded", function() {
         Favoritos.restoreFromBackup();
     });
+    </script>
+
+    <!-- Cor do badge de linha: alternada por número (hash estável), sem marrom. -->
+    <script>
+    const LINE_COLORS = ["#D6336C", "#6A4BD1", "#00805B", "#1971C2", "#E03131", "#0B7285"];
+    function corLinha(numero) {
+        if (!numero) return LINE_COLORS[0];
+        let s = 0;
+        for (const c of String(numero)) s += c.charCodeAt(0);
+        return LINE_COLORS[s % LINE_COLORS.length];
+    }
+    </script>
+
+    <!-- Inline AcessoRotas JS ("sua linha de sempre") -->
+    <script>
+    const AcessoRotas = {
+        STORAGE_KEY: "usebusao_acessos",
+
+        getAll: function() {
+            try {
+                const data = localStorage.getItem(this.STORAGE_KEY);
+                return data ? JSON.parse(data) : {};
+            } catch (e) {
+                console.error("Error reading acessos:", e);
+                return {};
+            }
+        },
+
+        registrar: function(rota) {
+            if (!rota || !rota.rotaId) return;
+            try {
+                const acessos = this.getAll();
+                const atual = acessos[rota.rotaId];
+                acessos[rota.rotaId] = Object.assign({}, rota, {
+                    count: (atual ? atual.count : 0) + 1,
+                    lastAccess: new Date().toISOString()
+                });
+                localStorage.setItem(this.STORAGE_KEY, JSON.stringify(acessos));
+            } catch (e) {
+                console.error("Error registrando acesso:", e);
+            }
+        },
+
+        remover: function(rotaId) {
+            try {
+                const acessos = this.getAll();
+                delete acessos[rotaId];
+                localStorage.setItem(this.STORAGE_KEY, JSON.stringify(acessos));
+                const fx = this.getFixada();
+                if (fx && fx.rotaId === rotaId) localStorage.removeItem(this.FIXADA_KEY);
+            } catch (e) {}
+        },
+
+        maisAcessada: function() {
+            const entries = Object.values(this.getAll());
+            if (entries.length === 0) return null;
+            entries.sort((a, b) => b.count - a.count || new Date(b.lastAccess) - new Date(a.lastAccess));
+            return entries[0];
+        },
+
+        FIXADA_KEY: "usebusao_linha_fixada",
+
+        getFixada: function() {
+            try {
+                const raw = localStorage.getItem(this.FIXADA_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        },
+
+        fixar: function(rota) {
+            try { localStorage.setItem(this.FIXADA_KEY, JSON.stringify(rota)); } catch (e) {}
+        },
+
+        // A linha fixada manualmente ("trocar") tem prioridade sobre o histórico.
+        escolhidaOuMaisAcessada: function() {
+            return this.getFixada() || this.maisAcessada();
+        }
+    };
     </script>
 
     {% block extra_scripts %}{% endblock %}

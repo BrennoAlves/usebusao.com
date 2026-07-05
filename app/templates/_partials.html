@@ -1,0 +1,18 @@
+{# Caixa de busca reutilizável (header, home, todas as rotas).
+   Toda instância marca-se com data-search e é ligada por attachSearch() em base.html.
+   Params: variant = "hero" | "header" | "plain"; placeholder; button (bool). #}
+{% macro search_box(placeholder="Linha, bairro ou cidade…", button=true, variant="hero") %}
+<form class="search-form position-relative" data-search onsubmit="return false;">
+    <div class="hero-search-box">
+        <div class="input-group input-group-lg">
+            <span class="input-group-text bg-white border-0 ps-3">
+                <i class="bi bi-search" style="font-size: 1.1rem; color: var(--brutal-gray-500);"></i>
+            </span>
+            <input type="search" class="form-control border-0 search-input"
+                   placeholder="{{ placeholder }}" aria-label="Buscar" autocomplete="off">
+            {% if button %}<button class="btn-hero search-go" type="submit">BUSCAR</button>{% endif %}
+        </div>
+    </div>
+    <div class="list-group search-suggestions brutal-shadow brutal-border" style="display: none;"></div>
+</form>
+{% endmacro %}

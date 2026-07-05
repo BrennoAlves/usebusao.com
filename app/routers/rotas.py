@@ -57,11 +57,15 @@ class SugestaoBusca(BaseModel):
     nome: str
     slug: str
     empresa_nome: str | None
+    # tipo="rota" (default) ou "viacao"; href define o destino do clique.
+    tipo: str = "rota"
+    href: str | None = None
+    empresa_slug: str | None = None
 
 
 @router.get("/rotas/sugestoes", response_model=list[SugestaoBusca])
 async def buscar_sugestoes(q: str = "", db: AsyncSession = Depends(get_db)):
-    """Autocomplete suggestions for routes."""
+    """Sugestões de autocomplete para rotas e viações."""
     if not q or len(q.strip()) < 1:
         return []
 
@@ -70,7 +74,45 @@ async def buscar_sugestoes(q: str = "", db: AsyncSession = Depends(get_db)):
     # Split terms
     terms = q.strip().split()
 
-    # Base query
+    sugestoes: list[SugestaoBusca] = []
+
+    # 1) Viações cujo nome casa com a busca inteira aparecem no topo, levando
+    #    à lista de rotas já filtrada por aquela viação.
+    q_clean = remove_accents(q.strip())
+    empresa_query = (
+        select(Empresa)
+        .where(
+            Empresa.ativa == True,
+            func.unaccent(Empresa.nome).ilike(f"%{q_clean}%"),
+        )
+        .order_by(Empresa.nome)
+        .limit(4)
+    )
+    empresas = (await db.execute(empresa_query)).scalars().all()
+    if empresas:
+        # Uma query agrupada para as contagens (evita N+1 no autocomplete).
+        emp_ids = [e.id for e in empresas]
+        contagem_rows = await db.execute(
+            select(Rota.empresa_id, func.count(Rota.id))
+            .where(Rota.empresa_id.in_(emp_ids), Rota.ativa == True)
+            .group_by(Rota.empresa_id)
+        )
+        contagens = {emp_id: total for emp_id, total in contagem_rows.all()}
+        for emp in empresas:
+            sugestoes.append(
+                SugestaoBusca(
+                    id=emp.id,
+                    numero="",
+                    nome=emp.nome,
+                    slug=emp.slug,
+                    empresa_nome=f"{contagens.get(emp.id, 0)} rotas",
+                    tipo="viacao",
+                    href=f"/rotas?viacao={emp.slug}",
+                    empresa_slug=emp.slug,
+                )
+            )
+
+    # 2) Rotas que casam com todos os termos.
     query = (
         select(Rota)
         .join(Empresa, Rota.empresa_id == Empresa.id)
@@ -101,16 +143,20 @@ async def buscar_sugestoes(q: str = "", db: AsyncSession = Depends(get_db)):
     result = await db.execute(query)
     rotas = result.scalars().all()
 
-    return [
+    sugestoes.extend(
         SugestaoBusca(
             id=rota.id,
             numero=rota.numero,
             nome=rota.nome,
             slug=rota.slug,
             empresa_nome=rota.empresa.nome if rota.empresa else None,
+            tipo="rota",
+            href=f"/rota/{rota.slug}",
+            empresa_slug=rota.empresa.slug if rota.empresa else None,
         )
         for rota in rotas
-    ]
+    )
+    return sugestoes
 
 
 class ProximoHorario(BaseModel):
@@ -121,6 +167,10 @@ class ProximoHorario(BaseModel):
     minutos_restantes: int
     anterior: str | None = None
     anterior_minutos: int | None = None
+    # Até 2 horários que saem depois do próximo (mesmo sentido).
+    depois: list[str] = []
+    # Quando o próximo é em outro dia: "amanhã", "seg", "sáb"... (None = hoje).
+    dia_label: str | None = None
 
 
 class ProximosHorariosResponse(BaseModel):
@@ -373,56 +423,60 @@ async def get_proximos_horarios(
     current_time = now.time()
     current_weekday = now.weekday()  # 0=Monday, 6=Sunday
 
-    # Get schedules for today
-    query = (
-        select(Horario)
-        .where(Horario.rota_id == rota_id, Horario.dia_semana == current_weekday)
-        .order_by(Horario.hora)
-    )
+    # Todos os horários da rota (todos os dias), para poder olhar o próximo dia
+    # quando não houver mais saídas hoje.
+    query = select(Horario).where(Horario.rota_id == rota_id).order_by(Horario.hora)
     result = await db.execute(query)
-    horarios = result.scalars().all()
+    todos_horarios = result.scalars().all()
+
+    def _to_time(h) -> dt_time:
+        return dt_time.fromisoformat(h) if isinstance(h, str) else h
+
+    # Agrupa por sentido → dia da semana → lista de horas (ordenadas).
+    por_sentido: dict[str, dict[int, list[dt_time]]] = {}
+    for h in todos_horarios:
+        direcao = (h.observacao or "—").strip()
+        por_sentido.setdefault(direcao, {}).setdefault(h.dia_semana, []).append(_to_time(h.hora))
+    for dias in por_sentido.values():
+        for lst in dias.values():
+            lst.sort()
+
+    dias_curto = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
     proximos = []
-
-    # Agrupar por observacao (sentido)
-    horarios_por_sentido: dict[str, list[Horario]] = {}
-    for h in horarios:
-        direcao = (h.observacao or "—").strip()
-        if direcao not in horarios_por_sentido:
-            horarios_por_sentido[direcao] = []
-        horarios_por_sentido[direcao].append(h)
-
-    # Identificar direcoes principais (Top 2 com mais horarios, ou alfabeticamente)
-    direcoes = sorted(horarios_por_sentido.keys())[:2]
+    # Direções com saída hoje entram primeiro; senão, as que têm em qualquer dia.
+    direcoes = sorted(
+        [d for d, dias in por_sentido.items() if dias.get(current_weekday)]
+    )[:2]
+    if not direcoes:
+        direcoes = sorted(por_sentido.keys())[:2]
 
     for direcao in direcoes:
-        schedules = horarios_por_sentido[direcao]
+        dias = por_sentido[direcao]
+        horas_hoje = dias.get(current_weekday, [])
 
-        # Encontrar o próximo e o anterior horário para este sentido
         anterior_hora = None
         proximo_hora = None
-
-        for horario in schedules:
-            hora = horario.hora
-            if isinstance(hora, str):
-                hora = dt_time.fromisoformat(hora)
-
+        proximo_idx = None
+        for idx, hora in enumerate(horas_hoje):
             if hora > current_time:
                 proximo_hora = hora
+                proximo_idx = idx
                 break
             anterior_hora = hora
 
+        anterior_str = None
+        anterior_min = None
+        if anterior_hora:
+            anterior_str = anterior_hora.strftime("%H:%M")
+            ant_dt = datetime.combine(now.date(), anterior_hora)
+            anterior_min = int((now - ant_dt).total_seconds() / 60)
+
         if proximo_hora:
-            hora_datetime = datetime.combine(now.date(), proximo_hora)
-            minutos = int((hora_datetime - now).total_seconds() / 60)
-
-            anterior_str = None
-            anterior_min = None
-            if anterior_hora:
-                anterior_str = anterior_hora.strftime("%H:%M")
-                ant_datetime = datetime.combine(now.date(), anterior_hora)
-                anterior_min = int((now - ant_datetime).total_seconds() / 60)
-
+            # Próximo é hoje.
+            hora_dt = datetime.combine(now.date(), proximo_hora)
+            minutos = int((hora_dt - now).total_seconds() / 60)
+            depois = [h.strftime("%H:%M") for h in horas_hoje[proximo_idx + 1 : proximo_idx + 3]]
             proximos.append(
                 ProximoHorario(
                     hora=proximo_hora.strftime("%H:%M"),
@@ -430,15 +484,39 @@ async def get_proximos_horarios(
                     minutos_restantes=minutos,
                     anterior=anterior_str,
                     anterior_minutos=anterior_min,
+                    depois=depois,
                 )
             )
+            continue
 
-    # Sort by time
-    proximos.sort(key=lambda x: x.minutos_restantes)
+        # Não há mais hoje: procura o primeiro dia seguinte com saídas neste sentido.
+        for d in range(1, 8):
+            alvo = (current_weekday + d) % 7
+            horas_alvo = dias.get(alvo)
+            if not horas_alvo:
+                continue
+            proximo_hora = horas_alvo[0]
+            alvo_dt = datetime.combine(now.date(), proximo_hora) + timedelta(days=d)
+            minutos = int((alvo_dt - now).total_seconds() / 60)
+            proximos.append(
+                ProximoHorario(
+                    hora=proximo_hora.strftime("%H:%M"),
+                    direcao=direcao,
+                    minutos_restantes=minutos,
+                    anterior=anterior_str,
+                    anterior_minutos=anterior_min,
+                    depois=[h.strftime("%H:%M") for h in horas_alvo[1:3]],
+                    dia_label="amanhã" if d == 1 else dias_curto[alvo],
+                )
+            )
+            break
+
+    # Ordena: os de hoje (sem dia_label) primeiro, por tempo restante.
+    proximos.sort(key=lambda x: (x.dia_label is not None, x.minutos_restantes))
 
     mensagem = None
     if not proximos:
-        mensagem = "Nao ha mais horarios para hoje"
+        mensagem = "Sem horários cadastrados"
 
     return ProximosHorariosResponse(
         rota_id=rota.id,

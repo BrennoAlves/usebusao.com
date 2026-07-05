@@ -21,8 +21,7 @@ from app.utils.timeutils import utcnow
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Empresa, EventoEspecial, Horario, HorarioEspecial, MudancaHorario, Rota
-from ..services.diff import get_recent_changes as get_recent_diff_changes
+from ..models import Empresa, EventoEspecial, HorarioEspecial, Rota
 from ..services.estatisticas import get_rotas_populares, registrar_acesso
 from ..utils.notificacoes import notificar_cc
 
@@ -233,6 +232,22 @@ templates.env.globals["cache_v"] = str(int(time.time()))
 templates.env.globals["turnstile_site_key"] = get_settings().turnstile_site_key
 
 
+# Paleta dos badges de número de linha — cores fortes com texto branco (contraste AA),
+# atribuídas por linha (hash estável do número), alternando. Sem marrom.
+LINE_COLORS = ["#D6336C", "#6A4BD1", "#00805B", "#1971C2", "#E03131", "#0B7285"]
+
+
+def cor_linha(numero: str | None) -> str:
+    """Retorna uma cor estável para o badge da linha a partir do número."""
+    if not numero:
+        return LINE_COLORS[0]
+    idx = sum(ord(c) for c in str(numero)) % len(LINE_COLORS)
+    return LINE_COLORS[idx]
+
+
+templates.env.globals["cor_linha"] = cor_linha
+
+
 @router.get("/", response_class=HTMLResponse)
 async def home(
     request: Request,
@@ -278,7 +293,7 @@ async def home(
         )
 
     # Get popular routes (based on real access count)
-    rotas_populares = await get_rotas_populares(db, limit=6, days=30)
+    rotas_populares = await get_rotas_populares(db, limit=5, days=30)
 
     # Eventos especiais ativos para destaque na home
     from datetime import date as date_cls
@@ -374,8 +389,6 @@ async def home(
             }
         )
 
-    mudancas_recentes = await get_recent_diff_changes(db, days=7, limit=5)
-
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -384,7 +397,6 @@ async def home(
             "empresas": empresas_data,
             "rotas_populares": rotas_populares,
             "eventos_especiais_home": eventos_especiais_home,
-            "mudancas_recentes": mudancas_recentes,
             "page_title": "usebusao.com - Horários de Ônibus",
         },
     )
@@ -392,70 +404,13 @@ async def home(
 
 @router.get("/empresa/{slug}", response_class=HTMLResponse)
 async def empresa_page(request: Request, slug: str, db: AsyncSession = Depends(get_db)):
-    """Company page with list of routes."""
-    # Get empresa
-    query = select(Empresa).where(Empresa.slug == slug)
-    result = await db.execute(query)
-    empresa = result.scalar_one_or_none()
-
+    """Página de empresa foi consolidada em /rotas com filtro por viação (redesign v2)."""
+    empresa = (
+        await db.execute(select(Empresa.id).where(Empresa.slug == slug))
+    ).scalar_one_or_none()
     if not empresa:
         raise HTTPException(status_code=404, detail="Empresa não encontrada")
-
-    # Get routes with schedule count and recent changes check efficiently
-    from datetime import timedelta
-
-    seven_days_ago = utcnow() - timedelta(days=7)
-
-    # Use distinct counts because of multiple joins
-    rotas_query = (
-        select(
-            Rota,
-            func.count(func.distinct(Horario.id)).label("horarios_count"),
-            func.count(func.distinct(MudancaHorario.id)).label("mudancas_count"),
-        )
-        .outerjoin(Horario, Horario.rota_id == Rota.id)
-        .outerjoin(
-            MudancaHorario,
-            and_(MudancaHorario.rota_id == Rota.id, MudancaHorario.data >= seven_days_ago),
-        )
-        .where(Rota.empresa_id == empresa.id, Rota.ativa == True)
-        .group_by(Rota.id)
-        .having(func.count(func.distinct(Horario.id)) > 0)
-        .order_by(Rota.numero)
-    )
-    rotas_result = await db.execute(rotas_query)
-    rotas_rows = rotas_result.all()
-
-    rotas_data = []
-    for row in rotas_rows:
-        rota = row[0]
-        horarios_count = row[1]
-        mudancas_count = row[2]
-
-        rotas_data.append(
-            {
-                "id": rota.id,
-                "slug": rota.slug,
-                "numero": rota.numero,
-                "nome": rota.nome,
-                "origem": rota.origem,
-                "destino": rota.destino,
-                "tipo": rota.tipo,
-                "tem_mudancas_recentes": mudancas_count > 0,
-                "horarios_count": horarios_count,
-            }
-        )
-
-    return templates.TemplateResponse(
-        request,
-        "empresa.html",
-        {
-            "request": request,
-            "empresa": empresa,
-            "rotas": rotas_data,
-            "page_title": f"{empresa.nome} - usebusao.com",
-        },
-    )
+    return RedirectResponse(url=f"/rotas?viacao={slug}", status_code=301)
 
 
 @router.get("/rota/{rota_slug}", response_class=HTMLResponse)
@@ -502,19 +457,6 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
         len(horarios_tabela["dir2"]["domingo"]),
         1,  # At least 1 row
     )
-
-    # Get recent changes
-    from datetime import timedelta
-
-    seven_days_ago = utcnow() - timedelta(days=7)
-
-    mudancas_query = (
-        select(MudancaHorario)
-        .where(MudancaHorario.rota_id == rota.id, MudancaHorario.data >= seven_days_ago)
-        .order_by(MudancaHorario.data.desc())
-    )
-    mudancas_result = await db.execute(mudancas_query)
-    mudancas = mudancas_result.scalars().all()
 
     # Fetch related routes (same origin or destination)
     # Matches if origin matches origin/dest OR dest matches origin/dest
@@ -580,6 +522,13 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             1,
         )
 
+    # Tipo do dia atual (fuso de São Paulo) para o seletor de dia abrir no dia certo.
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _ZoneInfo
+
+    _weekday = _dt.now(_ZoneInfo("America/Sao_Paulo")).weekday()  # 0=seg .. 6=dom
+    dia_tipo_hoje = "sabado" if _weekday == 5 else "domingo" if _weekday == 6 else "uteis"
+
     return templates.TemplateResponse(
         request,
         "rota.html",
@@ -589,7 +538,6 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             "empresa": rota.empresa,
             "horarios_tabela": horarios_tabela,
             "max_linhas": max_linhas,
-            "mudancas": mudancas,
             "rotas_relacionadas": rotas_relacionadas,
             "observacoes_lista": observacoes_lista,
             "legendas": legendas,
@@ -597,6 +545,7 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             "evento_pre_inicio": evento_pre_inicio,
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
+            "dia_tipo_hoje": dia_tipo_hoje,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
         },
     )
@@ -606,10 +555,11 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
 async def todas_rotas(
     request: Request,
     page: int = Query(1, ge=1),
-    limit: int = Query(50, ge=1, le=100),
+    limit: int = Query(500, ge=1, le=1000),
+    viacao: str | None = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all routes page with pagination."""
+    """Lista todas as rotas; filtro e busca são client-side (tudo renderizado)."""
     offset = (page - 1) * limit
 
     # Base query for active routes
@@ -639,6 +589,7 @@ async def todas_rotas(
             "page": page,
             "total_pages": total_pages,
             "limit": limit,
+            "viacao_inicial": viacao,
             "page_title": "Todas as Rotas - usebusao.com",
         },
     )
@@ -660,13 +611,13 @@ async def sobre_page(request: Request):
 @router.get("/metodologia", response_class=HTMLResponse)
 async def metodologia_page():
     """Mantém compatibilidade de URL antiga com redirect permanente."""
-    return RedirectResponse(url="/sobre#metodologia", status_code=301)
+    return RedirectResponse(url="/sobre", status_code=301)
 
 
 @router.get("/fontes", response_class=HTMLResponse)
 async def fontes_page():
     """Mantém compatibilidade de URL antiga com redirect permanente."""
-    return RedirectResponse(url="/sobre#fontes", status_code=301)
+    return RedirectResponse(url="/sobre", status_code=301)
 
 
 @router.get("/privacidade", response_class=HTMLResponse)
