@@ -43,6 +43,9 @@ def test_title_case_pt_br():
     # Caixa alta do scraping vira prosa legível; conectores minúsculos preservados.
     assert _titulo("SÃO JOÃO DEL REI") == "São João del Rei"
     assert _titulo("CONCEIÇÃO DA BARRA DE MINAS") == "Conceição da Barra de Minas"
+    # Segmentos separados por "/" começam maiúsculos dos dois lados.
+    assert _titulo("TREVO/CIDADE") == "Trevo/Cidade"
+    assert _titulo("GIAROLA/COLINAS DEL REI") == "Giarola/Colinas del Rei"
     out = gerar_conteudo_rota(_rota(), _TABELA)
     assert "SÃO JOÃO" not in out["paragrafos"][0]  # nada de caixa alta na prosa
 

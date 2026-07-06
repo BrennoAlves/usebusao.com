@@ -16,10 +16,17 @@ from __future__ import annotations
 _MINUSCULAS = {"de", "da", "do", "das", "dos", "del", "e", "di", "du"}
 
 
+def _cap(palavra: str) -> str:
+    """Primeira letra maiúscula, resto como está."""
+    return palavra[:1].upper() + palavra[1:] if palavra else palavra
+
+
 def _titulo(texto: str | None) -> str:
     """Title case pt-BR: nomes vêm em CAIXA ALTA do scraping; deixa legíveis na prosa.
 
-    'SÃO JOÃO DEL REI' -> 'São João del Rei'. Mantém conectores minúsculos.
+    'SÃO JOÃO DEL REI' -> 'São João del Rei' e 'TREVO/CIDADE' -> 'Trevo/Cidade'.
+    Cada segmento separado por '/' começa maiúsculo; conectores (de/da/del...) ficam
+    minúsculos só no meio de um nome.
     """
     if not texto:
         return texto or ""
@@ -27,10 +34,13 @@ def _titulo(texto: str | None) -> str:
     out = []
     for i, w in enumerate(palavras):
         wl = w.lower()
-        if i > 0 and wl in _MINUSCULAS:
+        if "/" in wl:
+            # 'GIAROLA/COLINAS' -> 'Giarola/Colinas' (cada lado é um nome próprio)
+            out.append("/".join(_cap(seg) for seg in wl.split("/")))
+        elif i > 0 and wl in _MINUSCULAS:
             out.append(wl)
         else:
-            out.append(wl[:1].upper() + wl[1:])
+            out.append(_cap(wl))
     return " ".join(out)
 
 
