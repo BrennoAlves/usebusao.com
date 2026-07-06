@@ -7,20 +7,23 @@
 <script type="application/json" id="rotas-populares-json">{{ (rotas_populares or []) | tojson }}</script>
 
 <!-- Linha 1: hero "sua linha de sempre" + favoritos (lado a lado em ≥768) -->
-<div class="home-hero-grid mb-4 mb-lg-5 animate-on-scroll">
+<!-- Sem animate-on-scroll aqui: é o LCP da home, tem que estar no primeiro paint. -->
+<div class="home-hero-grid mb-4 mb-lg-5">
     <div class="hero-col">
-        <!-- HERO: preenchido via JS (histórico de acessos → fallback popular) -->
-        <section class="d-none" id="hero-linha-sempre-wrap">
-            <a href="#" id="hero-linha-sempre" class="hero-linha-sempre brutal-press">
+        <!-- HERO: fallback popular renderizado no servidor (primeiro paint);
+             o JS repinta por cima com a linha do usuário (localStorage) e os horários. -->
+        {% set _pop = rotas_populares[0] if rotas_populares else None %}
+        <section class="{% if not _pop %}d-none{% endif %}" id="hero-linha-sempre-wrap">
+            <a href="{% if _pop %}/rota/{{ _pop.slug }}{% else %}#{% endif %}" id="hero-linha-sempre" class="hero-linha-sempre brutal-press">
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="hero-linha-tag" id="hero-linha-tag">Sua linha de sempre</span>
+                    <span class="hero-linha-tag" id="hero-linha-tag">Linha mais popular</span>
                     <button type="button" class="hero-linha-trocar" id="hero-linha-trocar">trocar</button>
                 </div>
                 <div class="d-flex align-items-center gap-3">
-                    <span class="badge-route-number" style="font-size: 1.4rem;" id="hero-linha-numero"></span>
+                    <span class="badge-route-number" style="font-size: 1.4rem;" id="hero-linha-numero">{% if _pop %}{{ _pop.numero }}{% endif %}</span>
                     <div style="min-width: 0;">
-                        <div class="hero-linha-nome" id="hero-linha-nome"></div>
-                        <div class="hero-linha-sub" id="hero-linha-sub"></div>
+                        <div class="hero-linha-nome" id="hero-linha-nome">{% if _pop %}{{ _pop.nome }}{% endif %}</div>
+                        <div class="hero-linha-sub" id="hero-linha-sub">{% if _pop %}{{ _pop.empresa_nome }}{% endif %}</div>
                     </div>
                 </div>
                 <div class="hero-linha-next" id="hero-linha-next" style="display: none;">
