@@ -104,6 +104,46 @@
         </div>
     </div>
 
+    <!-- ============ FEEDBACK DO REDESIGN ============ -->
+    <div class="dash-section">
+        <span class="chip"><i class="bi bi-palette-fill me-1"></i>Feedback do redesign</span>
+        <span class="hint ms-2">votação "gostou / não gostou" na Home</span>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-cyan);">
+                <div class="stat-value text-white">{{ votos_design.gostou }}</div>
+                <div class="stat-label text-white">😄 Gostaram</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box">
+                <div class="stat-value">{{ votos_design.nao_gostou }}</div>
+                <div class="stat-label">😕 Não curtiram</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-yellow);">
+                <div class="stat-value">{{ votos_design.total }}</div>
+                <div class="stat-label text-dark">Total de votos</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-box" style="background: var(--brutal-purple);">
+                <div class="stat-value text-white">{{ votos_design.pct_gostou }}%</div>
+                <div class="stat-label text-white">Aprovação</div>
+            </div>
+        </div>
+    </div>
+
+    {% if votos_design.total > 0 %}
+    <div class="mb-4" style="border: 2.5px solid var(--brutal-black); box-shadow: 3px 3px 0 0 var(--brutal-black); background: #fff; overflow: hidden; height: 26px; display: flex;">
+        <div style="background: var(--brutal-cyan); width: {{ votos_design.pct_gostou }}%;" title="Gostaram"></div>
+        <div style="background: var(--brutal-danger); flex: 1;" title="Não curtiram"></div>
+    </div>
+    {% endif %}
+
     <!-- ============ ENGAJAMENTO & RETORNO ============ -->
     <div class="dash-section">
         <span class="chip"><i class="bi bi-arrow-repeat me-1"></i>Engajamento &amp; retorno</span>

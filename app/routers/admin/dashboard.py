@@ -16,7 +16,15 @@ from sqlalchemy.orm import selectinload
 from app.utils.timeutils import utcnow
 
 from ...database import get_db
-from ...models import Empresa, Horario, LogExecucao, ProblemaRota, Rota, SyncLog
+from ...models import (
+    Empresa,
+    Horario,
+    LogExecucao,
+    ProblemaRota,
+    Rota,
+    SyncLog,
+    VotoDesign,
+)
 from ...services.estatisticas import (
     get_acessos_por_dia,
     get_acessos_por_origem,
@@ -105,6 +113,25 @@ async def admin_dashboard(
     sync_logs_query = select(SyncLog).order_by(SyncLog.created_at.desc()).limit(10)
     sync_logs = (await db.execute(sync_logs_query)).scalars().all()
 
+    # Votação do redesign (gostou / não gostou)
+    votos_gostou = (
+        await db.execute(
+            select(func.count(VotoDesign.id)).where(VotoDesign.gostou == True)  # noqa: E712
+        )
+    ).scalar() or 0
+    votos_nao = (
+        await db.execute(
+            select(func.count(VotoDesign.id)).where(VotoDesign.gostou == False)  # noqa: E712
+        )
+    ).scalar() or 0
+    votos_total = votos_gostou + votos_nao
+    votos_design = {
+        "gostou": votos_gostou,
+        "nao_gostou": votos_nao,
+        "total": votos_total,
+        "pct_gostou": round(votos_gostou / votos_total * 100) if votos_total else 0,
+    }
+
     # Info do scheduler
     scheduler = get_scheduler()
     next_scraping = None
@@ -135,6 +162,7 @@ async def admin_dashboard(
             "reincidencia_visitantes": reincidencia_visitantes,
             "estatisticas_404": estatisticas_404,
             "next_scraping": next_scraping,
+            "votos_design": votos_design,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
             "sync_logs": sync_logs,

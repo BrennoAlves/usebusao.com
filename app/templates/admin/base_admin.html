@@ -16,25 +16,40 @@
     <!-- Admin Specific Styles (Extending Neobrutalism) -->
     <style>
         :root {
-            /* Importing core variables from style.css effectively, ensuring they are present */
-            --brutal-pink: #FF6B9D;
-            --brutal-yellow: #FFE156;
-            --brutal-purple: #9B5DE5;
-            --brutal-cyan: #4ECDC4;
-            --brutal-black: #1A1A1A;
-            --brutal-white: #FAFAFA;
-            --brutal-cream: #FFF8E7;
+            /* Design system v2.0 — espelha os tokens do site público (base.html) */
+            --brutal-pink: #F6558C;
+            --brutal-yellow: #FFD02E;
+            --brutal-purple: #7C5CE0;
+            --brutal-cyan: #00B37E;
+
+            --brutal-black: #17130D;
+            --brutal-white: #FBF4E4;
+            --brutal-cream: #FBF4E4;
+            --brutal-gray-100: #F5F5F5;
+            --brutal-gray-200: #E7E5E4;
+            --brutal-gray-500: #57534E;
+
+            --brutal-success: #00B37E;
+            --brutal-danger: #EF4444;
+            --brutal-info: #3B82F6;
+
             --font-display: 'Space Grotesk', sans-serif;
             --font-body: 'Inter', sans-serif;
             --border-width: 3px;
             --shadow-offset: 5px;
+            --radius-sm: 4px;
             --radius-md: 8px;
+            --radius-lg: 12px;
+            --radius-xl: 16px;
         }
 
         body {
-            background-color: #f0f0f0;
-            background-image: radial-gradient(var(--brutal-black) 1px, transparent 0);
-            background-size: 24px 24px;
+            font-family: var(--font-body);
+            color: var(--brutal-black);
+            /* Fundo "papel" creme com textura de pontos em tinta bem sutil */
+            background-color: var(--brutal-cream);
+            background-image: radial-gradient(rgba(23, 19, 13, 0.07) 1px, transparent 0);
+            background-size: 22px 22px;
         }
 
         .admin-navbar {

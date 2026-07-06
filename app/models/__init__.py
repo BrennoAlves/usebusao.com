@@ -16,6 +16,7 @@ from .problema_rota import ProblemaRota
 from .recado import Recado
 from .rota import Rota
 from .system import LogLevel, SyncLog
+from .voto_design import VotoDesign
 
 __all__ = [
     "Empresa",
@@ -33,4 +34,5 @@ __all__ = [
     "HorarioEspecial",
     "AnimalAdocao",
     "EventoRota",
+    "VotoDesign",
 ]
