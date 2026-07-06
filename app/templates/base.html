@@ -93,10 +93,24 @@
             /* Cream escuro para chips "já saiu" */
             --cream-muted: #D6D3D1;
 
-            /* Motion — durações e curvas (a "física" neobrutalista) */
+            /* ===== CATÁLOGO DE MOTION (a "física" neobrutalista) =====
+               Tokens de duração: press (clique) < swap (troca de estado) <
+               enter (entrada) < page (transição entre telas).
+               Easings: --ease-snap (overshoot brutal) · --ease-out (desaceleração).
+               Animações nomeadas no CSS abaixo:
+                 fadeSlideUp   — entrada on-scroll (IntersectionObserver, stagger)
+                 favBounce     — pop ao favoritar (.fav-pop)
+                 chipCascade   — cascata dos chips de horário (.chip-anim)
+                 popScale/swapIn — troca de conteúdo pontual
+                 pulseRing     — anel de atenção (próxima saída / fav-flash)
+                 confete-cai   — confete do voto
+                 slug-indicator — indicador "líquido" dos seletores (JS attachSlug)
+                 view-transition — morph do badge da linha entre telas (MPA)
+               Tudo neutralizado sob prefers-reduced-motion (bloco no fim do CSS). */
             --dur-press: 90ms;
             --dur-swap: 180ms;
-            --dur-enter: 350ms;
+            --dur-enter: 250ms;
+            --dur-page: 220ms;
             --ease-snap: cubic-bezier(.2, .9, .3, 1.15);
             --ease-out: cubic-bezier(.22, 1, .36, 1);
 
@@ -1051,9 +1065,13 @@
 
         /* View Transitions (MPA) — degrada a no-op onde não houver suporte */
         @view-transition { navigation: auto; }
-        ::view-transition-group(*) { animation-duration: 0.22s; }
+        /* Morph: o grupo (badge nomeado) desliza/cresce entre telas com overshoot. */
+        ::view-transition-group(*) {
+            animation-duration: var(--dur-page);
+            animation-timing-function: var(--ease-out);
+        }
         ::view-transition-old(root),
-        ::view-transition-new(root) { animation-duration: 0.2s; }
+        ::view-transition-new(root) { animation-duration: var(--dur-page); }
 
         /* ============================================
            v2 — HEADER: busca embutida + responsividade
@@ -1278,6 +1296,31 @@
         }
 
         .day-selector { display: flex; gap: 8px; }
+
+        /* ---- Slug "líquido": indicador que desliza entre botões dos seletores ---- */
+        .slug-host { position: relative; }
+        .slug-host > *:not(.slug-indicator) { position: relative; z-index: 1; }
+        .slug-indicator {
+            position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+            transition: transform var(--dur-swap) var(--ease-snap),
+                        width var(--dur-swap) var(--ease-snap),
+                        height var(--dur-swap) var(--ease-snap);
+        }
+        .slug-indicator.slug-instant { transition: none; }
+        /* Seletor de dia: bloco amarelo com sombra desliza; botões ficam transparentes. */
+        #day-selector.slug-host .day-btn,
+        #day-selector.slug-host .day-btn.active { background: transparent; box-shadow: none; }
+        #day-selector .slug-indicator {
+            background: var(--brutal-yellow);
+            border-radius: var(--radius-md);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+        }
+        /* Tabs de sentido (pílula): fundo cinza no trilho, pílula rosa desliza. */
+        .direcao-tabs.slug-host { background: var(--brutal-gray-100); }
+        .direcao-tabs.slug-host .direcao-tab,
+        .direcao-tabs.slug-host .direcao-tab.active { background: transparent; }
+        .direcao-tabs .slug-indicator { background: var(--brutal-pink); }
+
         .day-btn {
             flex: 1;
             padding: 10px 4px;
@@ -1389,6 +1432,14 @@
             0% { opacity: 0.7; transform: scale(1); }
             70% { opacity: 0; transform: scale(1.12); }
             100% { opacity: 0; transform: scale(1.12); }
+        }
+        /* Favoritos: offset do header sticky ao rolar + realce (anel rosa, 1 ciclo). */
+        #favoritos-section { scroll-margin-top: 84px; }
+        .fav-flash { position: relative; }
+        .fav-flash::after {
+            content: ''; position: absolute; inset: -5px; z-index: 5; pointer-events: none;
+            border: 3px solid var(--brutal-pink); border-radius: var(--radius-xl);
+            animation: pulseRing 0.9s var(--ease-out) 1 both;
         }
         .chip-nota {
             display: block;
@@ -1793,6 +1844,16 @@
             }
         }
 
+        function prmReduzido() {
+            return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
+
+        // Rola até o elemento (respeitando reduce-motion) e pisca um anel de realce.
+        function scrollComRealce(el) {
+            el.scrollIntoView({ behavior: prmReduzido() ? 'auto' : 'smooth' });
+            el.classList.remove('fav-flash'); void el.offsetWidth; el.classList.add('fav-flash');
+        }
+
         function handleNavClick(id, url) {
             if (window.location.pathname !== '/') {
                  window.location.href = url;
@@ -1800,15 +1861,68 @@
                  const targetId = url.split('#')[1];
                  const targetEl = document.getElementById(targetId);
                  if (targetEl) {
-                     targetEl.scrollIntoView({behavior: 'smooth'});
+                     scrollComRealce(targetEl);
                      history.pushState(null, null, '#' + targetId);
                      updateActiveNav();
                  }
             }
         }
 
-        window.addEventListener('load', updateActiveNav);
+        window.addEventListener('load', () => {
+            updateActiveNav();
+            // Veio de outra página via "/?#favoritos-section": realça ao chegar.
+            if (window.location.hash === '#favoritos-section') {
+                const el = document.getElementById('favoritos-section');
+                if (el) scrollComRealce(el);
+            }
+        });
         window.addEventListener('hashchange', updateActiveNav);
+
+        // Indicador "líquido" (slug) que desliza sob o botão ativo de um seletor.
+        // Retorna uma função move() para reposicionar quando o ativo muda.
+        function attachSlug(container) {
+            if (!container || container.querySelector(':scope > .slug-indicator')) return null;
+            const slug = document.createElement('div');
+            slug.className = 'slug-indicator slug-instant';
+            container.classList.add('slug-host');
+            container.prepend(slug);
+            let first = true;
+            function move() {
+                const btn = container.querySelector('.active');
+                if (!btn) { slug.style.opacity = '0'; return; }
+                slug.style.opacity = '1';
+                slug.style.width = btn.offsetWidth + 'px';
+                slug.style.height = btn.offsetHeight + 'px';
+                slug.style.transform = `translate(${btn.offsetLeft}px, ${btn.offsetTop}px)`;
+                if (first) {
+                    // 1ª pintura sem animar; libera a transição no próximo frame.
+                    requestAnimationFrame(() => slug.classList.remove('slug-instant'));
+                    first = false;
+                }
+            }
+            if ('ResizeObserver' in window) {
+                // Observa o container E os botões: reflow por fonte/viewport reposiciona.
+                const ro = new ResizeObserver(move);
+                ro.observe(container);
+                container.querySelectorAll('button').forEach(b => ro.observe(b));
+            }
+            window.addEventListener('load', move);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(move);
+            return move;
+        }
+        window.attachSlug = attachSlug;
+
+        // View Transitions (MPA): nomes duplicados na mesma página CANCELAM a
+        // transição inteira. Zera repetições (ex.: mesma linha em 2 seções da home).
+        document.addEventListener('DOMContentLoaded', () => {
+            const vistos = new Set();
+            document.querySelectorAll('[style*="view-transition-name"]').forEach(el => {
+                const n = el.style.viewTransitionName;
+                if (!n || n === 'none') return;
+                if (vistos.has(n)) el.style.viewTransitionName = 'none';
+                else vistos.add(n);
+            });
+        });
 
         // Relógio "agora" da navbar
         function tickClock() {
@@ -2257,5 +2371,19 @@
     </script>
 
     {% block extra_scripts %}{% endblock %}
+
+    <!-- Navegação instantânea: prefetch/prerender das páginas de rota ao passar o
+         mouse/tocar (eagerness moderate). O Chrome desliga sozinho com Save-Data ou
+         pouca memória; navegadores sem suporte ignoram. Mata a "flicada" na troca de tela. -->
+    <script type="speculationrules">
+    {
+      "prerender": [
+        { "where": { "href_matches": "/rota/*" }, "eagerness": "moderate" }
+      ],
+      "prefetch": [
+        { "where": { "href_matches": "/rotas" }, "eagerness": "moderate" }
+      ]
+    }
+    </script>
 </body>
 </html>

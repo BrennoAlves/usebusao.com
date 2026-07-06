@@ -6,6 +6,12 @@
 {% block og_title %}Horário Rota {{ rota.numero }} - {{ rota.nome }} | usebusao.com{% endblock %}
 {% block og_description %}Veja os horários atualizados da linha {{ rota.numero }} {{ rota.nome }} ({{ empresa.nome }}). Dias úteis, sábados e domingos.{% endblock %}
 
+{% block extra_head %}
+{% for obj in (structured_data or []) %}
+<script type="application/ld+json">{{ obj | tojson }}</script>
+{% endfor %}
+{% endblock %}
+
 {% set cor_badge = cor_linha(rota.numero) %}
 {% set nome_dir1 = (horarios_tabela.dir1.nome or "Direção 1")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "")|replace("Saída ", "") %}
 {% set nome_dir2 = (horarios_tabela.dir2.nome or "Direção 2")|replace("Saída de ", "")|replace("SAÍDA DE ", "")|replace("Saida de ", "")|replace("Saída ", "") %}
@@ -47,7 +53,7 @@
 {% block content %}
 <!-- Título da rota -->
 <div class="d-flex align-items-center gap-3 mb-4">
-    <span class="badge-route-number badge-route-number--lg" style="font-size: 1.9rem; background: {{ cor_badge }}; color: #fff;">{{ rota.numero }}</span>
+    <span class="badge-route-number badge-route-number--lg" style="font-size: 1.9rem; background: {{ cor_badge }}; color: #fff; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
     <div class="flex-grow-1" style="min-width: 0;">
         <h1 class="mb-1" style="font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -1px;">{{ rota.nome }}</h1>
         <div class="small fw-bold" style="color: var(--brutal-gray-500);">
@@ -200,6 +206,51 @@
 </div>
 {% endif %}
 
+<!-- Sobre a linha (texto único, indexável) -->
+{% if conteudo_rota and conteudo_rota.paragrafos %}
+<section class="mb-4">
+    <h2 class="mb-3" style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">Sobre a linha {{ rota.numero }}</h2>
+    {% for p in conteudo_rota.paragrafos %}
+    <p class="mb-2 fw-bold" style="font-size: 0.95rem; line-height: 1.6; color: var(--brutal-black);">{{ p }}</p>
+    {% endfor %}
+</section>
+{% endif %}
+
+<!-- Perguntas frequentes (FAQ nativo; alimenta o FAQPage do JSON-LD) -->
+{% if conteudo_rota and conteudo_rota.faq %}
+<section class="mb-4">
+    <h2 class="mb-3" style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">Perguntas frequentes</h2>
+    <div class="faq-lista">
+        {% for item in conteudo_rota.faq %}
+        <details class="faq-item"{% if loop.first %} open{% endif %}>
+            <summary class="faq-pergunta">{{ item.pergunta }}</summary>
+            <div class="faq-resposta">{{ item.resposta }}</div>
+        </details>
+        {% endfor %}
+    </div>
+</section>
+<style>
+    .faq-lista { display: flex; flex-direction: column; gap: 10px; }
+    .faq-item {
+        border: 2.5px solid var(--brutal-black); border-radius: var(--radius-md);
+        box-shadow: 3px 3px 0 0 var(--brutal-black); background: #fff; overflow: hidden;
+    }
+    .faq-pergunta {
+        cursor: pointer; list-style: none; padding: 12px 14px;
+        font-weight: 700; font-size: 0.95rem; color: var(--brutal-black);
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .faq-pergunta::-webkit-details-marker { display: none; }
+    .faq-pergunta::after {
+        content: "+"; font-family: var(--font-display); font-size: 1.3rem; line-height: 1;
+        flex-shrink: 0; transition: transform var(--dur-swap, 180ms) var(--ease-out, ease);
+    }
+    .faq-item[open] .faq-pergunta { border-bottom: 2px solid var(--brutal-black); }
+    .faq-item[open] .faq-pergunta::after { transform: rotate(45deg); }
+    .faq-resposta { padding: 12px 14px; font-weight: 600; font-size: 0.92rem; line-height: 1.55; }
+</style>
+{% endif %}
+
 <!-- Rotas relacionadas -->
 {% if rotas_relacionadas %}
 <div class="mb-4">
@@ -207,7 +258,7 @@
     <div class="d-grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
         {% for rr in rotas_relacionadas %}
         <a href="/rota/{{ rr.slug }}" class="linha-row linha-row--popular brutal-press">
-            <span class="linha-badge" style="background: {{ cor_linha(rr.numero) }};">{{ rr.numero }}</span>
+            <span class="linha-badge" style="background: {{ cor_linha(rr.numero) }}; view-transition-name: vt-badge-{{ rr.slug }};">{{ rr.numero }}</span>
             <span class="flex-grow-1 fw-bold text-truncate">{{ rr.nome }}</span>
             <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
         </a>
@@ -253,15 +304,23 @@
     document.addEventListener('DOMContentLoaded', function() {
         Favoritos.setupRotaButton();
 
-        // Registra acesso para "sua linha de sempre"
+        // Registra acesso para "sua linha de sempre".
+        // Sob prerender (Speculation Rules), adia até a ativação real da página —
+        // senão contaria acesso de uma pré-carga que o usuário pode nem abrir.
         const favBtn = document.querySelector('.js-fav-btn');
-        if (favBtn) {
+        function registrarAcesso() {
+            if (!favBtn) return;
             AcessoRotas.registrar({
                 rotaId: parseInt(favBtn.dataset.rotaId), rotaSlug: favBtn.dataset.rotaSlug,
                 rotaNumero: favBtn.dataset.rotaNumero, rotaNome: favBtn.dataset.rotaNome,
                 rotaOrigem: favBtn.dataset.rotaOrigem || '',
                 empresaSlug: favBtn.dataset.empresaSlug, empresaNome: favBtn.dataset.empresaNome
             });
+        }
+        if (document.prerendering) {
+            document.addEventListener('prerenderingchange', registrarAcesso, { once: true });
+        } else {
+            registrarAcesso();
         }
 
         initRotaPage();
@@ -278,6 +337,11 @@
         const dirTabs = Array.from(document.querySelectorAll('.js-dir-tab'));
         const paineis = Array.from(document.querySelectorAll('.js-painel'));
         if (paineis.length === 0) return;
+
+        // Indicadores "líquidos" dos seletores (dia e sentido).
+        const daySlug = window.attachSlug ? window.attachSlug(document.getElementById('day-selector')) : null;
+        const dirTabsEl = document.querySelector('.direcao-tabs');
+        const dirSlug = (window.attachSlug && dirTabsEl) ? window.attachSlug(dirTabsEl) : null;
 
         function nowMin() {
             const d = new Date();
@@ -355,6 +419,7 @@
         function setDay(dia) {
             activeDia = dia;
             dayBtns.forEach(b => b.classList.toggle('active', b.dataset.dia === dia));
+            if (daySlug) daySlug();
             paint();
             // cascata dos chips visíveis
             document.querySelectorAll('.js-chips:not([hidden]) .js-chip').forEach((c, i) => {
@@ -367,6 +432,7 @@
         function setDir(dir) {
             activeDir = dir;
             dirTabs.forEach(t => t.classList.toggle('active', t.dataset.dir === dir));
+            if (dirSlug) dirSlug();
             paineis.forEach(p => p.classList.toggle('dir-hidden-mobile', p.dataset.dir !== dir));
             paint();
         }

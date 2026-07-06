@@ -109,7 +109,7 @@
         <div class="d-flex flex-column gap-2">
             {% for rota in item.rotas %}
             <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
-                <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+                <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
                 <div class="flex-grow-1" style="min-width: 0;">
                     <div class="fw-bold text-truncate">{{ rota.nome }}</div>
                     <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
@@ -134,7 +134,7 @@
     <div class="populares-list">
         {% for rota in rotas_populares %}
         <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
-            <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+            <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
             <div class="flex-grow-1" style="min-width: 0;">
                 <div class="fw-bold text-truncate">{{ rota.nome }}</div>
                 <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
