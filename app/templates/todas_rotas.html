@@ -7,6 +7,12 @@
 {% block og_title %}Todas as Linhas de Ônibus | usebusao.com{% endblock %}
 {% block og_description %}Veja todas as linhas e horários de ônibus disponíveis em São João del Rei, Tiradentes e região. Atualizado!{% endblock %}
 
+{% block extra_head %}
+{% for obj in (structured_data or []) %}
+<script type="application/ld+json">{{ obj | tojson }}</script>
+{% endfor %}
+{% endblock %}
+
 {% block navbar %}
 <header class="rota-ctx-bar">
     <div class="container rota-ctx-header">
@@ -70,7 +76,7 @@
                 {% for rota in grupo.list %}
                 <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press rota-item"
                    data-filtro-texto="{{ (rota.numero ~ ' ' ~ rota.nome)|lower }}">
-                    <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }};">{{ rota.numero }}</span>
+                    <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
                     <span class="flex-grow-1 fw-bold text-truncate">{{ rota.nome }}</span>
                     <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
                 </a>

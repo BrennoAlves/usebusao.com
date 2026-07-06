@@ -22,6 +22,7 @@ from app.utils.timeutils import utcnow
 from ..config import get_settings
 from ..database import get_db
 from ..models import Empresa, EventoEspecial, HorarioEspecial, Rota, VotoDesign
+from ..services.conteudo_rota import gerar_conteudo_rota
 from ..services.estatisticas import get_rotas_populares, registrar_acesso
 from ..utils.notificacoes import notificar_cc
 
@@ -193,6 +194,52 @@ def _agrupar_horarios_tabela(horarios, rota=None):
             resultado[direcao][periodo].sort(key=lambda e: e["hora"])
 
     return resultado
+
+
+def _build_rota_jsonld(rota, empresa, conteudo: dict) -> list[dict]:
+    """Monta os objetos JSON-LD da página de rota (BreadcrumbList + FAQPage).
+
+    Retorna uma lista de dicts prontos para serializar com ``| tojson`` no template.
+    """
+    base = get_settings().site_base_url.rstrip("/")
+    dados: list[dict] = [
+        {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Início", "item": f"{base}/"},
+                {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": empresa.nome,
+                    "item": f"{base}/rotas?viacao={empresa.slug}",
+                },
+                {
+                    "@type": "ListItem",
+                    "position": 3,
+                    "name": f"Linha {rota.numero} - {rota.nome}",
+                    "item": f"{base}/rota/{rota.slug}",
+                },
+            ],
+        }
+    ]
+    faq = conteudo.get("faq") if conteudo else None
+    if faq:
+        dados.append(
+            {
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": item["pergunta"],
+                        "acceptedAnswer": {"@type": "Answer", "text": item["resposta"]},
+                    }
+                    for item in faq
+                ],
+            }
+        )
+    return dados
 
 
 def _agrupar_horarios_evento_tabela(horarios, rota=None):
@@ -485,6 +532,10 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
     observacoes_lista = _parse_observacoes(rota.observacoes)
     legendas = _build_legendas(observacoes_lista, horarios_tabela)
 
+    # Conteúdo textual único (SEO): texto "Sobre a linha" + FAQ derivados dos dados.
+    conteudo_rota = gerar_conteudo_rota(rota, horarios_tabela)
+    structured_data = _build_rota_jsonld(rota, rota.empresa, conteudo_rota)
+
     # Verificar evento especial ativo para esta rota
     from datetime import date as date_cls
     from datetime import timedelta
@@ -546,6 +597,8 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
             "dia_tipo_hoje": dia_tipo_hoje,
+            "conteudo_rota": conteudo_rota,
+            "structured_data": structured_data,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
         },
     )
@@ -580,6 +633,24 @@ async def todas_rotas(
     result = await db.execute(query)
     rotas = result.scalars().all()
 
+    # ItemList (JSON-LD) das rotas listadas — ajuda o Google a entender a página.
+    _base = get_settings().site_base_url.rstrip("/")
+    structured_data = [
+        {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": i + 1,
+                    "name": f"Linha {r.numero} - {r.nome}",
+                    "url": f"{_base}/rota/{r.slug}",
+                }
+                for i, r in enumerate(rotas)
+            ],
+        }
+    ]
+
     return templates.TemplateResponse(
         request,
         "todas_rotas.html",
@@ -590,6 +661,7 @@ async def todas_rotas(
             "total_pages": total_pages,
             "limit": limit,
             "viacao_inicial": viacao,
+            "structured_data": structured_data,
             "page_title": "Todas as Rotas - usebusao.com",
         },
     )
