@@ -2372,15 +2372,15 @@
 
     {% block extra_scripts %}{% endblock %}
 
-    <!-- Navegação instantânea: prefetch/prerender das páginas de rota ao passar o
-         mouse/tocar (eagerness moderate). O Chrome desliga sozinho com Save-Data ou
-         pouca memória; navegadores sem suporte ignoram. Mata a "flicada" na troca de tela. -->
+    <!-- Navegação rápida: PREFETCH (não prerender) das páginas de rota ao passar o
+         mouse/tocar. Prefetch só adianta o download do HTML; a navegação continua
+         "real", então o morph do badge (View Transitions) roda normalmente. Prerender
+         ativaria a página instantaneamente e o Chrome PULA a view transition nesse caso
+         — por isso ficamos no prefetch. Chrome desliga sozinho com Save-Data/pouca RAM. -->
     <script type="speculationrules">
     {
-      "prerender": [
-        { "where": { "href_matches": "/rota/*" }, "eagerness": "moderate" }
-      ],
       "prefetch": [
+        { "where": { "href_matches": "/rota/*" }, "eagerness": "moderate" },
         { "where": { "href_matches": "/rotas" }, "eagerness": "moderate" }
       ]
     }
