@@ -13,6 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 # Garante ambiente previsível para toda suíte.
 os.environ.setdefault("SCHEDULER_ENABLED", "false")
 os.environ.setdefault("IP_HASH_SALT", "tests-only-salt")
+# Força Turnstile desligado nos testes (sobrescreve um TURNSTILE_SECRET_KEY que
+# venha do .env local). Sem isso, o fluxo anti-spam do /contato curto-circuita
+# para o "falso sucesso" e os testes viram flaky dependendo da máquina.
+os.environ["TURNSTILE_SECRET_KEY"] = ""
 # Estado (sessões/rate-limits) num SQLite temporário, fora do repo.
 os.environ.setdefault("STATE_DB_PATH", str(Path(tempfile.gettempdir()) / "usebusao_test_state.db"))
 
