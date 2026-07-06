@@ -803,9 +803,63 @@
         .launch-banner-close:active { transform: translate(2px, 2px); }
 
         /* Colapso do banner ao fechar (item 12 do catálogo de motion) */
-        #banner-v6 { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s var(--ease-out), opacity 0.25s ease; }
-        #banner-v6 > * { overflow: hidden; min-height: 0; }
-        #banner-v6.banner-collapsing { grid-template-rows: 0fr; opacity: 0; }
+        #banner-voto { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s var(--ease-out), opacity 0.25s ease; }
+        #banner-voto > * { overflow: hidden; min-height: 0; }
+        #banner-voto.banner-collapsing { grid-template-rows: 0fr; opacity: 0; }
+
+        /* ---- Votação do redesign (banner) ---- */
+        .voto-tag {
+            display: inline-block; font-family: var(--font-display); font-weight: 700;
+            text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.5px;
+            background: var(--brutal-black); color: var(--brutal-yellow);
+            border-radius: 4px; padding: 1px 6px; margin-right: 4px; vertical-align: middle;
+        }
+        .voto-banner-acoes { display: flex; gap: 8px; flex-shrink: 0; }
+        .voto-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            font-weight: 700; font-size: 0.85rem; padding: 5px 14px; cursor: pointer;
+            white-space: nowrap;
+            border: 2.5px solid var(--brutal-black); border-radius: var(--radius-sm);
+            box-shadow: 2px 2px 0 0 var(--brutal-black);
+            transition: transform var(--dur-press) var(--ease-snap), box-shadow var(--dur-press) var(--ease-snap);
+        }
+        /* Glifos retrô monocromáticos (☻ / ☹) — sempre em tinta, nunca emoji colorido */
+        .voto-btn .voto-emoji {
+            font-size: 1.15rem; line-height: 1; color: var(--brutal-black);
+            font-family: var(--font-body); font-variant-emoji: text;
+        }
+        .voto-sim { background: var(--brutal-cyan); color: #fff; }
+        .voto-nao { background: #fff; color: var(--brutal-black); }
+        .voto-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--brutal-black); }
+        .voto-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
+        .voto-banner-obrigado { flex-shrink: 0; font-weight: 700; font-size: 0.9rem; color: var(--brutal-black); }
+
+        @media (max-width: 575.98px) {
+            /* Faixa quebra em duas linhas: ícone+texto+fechar em cima, botões embaixo */
+            .launch-banner-inner { flex-wrap: wrap; row-gap: 10px; }
+            .launch-banner-icon { order: 1; }
+            .launch-banner-text { order: 2; flex: 1 1 0; min-width: 0; font-size: 0.82rem; }
+            .launch-banner-close { order: 3; }
+            .voto-banner-acoes { order: 4; flex: 1 1 100%; }
+            .voto-banner-obrigado { order: 4; flex: 1 1 100%; }
+            .voto-banner-acoes .voto-btn { flex: 1; padding: 7px 10px; font-size: 0.82rem; }
+        }
+
+        /* Confete neobrutalista caindo pela tela (quadradinhos e bolinhas com contorno de tinta) */
+        #voto-fx { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
+        .confete {
+            position: absolute; top: -12vh; width: 12px; height: 12px;
+            border: 1.5px solid var(--brutal-black); will-change: transform, opacity;
+            animation: confete-cai 1.5s var(--ease-out) forwards;
+        }
+        @keyframes confete-cai {
+            0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+            10%  { opacity: 1; }
+            100% { transform: translateY(112vh) rotate(720deg); opacity: 0.9; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .confete { animation-duration: 0.01ms; opacity: 0; }
+        }
 
         .banner-bus-ascii {
             animation: busSlideIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
@@ -1541,36 +1595,98 @@
     {% endblock %}
 
 
-    <!-- Aviso: Horários Rio das Mortes atualizados -->
-    <div id="banner-v6" class="d-none">
+    <!-- Faixa superior: votação do redesign novo (gostou / não gostou) -->
+    <div id="banner-voto" class="d-none">
         <div class="launch-banner">
             <div class="container">
                 <div class="launch-banner-inner">
-                    <span class="launch-banner-icon"><i class="bi bi-megaphone-fill"></i></span>
+                    <span class="launch-banner-icon"><i class="bi bi-palette-fill"></i></span>
                     <span class="launch-banner-text">
-                        <strong>Horários atualizados!</strong> A Linha 118 (Rio das Mortes) foi corrigida com base em comunicado no zap. Confira os novos horários.
+                        <span class="voto-tag">Novidade</span>
+                        O site tá com <strong>cara nova</strong>. Curtiu do novo visual?
                     </span>
-                    <button type="button" class="launch-banner-close" aria-label="Fechar" onclick="dismissBannerV6()"><i class="bi bi-x-lg"></i></button>
+                    <div class="voto-banner-acoes" id="voto-banner-botoes">
+                        <button type="button" class="voto-btn voto-sim" data-voto="1"><span class="voto-emoji">☻</span> Gostei</button>
+                        <button type="button" class="voto-btn voto-nao" data-voto="0"><span class="voto-emoji">☹</span> Nem tanto</button>
+                    </div>
+                    <span class="voto-banner-obrigado" id="voto-banner-obrigado" style="display: none;">
+                        Valeu pelo voto! <span style="font-family: var(--font-body);">♥</span>
+                    </span>
+                    <button type="button" class="launch-banner-close" aria-label="Fechar" onclick="dismissBannerVoto()"><i class="bi bi-x-lg"></i></button>
                 </div>
             </div>
         </div>
     </div>
     <script>
         (function() {
-            var KEY = 'usebusao_banner_v6';
-            if (!localStorage.getItem(KEY)) {
-                document.getElementById('banner-v6').classList.remove('d-none');
+            // Mostra o banner só para quem ainda não votou nem dispensou.
+            if (!localStorage.getItem('usebusao_voto_design') && !localStorage.getItem('usebusao_voto_banner_dismiss')) {
+                document.getElementById('banner-voto').classList.remove('d-none');
             }
+            document.querySelectorAll('#voto-banner-botoes .voto-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var gostou = btn.dataset.voto === '1';
+                    try { localStorage.setItem('usebusao_voto_design', gostou ? 'sim' : 'nao'); } catch (e) {}
+                    votoConfete(gostou);
+                    document.getElementById('voto-banner-botoes').style.display = 'none';
+                    document.getElementById('voto-banner-obrigado').style.display = 'inline';
+                    fetch('/api/voto-design', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ gostou: gostou })
+                    }).catch(function() {});  // falha silenciosa: o voto local já foi registrado
+                    // Recolhe a faixa depois do agradecimento.
+                    setTimeout(function() { collapseBannerVoto(); }, 1800);
+                });
+            });
         })();
-        function dismissBannerV6() {
-            var el = document.getElementById('banner-v6');
+
+        function collapseBannerVoto() {
+            var el = document.getElementById('banner-voto');
+            if (!el || el.classList.contains('d-none')) return;
             if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 el.classList.add('d-none');
             } else {
                 el.classList.add('banner-collapsing');
                 setTimeout(function() { el.classList.add('d-none'); el.classList.remove('banner-collapsing'); }, 260);
             }
-            localStorage.setItem('usebusao_banner_v6', '1');
+        }
+
+        function dismissBannerVoto() {
+            localStorage.setItem('usebusao_voto_banner_dismiss', '1');
+            collapseBannerVoto();
+        }
+
+        // Chuva de confete: cores vivas se gostou, tons de tinta se não.
+        function votoConfete(gostou) {
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            var vivas = ['#F6558C', '#FFD02E', '#7C5CE0', '#00B37E', '#17130D'];
+            var tinta = ['#57534E', '#A8A29E', '#E7E5E4', '#17130D'];
+            var cores = gostou ? vivas : tinta;
+
+            var layer = document.getElementById('voto-fx');
+            if (!layer) {
+                layer = document.createElement('div');
+                layer.id = 'voto-fx';
+                document.body.appendChild(layer);
+            }
+
+            var total = gostou ? 44 : 24;
+            for (var i = 0; i < total; i++) {
+                var el = document.createElement('span');
+                el.className = 'confete';
+                var size = 8 + Math.random() * 10;
+                el.style.left = (Math.random() * 100) + 'vw';
+                el.style.width = size + 'px';
+                el.style.height = size + 'px';
+                el.style.background = cores[Math.floor(Math.random() * cores.length)];
+                if (Math.random() < 0.5) el.style.borderRadius = '50%';  // mistura quadrados e bolinhas
+                el.style.animationDelay = (Math.random() * 0.4) + 's';
+                el.style.animationDuration = (1.2 + Math.random() * 0.8) + 's';
+                layer.appendChild(el);
+                el.addEventListener('animationend', function(e) { e.target.remove(); });
+            }
+            setTimeout(function() { if (layer) layer.innerHTML = ''; }, 2600);
         }
     </script>
 

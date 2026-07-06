@@ -6,63 +6,6 @@
 {% block content %}
 <script type="application/json" id="rotas-populares-json">{{ (rotas_populares or []) | tojson }}</script>
 
-<style>
-    /* Widget de voto do redesign (aparece no card de favoritos vazio, só web) */
-    .voto-design {
-        border: 2.5px solid var(--brutal-black);
-        border-radius: var(--radius-md);
-        box-shadow: 3px 3px 0 0 var(--brutal-black);
-        background: var(--brutal-cream);
-        padding: 0.9rem 1rem;
-    }
-    .voto-design-titulo {
-        font-weight: 700; font-size: 0.95rem; line-height: 1.3; margin-bottom: 0.75rem;
-    }
-    .voto-tag {
-        display: inline-block; font-family: var(--font-display); font-weight: 700;
-        text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.5px;
-        background: var(--brutal-yellow); color: var(--brutal-black);
-        border: 2px solid var(--brutal-black); border-radius: 4px;
-        padding: 1px 6px; margin-right: 6px; vertical-align: middle;
-    }
-    .voto-design-botoes { display: flex; gap: 0.6rem; }
-    .voto-btn {
-        flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-        font-weight: 700; font-size: 0.9rem; padding: 0.55rem 0.5rem; cursor: pointer;
-        border: 2.5px solid var(--brutal-black); border-radius: var(--radius-sm);
-        box-shadow: 3px 3px 0 0 var(--brutal-black);
-        transition: transform var(--dur-press) var(--ease-snap), box-shadow var(--dur-press) var(--ease-snap);
-    }
-    /* Glifos retrô monocromáticos (☻ / ☹) — sempre em tinta, nunca emoji colorido */
-    .voto-btn .voto-emoji {
-        font-size: 1.25rem; line-height: 1; color: var(--brutal-black);
-        font-family: var(--font-body); font-variant-emoji: text;
-    }
-    .voto-sim { background: var(--brutal-cyan); color: #fff; }
-    .voto-nao { background: #fff; color: var(--brutal-black); }
-    .voto-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--brutal-black); }
-    .voto-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
-    .voto-design-obrigado { font-weight: 700; font-size: 0.95rem; }
-
-    /* Confete neobrutalista caindo pela tela (quadradinhos com contorno de tinta) */
-    #voto-fx {
-        position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden;
-    }
-    .confete {
-        position: absolute; top: -12vh; width: 12px; height: 12px;
-        border: 1.5px solid var(--brutal-black); will-change: transform, opacity;
-        animation: confete-cai 1.5s var(--ease-out) forwards;
-    }
-    @keyframes confete-cai {
-        0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
-        10%  { opacity: 1; }
-        100% { transform: translateY(112vh) rotate(720deg); opacity: 0.9; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .confete { animation-duration: 0.01ms; opacity: 0; }
-    }
-</style>
-
 <!-- Linha 1: hero "sua linha de sempre" + favoritos (lado a lado em ≥768) -->
 <div class="home-hero-grid mb-4 mb-lg-5 animate-on-scroll">
     <div class="hero-col">
@@ -114,29 +57,9 @@
                 <button type="button" id="fav-editar" class="link-btn">editar</button>
             </div>
             <div id="favoritos-list" class="favoritos-list"></div>
-            <div id="favoritos-empty">
-                <p class="mb-3 small fw-bold" style="color: var(--brutal-gray-500);">
-                    <i class="bi bi-star me-1"></i>Favorite linhas (botão ⭐ na página da rota) para ver os próximos horários aqui, direto na Home.
-                </p>
-                <div id="voto-design" class="voto-design">
-                    <div class="voto-design-titulo">
-                        <span class="voto-tag">Novidade</span>
-                        O site tá com <strong>cara nova</strong>. Curtiu?
-                    </div>
-                    <div class="voto-design-botoes" id="voto-botoes">
-                        <button type="button" class="voto-btn voto-sim" data-voto="1">
-                            <span class="voto-emoji">☻</span> Gostei
-                        </button>
-                        <button type="button" class="voto-btn voto-nao" data-voto="0">
-                            <span class="voto-emoji">☹</span> Nem tanto
-                        </button>
-                    </div>
-                    <div class="voto-design-obrigado" id="voto-obrigado" style="display: none;">
-                        <i class="bi bi-check-circle-fill me-1" style="color: var(--brutal-cyan);"></i>
-                        Valeu pelo voto! <span style="font-family: var(--font-body);">♥</span>
-                    </div>
-                </div>
-            </div>
+            <p id="favoritos-empty" class="mb-0 mt-2 small fw-bold" style="color: var(--brutal-gray-500);">
+                <i class="bi bi-star me-1"></i>Favorite linhas (botão ⭐ na página da rota) para ver os próximos horários aqui, direto na Home.
+            </p>
         </section>
     </div>
 </div>
@@ -286,73 +209,7 @@
         // "trocar": ligado UMA vez (fora do render, que roda várias vezes)
         const trocar = document.getElementById('hero-linha-trocar');
         if (trocar) trocar.addEventListener('click', function(e) { e.preventDefault(); abrirSeletorLinha(); });
-
-        setupVotoDesign();
     });
-
-    // ---- Voto do redesign ----
-    const VOTO_KEY = 'usebusao_voto_design';
-
-    function setupVotoDesign() {
-        const botoes = document.getElementById('voto-botoes');
-        const obrigado = document.getElementById('voto-obrigado');
-        if (!botoes || !obrigado) return;
-
-        // Já votou antes? Mostra direto o agradecimento.
-        if (localStorage.getItem(VOTO_KEY)) {
-            botoes.style.display = 'none';
-            obrigado.style.display = 'block';
-            return;
-        }
-
-        botoes.querySelectorAll('.voto-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const gostou = btn.dataset.voto === '1';
-                try { localStorage.setItem(VOTO_KEY, gostou ? 'sim' : 'nao'); } catch (e) {}
-                votoFx(gostou);
-                botoes.style.display = 'none';
-                obrigado.style.display = 'block';
-                fetch('/api/voto-design', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ gostou })
-                }).catch(() => {});  // falha silenciosa: o voto local já foi registrado
-            });
-        });
-    }
-
-    // Dispara uma chuva de confete pela tela (cores vivas se gostou, tons de tinta se não).
-    function votoFx(gostou) {
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const vivas = ['#F6558C', '#FFD02E', '#7C5CE0', '#00B37E', '#17130D'];
-        const tinta = ['#57534E', '#A8A29E', '#E7E5E4', '#17130D'];
-        const cores = gostou ? vivas : tinta;
-
-        let layer = document.getElementById('voto-fx');
-        if (!layer) {
-            layer = document.createElement('div');
-            layer.id = 'voto-fx';
-            document.body.appendChild(layer);
-        }
-
-        const total = gostou ? 44 : 24;
-        for (let i = 0; i < total; i++) {
-            const el = document.createElement('span');
-            el.className = 'confete';
-            const size = 8 + Math.random() * 10;
-            el.style.left = (Math.random() * 100) + 'vw';
-            el.style.width = size + 'px';
-            el.style.height = size + 'px';
-            el.style.background = cores[Math.floor(Math.random() * cores.length)];
-            if (Math.random() < 0.5) el.style.borderRadius = '50%';  // mistura quadrados e bolinhas
-            el.style.animationDelay = (Math.random() * 0.4) + 's';
-            el.style.animationDuration = (1.2 + Math.random() * 0.8) + 's';
-            layer.appendChild(el);
-            el.addEventListener('animationend', () => el.remove());
-        }
-        // Limpeza de segurança caso algum animationend não dispare.
-        setTimeout(() => { if (layer) layer.innerHTML = ''; }, 2600);
-    }
 
     function renderHeroLinhaSempre(excluded) {
         excluded = excluded || new Set();
