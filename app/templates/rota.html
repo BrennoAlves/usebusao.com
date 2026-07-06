@@ -25,7 +25,7 @@
 <!-- Header contextual (mobile/tablet) -->
 <header class="rota-ctx-bar">
     <div class="container rota-ctx-header">
-        <a href="/rotas?viacao={{ empresa.slug }}" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <a href="/rotas?viacao={{ empresa.slug }}" class="ctx-icon-btn brutal-press" aria-label="Voltar" onclick="return voltarInteligente(event)"><i class="bi bi-arrow-left"></i></a>
         <span class="ctx-title d-md-none">Linha {{ rota.numero }}</span>
         <div class="d-none d-md-block flex-grow-1 position-relative">{{ ui.search_box(button=false) }}</div>
         <span class="ms-auto d-flex gap-2">
@@ -461,6 +461,21 @@
         }
         setDay(initialDia);
         setInterval(paint, 30000);
+    }
+
+    // "Voltar" inteligente: se o usuário chegou de dentro do site (ex.: da home),
+    // volta pra página anterior de verdade. Só cai no href fixo (/rotas?viacao=)
+    // quando não há histórico interno (ex.: entrou direto por link/Google).
+    function voltarInteligente(e) {
+        try {
+            const ref = document.referrer;
+            if (ref && new URL(ref).origin === location.origin && window.history.length > 1) {
+                e.preventDefault();
+                window.history.back();
+                return false;
+            }
+        } catch (_) { /* segue o href de fallback */ }
+        return true;
     }
 
     function initReport() {

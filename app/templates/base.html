@@ -905,7 +905,10 @@
         }
 
         .bottom-nav-item {
-            flex: 1;
+            /* flex-grow explícito (não o atalho 'flex') para poder transicionar a largura */
+            flex-grow: 1;
+            flex-shrink: 1;
+            flex-basis: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -918,9 +921,16 @@
             font-size: 0.65rem;
             text-transform: uppercase;
             letter-spacing: 0.3px;
-            transition: color 0.2s ease;
+            /* Troca de botão animada: largura, fundo e borda deslizam juntos. */
+            transition: flex-grow var(--dur-swap) var(--ease-snap),
+                        color var(--dur-swap) var(--ease-out),
+                        background-color var(--dur-swap) var(--ease-out),
+                        border-color var(--dur-swap) var(--ease-out),
+                        box-shadow var(--dur-swap) var(--ease-out),
+                        font-size var(--dur-swap) var(--ease-out);
             position: relative;
-            border: none;
+            /* borda transparente reserva o espaço → ativar não causa "pulo" */
+            border: 2.5px solid transparent;
             background: transparent;
             padding: 8px 0;
             border-radius: 999px;
@@ -929,18 +939,21 @@
         .bottom-nav-item i {
             display: block;
             font-size: 1.2rem;
-            transition: transform 0.2s ease;
+            transition: transform 0.2s ease, font-size var(--dur-swap) var(--ease-out);
         }
 
         .bottom-nav-item.active {
-            flex: 1.4;
+            flex-grow: 1.6;
             flex-direction: row;
             gap: 8px;
             color: #fff;
             font-size: 0.8rem;
             background-color: var(--brutal-pink);
-            border: 2.5px solid var(--brutal-black);
+            border-color: var(--brutal-black);
             box-shadow: 2px 2px 0 0 var(--brutal-black);
+            /* O "pill" ativo é um elemento nomeado: em navegações entre páginas o
+               Chrome faz o morph dele deslizando de um botão para o outro. */
+            view-transition-name: vt-nav-active;
         }
 
         .bottom-nav-item.active i {
@@ -1799,11 +1812,14 @@
 
     <!-- Bottom Navigation (Mobile Only) -->
     {% block bottom_nav %}
+    {# Ativo definido no servidor (primeira pintura correta + morph confiável entre páginas).
+       O JS ajusta só o caso do #favoritos-section, que o servidor não enxerga. #}
+    {% set _navpath = (request.url.path if request else '/') %}
     <nav class="bottom-nav">
-        <a href="/" class="bottom-nav-item position-relative" id="nav-home">
-            <i class="bi bi-lightning-charge"></i>Agora
+        <a href="/" class="bottom-nav-item position-relative {% if _navpath == '/' %}active{% endif %}" id="nav-home">
+            <i class="bi bi-lightning-charge{% if _navpath == '/' %}-fill{% endif %}"></i>Agora
         </a>
-        <a href="/rotas" class="bottom-nav-item position-relative" id="nav-buscar">
+        <a href="/rotas" class="bottom-nav-item position-relative {% if _navpath.startswith('/rotas') or _navpath.startswith('/rota/') or _navpath.startswith('/empresa') %}active{% endif %}" id="nav-buscar">
             <i class="bi bi-search"></i>Buscar
         </a>
         <a href="#favoritos-section" class="bottom-nav-item position-relative" id="nav-fav" onclick="handleNavClick('nav-fav', '/?#favoritos-section')">
