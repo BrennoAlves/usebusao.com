@@ -144,7 +144,7 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
     aberturas = [
         f"A linha {numero} ({nome}) é operada pela {empresa_nome} e {trajeto}.",
         f"Operada pela {empresa_nome}, a linha {numero} ({nome}) {trajeto}.",
-        f"A linha de ônibus {numero} — {nome} — {trajeto}, sob operação da {empresa_nome}.",
+        f"Quem opera a linha de ônibus {numero} ({nome}) é a {empresa_nome}, que {trajeto}.",
     ]
     p1 = _pick(aberturas, seed)
     dias_txt = _lista_humana([PERIODO_CURTO[p] for p in dias_operando])
@@ -180,7 +180,7 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
         variantes = [
             f"A linha opera nos dois sentidos: saída {nome_d1} e saída {nome_d2}. "
             f"Confira a grade completa de cada sentido acima, separada por dia da semana.",
-            f"Há horários nos dois sentidos — {nome_d1} e {nome_d2} —, "
+            f"Há horários nos dois sentidos, {nome_d1} e {nome_d2}, "
             f"organizados por dia da semana na tabela acima.",
         ]
         paragrafos.append(_pick(variantes, seed + 1))
@@ -280,6 +280,16 @@ if __name__ == "__main__":
     assert vazia == {"paragrafos": [], "faq": []}
     # Determinismo: mesmo id → mesmo texto.
     assert gerar_conteudo_rota(_Rota(), tabela) == out
+    # Sem travessão em texto voltado ao usuário (o "tell" de IA que o dono não quer).
+    # Varre as 3 aberturas e as 2 variantes de sentido, não só a escolhida por este id.
+    for i in range(3):
+        _r = _Rota()
+        _r.id = i
+        _o = gerar_conteudo_rota(_r, tabela)
+        _texto = " ".join(_o["paragrafos"]) + " ".join(
+            f["pergunta"] + f["resposta"] for f in _o["faq"]
+        )
+        assert "—" not in _texto and "–" not in _texto, f"travessão no texto (id={i})"
     print("conteudo_rota: OK")
     for p in out["paragrafos"]:
         print("-", p)
