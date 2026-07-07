@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>{{ page_title }}</title>
     <link href="/static/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/style.css" rel="stylesheet">
@@ -14,59 +15,75 @@
             --brutal-purple: #7C5CE0;
             --brutal-yellow: #FFD02E;
             --brutal-black: #17130D;
+            --brutal-cream: #FBF4E4;
         }
         body {
+            font-family: 'Inter', sans-serif;
             background-color: var(--brutal-purple);
+            /* Textura de pontos igual ao painel, pra conectar login e admin. */
+            background-image: radial-gradient(rgba(0, 0, 0, 0.10) 1px, transparent 0);
+            background-size: 22px 22px;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 1rem;
         }
         .login-box {
             background: #fff;
-            border: 4px solid #000;
-            box-shadow: 8px 8px 0px 0px #000;
+            border: 3px solid var(--brutal-black);
+            box-shadow: 8px 8px 0px 0px var(--brutal-black);
+            border-radius: 12px;
             padding: 2.5rem;
             max-width: 400px;
             width: 100%;
         }
         .login-title {
+            font-family: 'Space Grotesk', sans-serif;
             font-size: 2rem;
-            font-weight: 900;
+            font-weight: 700;
             text-transform: uppercase;
             margin-bottom: 1.5rem;
             text-align: center;
         }
         .login-input {
-            border: 3px solid #000;
-            border-radius: 0 !important;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: 8px !important;
             padding: 1rem;
             font-size: 1.1rem;
             font-weight: 600;
         }
         .login-input:focus {
-            box-shadow: 4px 4px 0px 0px #000;
-            transform: translate(-2px, -2px);
+            border-color: var(--brutal-black);
+            box-shadow: 4px 4px 0px 0px var(--brutal-black);
         }
         .login-btn {
             background-color: var(--brutal-yellow);
-            border: 3px solid #000;
-            border-radius: 0 !important;
+            border: 3px solid var(--brutal-black);
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0 0 var(--brutal-black);
             padding: 1rem;
             font-size: 1.1rem;
             font-weight: 800;
             text-transform: uppercase;
             width: 100%;
-            transition: all 0.1s;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
         }
-        .login-btn:hover {
-            transform: translate(-2px, -2px);
-            box-shadow: 4px 4px 0px 0px #000;
-            background-color: var(--brutal-yellow);
+        /* Hover só com mouse: em touch o transform "gruda" após o toque. */
+        @media (hover: hover) {
+            .login-btn:hover {
+                transform: translate(-2px, -2px);
+                box-shadow: 6px 6px 0px 0px var(--brutal-black);
+            }
+        }
+        .login-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px 0px var(--brutal-black);
         }
         .error-msg {
             background: #ff7675;
-            border: 3px solid #000;
+            border: 2.5px solid var(--brutal-black);
+            border-radius: 8px;
             padding: 0.75rem 1rem;
             font-weight: 700;
             margin-bottom: 1rem;
@@ -88,7 +105,10 @@
                     name="passkey"
                     class="form-control login-input"
                     placeholder="Digite a senha"
-                    autofocus
+                    autocomplete="current-password"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
                     required
                 >
             </div>

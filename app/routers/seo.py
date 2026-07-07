@@ -19,10 +19,12 @@ _APP_PATH = Path(__file__).parent.parent
 
 @router.get("/robots.txt", response_class=Response, include_in_schema=False)
 async def robots_txt():
+    # Nunca listar /adoado aqui: o painel é "secreto por obscuridade" e um
+    # Disallow publicaria o caminho. As páginas admin trazem <meta robots noindex>
+    # e exigem autenticação, então não são indexadas mesmo sem entrada no robots.
     content = (
         "User-agent: *\n"
         "Allow: /\n"
-        "Disallow: /adoado/\n"
         "Disallow: /adote/enviar\n"
         "Disallow: /api/\n"
         "Disallow: /busca\n"

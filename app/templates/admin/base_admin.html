@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Painel secreto: não indexar mesmo se o caminho vazar (não está mais no robots.txt). -->
+    <meta name="robots" content="noindex, nofollow">
     <title>{% block title %}Admin - usebusao.com{% endblock %}</title>
     
     <!-- Fonts -->
@@ -161,9 +163,11 @@
             height: 100%;
         }
         
-        .stat-box:hover {
-            transform: translate(-2px, -2px);
-            box-shadow: 6px 6px 0px 0px #000;
+        @media (hover: hover) {
+            .stat-box:hover {
+                transform: translate(-2px, -2px);
+                box-shadow: 6px 6px 0px 0px #000;
+            }
         }
         
         .stat-value {
@@ -203,6 +207,43 @@
         }
         .table-brutal tr:hover td {
             background-color: var(--brutal-cream);
+        }
+
+        /* ---- Botões brutais (portados do design v2 público, base.css) ----
+           As classes btn-brutal-* são usadas nos templates admin mas viviam só
+           no base.css do site público; sem elas os botões caíam no cru do Bootstrap. */
+        .btn {
+            font-family: var(--font-body);
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -0.3px;
+            border: var(--border-width) solid var(--brutal-black);
+            border-radius: var(--radius-md);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        /* Hover só onde há mouse: em touch o :hover "gruda" depois do toque. */
+        @media (hover: hover) {
+            .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 0 var(--brutal-black); }
+        }
+        .btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
+
+        .btn-brutal-pink { background-color: var(--brutal-pink) !important; color: #fff !important; border-color: var(--brutal-black); }
+        .btn-brutal-yellow { background-color: var(--brutal-yellow) !important; color: var(--brutal-black) !important; border-color: var(--brutal-black); }
+        .btn-brutal-outline { background-color: #fff !important; color: var(--brutal-black) !important; border-color: var(--brutal-black); }
+        @media (hover: hover) {
+            .btn-brutal-outline:hover { background-color: var(--brutal-cream) !important; }
+        }
+
+        /* ---- Form controls brutais ---- */
+        .form-control, .form-select {
+            border: 2.5px solid var(--brutal-black);
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--brutal-black);
+            box-shadow: 3px 3px 0 0 var(--brutal-black);
         }
 
         .btn-action {
@@ -393,8 +434,10 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Servidos do próprio domínio (não de CDN): em rede móvel instável o CDN
+         falhava e derrubava toasts/dropdowns/botões do admin. -->
+    <script src="/static/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/chart.umd.min.js?v={{ cache_v }}"></script>
     <script>
         // Global Toast Function
         function showToast(message, type = 'success') {
