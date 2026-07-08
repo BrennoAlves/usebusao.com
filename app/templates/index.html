@@ -266,7 +266,7 @@
             document.getElementById('hero-linha-antes').innerHTML = p0.anterior
                 ? `${p0.anterior} <span class="mini-sub">há ${Favoritos.formatMinutos(p0.anterior_minutos)}</span>`
                 : '—';
-            document.getElementById('hero-linha-depois').textContent = (p0.depois && p0.depois.length) ? p0.depois.join('  ') : '—';
+            document.getElementById('hero-linha-depois').textContent = (p0.depois && p0.depois.length) ? p0.depois[0] : '—';
             document.getElementById('hero-linha-grid').style.display = 'grid';
         });
     }
