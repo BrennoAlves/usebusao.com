@@ -249,7 +249,8 @@
 
                         {% if turnstile_site_key %}
                         <!-- Cloudflare Turnstile (anti-bot verificado no servidor) -->
-                        <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"></div>
+                        <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"
+                             data-refresh-expired="auto" data-retry="auto"></div>
                         {% endif %}
 
                         <div class="d-grid">

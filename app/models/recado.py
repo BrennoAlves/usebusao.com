@@ -33,6 +33,11 @@ class Recado(Base):
     lido: Mapped[bool] = mapped_column(Boolean, default=False)
     arquivado: Mapped[bool] = mapped_column(Boolean, default=False)
 
+    # Anti-spam brando: em vez de descartar, salvamos e marcamos. Melhor receber
+    # um pouco de spam do que perder mensagem de usuário. O motivo ajuda a triar.
+    suspeito: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    motivo_suspeita: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     def __repr__(self) -> str:

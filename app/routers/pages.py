@@ -24,6 +24,7 @@ from ..database import get_db
 from ..models import Empresa, EventoEspecial, HorarioEspecial, Rota, VotoDesign
 from ..services.conteudo_rota import gerar_conteudo_rota
 from ..services.estatisticas import get_rotas_populares, registrar_acesso
+from ..utils.erro_log import registrar_erro
 from ..utils.notificacoes import notificar_cc
 
 
@@ -756,9 +757,11 @@ _MAGIC_BYTES: dict[bytes, str] = {
     b"RIFF": "webp",  # WEBP começa com RIFF....WEBP — verificado depois
 }
 
-# Rate limiting específico para contato (persistido em state_store)
-CONTACT_MAX_ATTEMPTS = 1
-CONTACT_WINDOW_SECONDS = 600  # 10 minutos entre mensagens
+# Rate limiting específico para contato (persistido em state_store).
+# Folgado de propósito: só existe para conter flood — não para barrar quem tem
+# várias coisas a dizer. Um usuário legítimo cabe tranquilo em 5 msgs/10min.
+CONTACT_MAX_ATTEMPTS = 5
+CONTACT_WINDOW_SECONDS = 600  # 10 minutos
 
 # Anti-spam: limites de tempo para o desafio de timestamp
 _ANTISPAM_MIN_SECONDS = 3  # Mínimo de 3s para preencher (humano)
@@ -777,32 +780,42 @@ def _generate_form_token() -> str:
     return f"{ts}.{signature}"
 
 
-def _verify_form_token(token: str | None) -> bool:
-    """Valida token do formulário: HMAC correto e dentro da janela de tempo."""
+def _classificar_form_token(token: str | None) -> str:
+    """Classifica o token do formulário.
+
+    Retorna:
+    - ``"ok"``: assinatura válida e dentro da janela de tempo.
+    - ``"expirado"``: assinatura válida, mas fora da janela (rápido demais ou
+      página aberta tempo demais) — pode ser um usuário legítimo.
+    - ``"invalido"``: ausente, malformado ou assinatura forjada — sinal de bot.
+    """
     if not token or "." not in token:
-        return False
+        return "invalido"
 
     parts = token.split(".", 1)
     if len(parts) != 2:
-        return False
+        return "invalido"
 
     ts_str, signature = parts
     try:
         ts = int(ts_str)
     except ValueError:
-        return False
+        return "invalido"
 
-    # Verifica HMAC
     expected = hmac.new(_get_antispam_key().encode(), ts_str.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, expected):
-        return False
+        return "invalido"
 
-    # Verifica janela de tempo
     elapsed = time.time() - ts
     if elapsed < _ANTISPAM_MIN_SECONDS or elapsed > _ANTISPAM_MAX_SECONDS:
-        return False
+        return "expirado"
 
-    return True
+    return "ok"
+
+
+def _verify_form_token(token: str | None) -> bool:
+    """Valida token do formulário: HMAC correto e dentro da janela de tempo."""
+    return _classificar_form_token(token) == "ok"
 
 
 async def _verify_turnstile(token: str | None, remote_ip: str | None) -> bool:
@@ -834,7 +847,15 @@ async def _verify_turnstile(token: str | None, remote_ip: str | None) -> bool:
                 data={"secret": secret, "response": token, "remoteip": remote_ip or ""},
             )
         return bool(resp.json().get("success"))
-    except Exception:
+    except Exception as exc:
+        # Falha de rede/parse ao falar com a Cloudflare: cai em "não verificado"
+        # (bloqueia o envio). Registra porque, se persistir, TODO formulário
+        # protegido para de funcionar em silêncio.
+        await registrar_erro(
+            "turnstile",
+            "Falha ao contatar a API de verificação do Turnstile",
+            detalhes=f"{type(exc).__name__}: {exc}",
+        )
         return False
 
 
@@ -941,36 +962,10 @@ async def contato_post(
     """Processa envio do formulário de contato com proteção anti-spam multicamada."""
     new_token = _generate_form_token()
     form_data = {"nome": nome, "email": email, "mensagem": mensagem, "is_human": "true"}
-
-    # 1. Honeypot (se preenchido, é bot — finge sucesso)
-    if honeypot_field:
-        return templates.TemplateResponse(
-            request,
-            "contato.html",
-            {
-                "request": request,
-                "page_title": "Fale Conosco - usebusao.com",
-                "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!",
-            },
-        )
-
-    # 2. Token assinado (timestamp + HMAC)
-    if not _verify_form_token(form_ts):
-        return templates.TemplateResponse(
-            request,
-            "contato.html",
-            {
-                "request": request,
-                "page_title": "Fale Conosco - usebusao.com",
-                "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!",
-            },
-        )
-
-    # 3. Cloudflare Turnstile (anti-bot verificado no servidor)
     client_ip = request.client.host if request.client else "unknown"
-    if not await _verify_turnstile(cf_turnstile_response, client_ip):
+
+    def _fake_sucesso():
+        """Sinal inequívoco de bot: finge sucesso para não revelar a detecção."""
         return templates.TemplateResponse(
             request,
             "contato.html",
@@ -982,33 +977,46 @@ async def contato_post(
             },
         )
 
-    # 4. Rate Limit
-    if not _check_contact_rate_limit(client_ip):
+    def _erro(msg: str):
+        """Erro real e retornável — para casos que um usuário legítimo pode causar."""
         return templates.TemplateResponse(
             request,
             "contato.html",
             {
                 "request": request,
                 "page_title": "Fale Conosco - usebusao.com",
-                "erro": "Você já enviou uma mensagem recentemente. Aguarde alguns minutos.",
+                "erro": msg,
                 "form_data": form_data,
                 "form_token": new_token,
             },
         )
 
-    # 5. Checkbox "Sou Humano"
+    # Filosofia do anti-spam: NÃO perder mensagem de usuário. Só descartamos
+    # sinais inequívocos de bot (honeypot, token ausente/forjado — que um
+    # navegador real nunca produz). Todo o resto é SALVO; no máximo marcamos como
+    # suspeito para você triar no painel. Melhor um pouco de spam do que perder
+    # um recado legítimo.
+
+    # Descartes rígidos (não é o nosso formulário / bot puro): finge sucesso.
+    if honeypot_field:
+        return _fake_sucesso()
+    token_status = _classificar_form_token(form_ts)
+    if token_status == "invalido":
+        return _fake_sucesso()
+
+    # Rate limit: única barreira que ainda bloqueia — protege o banco de flood.
+    # Mensagem honesta (não some em silêncio) e limite folgado (ver CONTACT_MAX_ATTEMPTS).
+    if not _check_contact_rate_limit(client_ip):
+        return _erro("Você já enviou algumas mensagens agora há pouco. Aguarde alguns minutos.")
+
+    # Sinais brandos: não bloqueiam, só marcam como suspeito.
+    motivos_suspeita: list[str] = []
+    if token_status == "expirado":
+        motivos_suspeita.append("formulário aberto por muito tempo")
+    if not await _verify_turnstile(cf_turnstile_response, client_ip):
+        motivos_suspeita.append("verificação anti-robô não validou")
     if is_human != "true":
-        return templates.TemplateResponse(
-            request,
-            "contato.html",
-            {
-                "request": request,
-                "page_title": "Fale Conosco - usebusao.com",
-                "erro": "Por favor, confirme que você é humano marcando a caixa.",
-                "form_data": {"nome": nome, "email": email, "mensagem": mensagem},
-                "form_token": new_token,
-            },
-        )
+        motivos_suspeita.append("sem confirmação humana")
 
     # 6. Processar imagem (se enviada)
     imagem_path_salvo: str | None = None
@@ -1063,7 +1071,8 @@ async def contato_post(
         # Rotação automática em background (não bloqueia a resposta)
         _cleanup_old_images()
 
-    # 7. Salvar recado
+    # 7. Salvar recado (sempre — mensagem de usuário nunca é descartada aqui)
+    suspeito = bool(motivos_suspeita)
     novo_recado = Recado(
         nome=nome,
         email=email,
@@ -1072,22 +1081,27 @@ async def contato_post(
         ip_origem=client_ip,
         user_agent=request.headers.get("user-agent"),
         lido=False,
+        suspeito=suspeito,
+        motivo_suspeita=("; ".join(motivos_suspeita) or None),
     )
     db.add(novo_recado)
     await db.commit()
 
     _record_contact_attempt(client_ip)
 
-    remetente = f"{nome} ({email})" if email else nome
-    carta = (
-        "Oi, chegou uma mensagem de contato no usebusao.\n\n"
-        f"De: {remetente}\n\n"
-        f"Mensagem:\n{mensagem}"
-    )
-    imagem_url = None
-    if imagem_path_salvo:
-        imagem_url = f"{get_settings().site_base_url}/static/{imagem_path_salvo}"
-    await notificar_cc(carta, imagem_url=imagem_url)
+    # Notifica na cc só mensagens limpas — evita encher seu telefone de spam.
+    # As marcadas como suspeitas ficam para triagem no painel de recados.
+    if not suspeito:
+        remetente = f"{nome} ({email})" if email else nome
+        carta = (
+            "Oi, chegou uma mensagem de contato no usebusao.\n\n"
+            f"De: {remetente}\n\n"
+            f"Mensagem:\n{mensagem}"
+        )
+        imagem_url = None
+        if imagem_path_salvo:
+            imagem_url = f"{get_settings().site_base_url}/static/{imagem_path_salvo}"
+        await notificar_cc(carta, imagem_url=imagem_url)
 
     return templates.TemplateResponse(
         request,

@@ -219,8 +219,8 @@ async def test_contato_honeypot_nao_persiste_recado(app_client, integration_db_s
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_contato_sem_checkbox_humano_bloqueia_envio(app_client, integration_db_session):
-    """Contato sem confirmação humana deve retornar erro e não persistir."""
+async def test_contato_sem_checkbox_humano_salva_como_suspeito(app_client, integration_db_session):
+    """Sem confirmação humana NÃO se perde a mensagem: salva e marca suspeito."""
     response = await app_client.post(
         "/contato",
         data={
@@ -232,41 +232,85 @@ async def test_contato_sem_checkbox_humano_bloqueia_envio(app_client, integratio
         },
     )
     assert response.status_code == 200
-    assert "confirme que você é humano" in response.text
+    # Sucesso real: a mensagem foi salva (nada de bloqueio).
+    assert "Mensagem enviada" in response.text
 
-    total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
-    assert total == 0
+    recado = (
+        await integration_db_session.execute(select(Recado))
+    ).scalar_one()
+    assert recado.suspeito is True
+    assert "confirmação humana" in (recado.motivo_suspeita or "")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_token_expirado_salva_como_suspeito(app_client, integration_db_session):
+    """Token expirado (usuário lento) não perde a mensagem: salva marcada."""
+    import hmac as _hmac
+    import time as _time
+
+    from app.routers.pages import _get_antispam_key
+
+    # Assinatura válida, mas timestamp muito no passado → fora da janela (expirado).
+    ts = str(int(_time.time()) - 4000)  # > 1800s
+    sig = _hmac.new(_get_antispam_key().encode(), ts.encode(), hashlib.sha256).hexdigest()
+
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "Usuário Lento",
+            "email": "lento@example.com",
+            "mensagem": "Deixei a aba aberta muito tempo antes de enviar",
+            "honeypot_field": "",
+            "is_human": "true",
+            "fts": f"{ts}.{sig}",
+        },
+    )
+    assert response.status_code == 200
+    assert "Mensagem enviada" in response.text  # não se perde
+
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
+    assert recado.suspeito is True
+    assert recado.mensagem == "Deixei a aba aberta muito tempo antes de enviar"
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_contato_aplica_rate_limit_por_ip(app_client, integration_db_session):
-    """Segundo envio no intervalo deve ser bloqueado pelo rate limit."""
-    payload = {
-        "nome": "Usuário Real",
-        "email": "real@example.com",
-        "mensagem": "Primeira mensagem",
-        "honeypot_field": "",
-        "is_human": "true",
-        **_make_antispam_fields(),
-    }
-    first = await app_client.post("/contato", data=payload)
-    assert first.status_code == 200
-    assert "Mensagem enviada!" in first.text
+    """Rate limit (folgado) só bloqueia após várias mensagens seguidas do mesmo IP."""
+    from app.routers.pages import CONTACT_MAX_ATTEMPTS
 
-    second = await app_client.post(
+    # Envia até o limite — todas devem salvar.
+    for i in range(CONTACT_MAX_ATTEMPTS):
+        resp = await app_client.post(
+            "/contato",
+            data={
+                "nome": "Usuário Real",
+                "email": "real@example.com",
+                "mensagem": f"Mensagem {i}",
+                "honeypot_field": "",
+                "is_human": "true",
+                **_make_antispam_fields(),
+            },
+        )
+        assert "Mensagem enviada" in resp.text
+
+    # A próxima estoura o limite e é bloqueada com mensagem honesta.
+    excedente = await app_client.post(
         "/contato",
         data={
-            **{k: v for k, v in payload.items() if k != "fts"},
-            "mensagem": "Segunda tentativa rápida",
+            "nome": "Usuário Real",
+            "email": "real@example.com",
+            "mensagem": "Excedente",
+            "honeypot_field": "",
+            "is_human": "true",
             **_make_antispam_fields(),
         },
     )
-    assert second.status_code == 200
-    assert "já enviou uma mensagem recentemente" in second.text
+    assert "Aguarde alguns minutos" in excedente.text
 
     total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
-    assert total == 1
+    assert total == CONTACT_MAX_ATTEMPTS
 
 
 @pytest.mark.integration

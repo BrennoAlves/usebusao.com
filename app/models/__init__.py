@@ -5,6 +5,7 @@ from __future__ import annotations
 from .acesso import Acesso
 from .animal_adocao import AnimalAdocao
 from .empresa import Empresa
+from .erro_app import ErroApp
 from .evento404 import Evento404
 from .evento_especial import EventoEspecial
 from .evento_rota import EventoRota
@@ -35,4 +36,5 @@ __all__ = [
     "AnimalAdocao",
     "EventoRota",
     "VotoDesign",
+    "ErroApp",
 ]

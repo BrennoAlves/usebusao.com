@@ -15,10 +15,19 @@ async def notificar_cc(
         payload["imagem_url"] = imagem_url
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            await client.post(
+            resp = await client.post(
                 settings.cc_notify_url,
                 headers={"Authorization": f"Bearer {settings.cc_notify_token}"},
                 json=payload,
             )
-    except Exception:
-        pass
+        resp.raise_for_status()
+    except Exception as exc:
+        # Falha silenciosa para o request, mas registrada para correção proativa:
+        # se a notificação cai, o dono deixa de saber de contatos/reportes.
+        from .erro_log import registrar_erro
+
+        await registrar_erro(
+            "notificar_cc",
+            "Falha ao enviar notificação para o gateway cc",
+            detalhes=f"projeto={projeto} · erro={type(exc).__name__}: {exc}",
+        )

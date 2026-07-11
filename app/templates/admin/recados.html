@@ -11,8 +11,15 @@
             </div>
             <div>
                 <h2 class="h5 fw-bold text-uppercase m-0">Recados Recebidos</h2>
-                <small class="text-muted fw-bold">{{ total_items }} mensagem(ns) da comunidade</small>
+                <small class="text-muted fw-bold">{{ total_items }} nesta visão · {{ suspeitos_count }} suspeito(s)</small>
             </div>
+        </div>
+        <div class="btn-group" role="group">
+            <a href="?filtro=todos" class="btn btn-sm {% if filtro == 'todos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">Todos</a>
+            <a href="?filtro=limpos" class="btn btn-sm {% if filtro == 'limpos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">Limpos</a>
+            <a href="?filtro=suspeitos" class="btn btn-sm {% if filtro == 'suspeitos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">
+                Suspeitos {% if suspeitos_count %}<span class="badge bg-danger ms-1">{{ suspeitos_count }}</span>{% endif %}
+            </a>
         </div>
     </div>
 </div>
@@ -30,11 +37,17 @@
             </thead>
             <tbody id="recados-body">
                 {% for recado in recados %}
-                <tr id="recado-{{ recado.id }}" class="{% if not recado.lido %}table-warning{% endif %}" style="transition: all 0.25s ease;">
+                <tr id="recado-{{ recado.id }}" class="{% if recado.suspeito %}table-danger{% elif not recado.lido %}table-warning{% endif %}" style="transition: all 0.25s ease;">
                     <td class="align-middle">
                         <span class="fw-bold">{{ recado.nome }}</span>
                         {% if recado.email %}
                         <br><small class="text-muted">{{ recado.email }}</small>
+                        {% endif %}
+                        {% if recado.suspeito %}
+                        <br><span class="badge bg-danger border border-dark rounded-0 mt-1" title="{{ recado.motivo_suspeita }}">
+                            <i class="bi bi-shield-exclamation me-1"></i>Suspeito
+                        </span>
+                        {% if recado.motivo_suspeita %}<br><small class="text-muted fst-italic">{{ recado.motivo_suspeita }}</small>{% endif %}
                         {% endif %}
                     </td>
                     <td class="align-middle">

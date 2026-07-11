@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.utils.timeutils import utcnow
 
 from ...database import get_db
-from ...models import AnimalAdocao, Empresa, LogExecucao, ProblemaRota, Recado, Rota
+from ...models import AnimalAdocao, Empresa, ErroApp, LogExecucao, ProblemaRota, Recado, Rota
 from ...services.scheduler import trigger_manual_scraping
 from .dependencias import require_api_auth
 
@@ -99,11 +99,18 @@ async def sidebar_indicators(
         )
     ).scalar() or 0
 
+    erros_abertos = (
+        await db.execute(
+            select(func.count(ErroApp.id)).where(ErroApp.resolvido.is_(False))
+        )
+    ).scalar() or 0
+
     return JSONResponse(
         content={
             "avisos_pendentes": int(avisos_pendentes),
             "recados_nao_lidos": int(recados_nao_lidos),
             "adocao_pendentes": int(adocao_pendentes),
+            "erros_abertos": int(erros_abertos),
         }
     )
 

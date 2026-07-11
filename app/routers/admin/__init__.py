@@ -16,6 +16,7 @@ from .adocao import router as adocao_router
 from .auth import router as auth_router
 from .cartaz import router as cartaz_router
 from .dashboard import router as dashboard_router
+from .erros import router as erros_router
 from .eventos import router as eventos_router
 from .horarios import router as horarios_router
 from .logs import router as logs_router
@@ -33,3 +34,4 @@ router.include_router(logs_router)
 router.include_router(eventos_router)
 router.include_router(mudancas_router)
 router.include_router(adocao_router)
+router.include_router(erros_router)

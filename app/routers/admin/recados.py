@@ -15,23 +15,32 @@ async def admin_recados(
     request: Request,
     page: int = Query(1, ge=1),
     limit: int = 20,
+    filtro: str = Query("todos", pattern="^(todos|suspeitos|limpos)$"),
     db: AsyncSession = Depends(get_db),
     _: bool = Depends(get_admin_session),
 ):
-    """Lista recados recebidos com paginação."""
+    """Lista recados recebidos com paginação e filtro de suspeitos."""
 
     offset = (page - 1) * limit
 
-    # Count total
-    count_query = select(func.count(Recado.id))
-    total_items = (await db.execute(count_query)).scalar() or 0
+    base = select(Recado)
+    if filtro == "suspeitos":
+        base = base.where(Recado.suspeito.is_(True))
+    elif filtro == "limpos":
+        base = base.where(Recado.suspeito.is_(False))
+
+    total_items = (
+        await db.execute(select(func.count()).select_from(base.subquery()))
+    ).scalar() or 0
     total_pages = (total_items + limit - 1) // limit
 
-    # Get items
-    query = select(Recado).order_by(desc(Recado.created_at)).limit(limit).offset(offset)
+    # Contador de suspeitos para o cabeçalho/aba.
+    suspeitos_count = (
+        await db.execute(select(func.count(Recado.id)).where(Recado.suspeito.is_(True)))
+    ).scalar() or 0
 
-    result = await db.execute(query)
-    recados = result.scalars().all()
+    query = base.order_by(desc(Recado.created_at)).limit(limit).offset(offset)
+    recados = (await db.execute(query)).scalars().all()
 
     return templates.TemplateResponse(
         request,
@@ -42,6 +51,8 @@ async def admin_recados(
             "page": page,
             "total_pages": total_pages,
             "total_items": total_items,
+            "suspeitos_count": int(suspeitos_count),
+            "filtro": filtro,
             "page_title": "Recados - Admin UseBusao",
             "active_tab": "recados",
             "admin_prefix": ADMIN_PREFIX,

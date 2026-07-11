@@ -380,6 +380,11 @@
                             {% set _adocao = adocao_pendentes_count|default(0) %}
                             <span id="menu-badge-adocao" class="badge bg-danger text-white float-end menu-indicator-badge" {% if _adocao <= 0 %}style="display:none"{% endif %}>{{ _adocao }}</span>
                         </a>
+                        <a href="{{ admin_prefix }}/erros" class="nav-link-brutal {% if 'erros' in request.url.path %}active{% endif %}">
+                            <i class="bi bi-bug-fill"></i>Erros da Aplicação
+                            {% set _erros = erros_abertos_count|default(0) %}
+                            <span id="menu-badge-erros" class="badge bg-danger text-white float-end menu-indicator-badge" {% if _erros <= 0 %}style="display:none"{% endif %}>{{ _erros }}</span>
+                        </a>
                         <a href="{{ admin_prefix }}/logs" class="nav-link-brutal {% if 'logs' in request.url.path %}active{% endif %}">
                             <i class="bi bi-terminal-fill"></i>Logs do Sistema
                         </a>
@@ -502,6 +507,7 @@
                 setMenuBadge('menu-badge-avisos', data.avisos_pendentes);
                 setMenuBadge('menu-badge-recados', data.recados_nao_lidos);
                 setMenuBadge('menu-badge-adocao', data.adocao_pendentes);
+                setMenuBadge('menu-badge-erros', data.erros_abertos);
             } catch (_) {
                 // Indicadores são auxiliares; falha silenciosa para não quebrar o admin.
             }

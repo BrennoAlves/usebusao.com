@@ -1,0 +1,111 @@
+{% extends "admin/base_admin.html" %}
+
+{% block header %}Erros da Aplicação{% endblock %}
+
+{% block content %}
+<div class="content-card mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+            <div class="bg-danger text-white p-2 d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
+                <i class="bi bi-bug-fill fs-5"></i>
+            </div>
+            <div>
+                <h2 class="h5 fw-bold text-uppercase m-0">Erros e Falhas Silenciosas</h2>
+                <small class="text-muted fw-bold">{{ abertos_count }} aberto(s) · {{ total_items }} nesta visão</small>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="btn-group" role="group">
+                <a href="?mostrar=abertos" class="btn btn-sm {% if mostrar == 'abertos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">Abertos</a>
+                <a href="?mostrar=resolvidos" class="btn btn-sm {% if mostrar == 'resolvidos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">Resolvidos</a>
+                <a href="?mostrar=todos" class="btn btn-sm {% if mostrar == 'todos' %}btn-brutal-pink{% else %}btn-brutal-outline{% endif %}">Todos</a>
+            </div>
+            <form action="{{ admin_prefix }}/erros/limpar-resolvidos" method="post"
+                  onsubmit="return confirm('Apagar definitivamente todos os erros já resolvidos?');" class="m-0">
+                <button type="submit" class="btn btn-sm btn-dark" title="Apaga os resolvidos">
+                    <i class="bi bi-trash3-fill me-1"></i>Limpar resolvidos
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="content-card p-0" style="overflow: hidden;">
+    <div class="table-responsive">
+        <table class="table table-brutal mb-0">
+            <thead class="bg-black text-white">
+                <tr>
+                    <th>Contexto</th>
+                    <th>Erro</th>
+                    <th class="text-center text-nowrap">Vezes</th>
+                    <th class="text-nowrap">Última</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for erro in erros %}
+                <tr class="{% if not erro.resolvido %}table-danger{% endif %}">
+                    <td class="align-middle">
+                        <span class="badge bg-black text-white rounded-0 font-monospace">{{ erro.contexto }}</span>
+                    </td>
+                    <td class="align-middle">
+                        <div class="fw-bold">{{ erro.mensagem }}</div>
+                        {% if erro.detalhes %}
+                        <details class="mt-1">
+                            <summary class="text-muted small" style="cursor: pointer;">detalhes</summary>
+                            <div class="small font-monospace text-muted mt-1" style="max-width: 420px; word-break: break-word;">{{ erro.detalhes }}</div>
+                        </details>
+                        {% endif %}
+                    </td>
+                    <td class="align-middle text-center">
+                        <span class="badge {% if erro.ocorrencias > 1 %}bg-danger{% else %}bg-secondary{% endif %} border-2 border-dark rounded-0 fs-6">{{ erro.ocorrencias }}</span>
+                    </td>
+                    <td class="align-middle">
+                        <span class="fw-bold font-monospace d-block">{{ erro.ultima_em.strftime('%d/%m/%Y') }}</span>
+                        <small class="text-muted font-monospace">{{ erro.ultima_em.strftime('%H:%M') }}</small>
+                    </td>
+                    <td class="align-middle text-end">
+                        {% if erro.resolvido %}
+                        <span class="badge bg-success border border-dark rounded-0 text-white"><i class="bi bi-check-all me-1"></i>Resolvido</span>
+                        {% else %}
+                        <form action="{{ admin_prefix }}/erros/{{ erro.id }}/resolver" method="post" class="m-0 d-inline">
+                            <button type="submit" class="btn btn-sm btn-brutal-outline" title="Marcar como resolvido">
+                                <i class="bi bi-check-lg"></i> <span class="d-none d-lg-inline">Resolver</span>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-muted">
+                        <i class="bi bi-emoji-smile fs-1 d-block mb-3"></i>
+                        Nenhum erro nesta visão. Tudo tranquilo por aqui.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if total_pages > 1 %}
+<div class="mt-4 d-flex justify-content-center">
+    <nav>
+        <ul class="pagination pagination-md mb-0 gap-1">
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?mostrar={{ mostrar }}&page={{ page - 1 }}">Anterior</a>
+            </li>
+            {% for p in range(1, total_pages + 1) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link border-2 border-dark fw-bold rounded-0 {% if p == page %}bg-black text-white{% else %}text-dark{% endif %}" href="?mostrar={{ mostrar }}&page={{ p }}">{{ p }}</a>
+            </li>
+            {% endfor %}
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link border-2 border-dark text-dark fw-bold rounded-0" href="?mostrar={{ mostrar }}&page={{ page + 1 }}">Próxima</a>
+            </li>
+        </ul>
+    </nav>
+</div>
+{% endif %}
+{% endblock %}
