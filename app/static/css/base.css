@@ -69,9 +69,18 @@
 /* Canvas do navegador: é o que aparece atrás das view transitions, do
    overscroll e do primeiro paint de uma navegação MPA. Sem isto, o
    "fundo" é branco e toda troca de página pisca. */
-html { background-color: var(--brutal-cream); }
+html {
+    background-color: var(--brutal-cream);
+    /* Também no html: o iOS Safari não clipa overflow horizontal de forma
+       confiável só no body. Sem isto, um elemento mais largo que o viewport
+       (ex.: anúncio full-width) alarga o viewport real no iPhone e o site
+       renderiza encolhido. `clip` não cria contexto de rolagem (não quebra
+       position:sticky); `hidden` é o fallback para browsers sem `clip`. */
+    overflow-x: hidden;
+    overflow-x: clip;
+}
 
-/* !important: o bootstrap.min.css carrega depois e força body branco (--bs-body-bg) */
+/* !important garante o body creme mesmo com o --bs-body-bg do Bootstrap */
 body {
     min-height: 100vh;
     display: flex;
@@ -80,6 +89,7 @@ body {
     background-color: var(--brutal-white) !important;
     color: var(--brutal-black);
     overflow-x: hidden;
+    overflow-x: clip;
 }
 
 main { flex: 1; }
@@ -623,6 +633,18 @@ img[width="32"] { width: 32px; height: 32px; }
 }
 .linha-row--popular:hover { box-shadow: 5px 5px 0 0 var(--brutal-black); }
 
+/* Nome de rota em /rotas: até 2 linhas antes de truncar (o .text-truncate do
+   Bootstrap corta em 1 linha e some com nomes longos parecidos). */
+.rota-item .text-truncate {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.2;
+}
+
 .brutal-box--pink {
     background: var(--brutal-pink) !important;
     color: #fff;
@@ -635,6 +657,13 @@ img[width="32"] { width: 32px; height: 32px; }
     text-align: center;
     display: block;
     min-height: 0;
+    overflow: hidden; /* trava anúncio que renderize mais largo que o container */
+}
+
+/* Nenhum anúncio pode ultrapassar a largura do container (causa de overflow no iOS) */
+.ad-container ins.adsbygoogle,
+.ad-container iframe {
+    max-width: 100% !important;
 }
 
 /* Estado inicial — AdSense ainda não decidiu: sem espaço reservado */
@@ -1136,9 +1165,31 @@ img[width="32"] { width: 32px; height: 32px; }
     color: var(--brutal-black);
     transition: transform 0.12s var(--ease-out), background-color 0.12s ease;
 }
+/* Bloco do número + nome: encolhe e trunca em vez de empurrar a viação */
+.sugestao-item > span {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.sugestao-item > span > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sugestao-item > small { flex-shrink: 0; }
 .sugestao-item:last-child { border-bottom: none; }
 @media (hover: hover) {
     .sugestao-item:hover { transform: translateX(3px); background: var(--brutal-gray-100); }
+}
+/* Mobile: empilha nome em cima, viação embaixo — evita o texto grudado */
+@media (max-width: 576px) {
+    .sugestao-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.15rem;
+    }
+    .sugestao-item > span { max-width: 100%; }
 }
 .sugestao-item--viacao { background: #FFF9E6; font-weight: 700; }
 
@@ -1517,7 +1568,9 @@ img[width="32"] { width: 32px; height: 32px; }
 
 /* ---- Mobile ---- */
 @media (max-width: 991.98px) {
-    body { padding-bottom: 80px; }
+    /* +safe-area: a bottom-nav cresce com o home indicator no iPhone; sem isto o
+       conteúdo do fim da página fica atrás dela. */
+    body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
     .bottom-nav { display: flex; }
     .navbar-toggler { display: none !important; }
 }
@@ -1535,8 +1588,11 @@ body.keyboard-open .bottom-nav {
     .hero-search-box .form-control {
         font-size: 1rem;
     }
-    .hero-search-box .form-control::placeholder {
-        font-size: 0.85rem;
-        letter-spacing: -0.5px;
+    /* No mobile o botão BUSCAR é redundante (as sugestões aparecem ao digitar e o
+       teclado tem tecla de busca) e comprimia o input a ~177px, cortando o
+       placeholder. Escondê-lo devolve a largura e o placeholder cabe inteiro.
+       Só afeta a busca da home: o header-search fica oculto abaixo de 768px. */
+    .hero-search-box .search-go {
+        display: none;
     }
 }

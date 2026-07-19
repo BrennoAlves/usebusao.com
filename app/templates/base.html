@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <!-- Gate de animação: só anima quem aguenta. A classe .anim no <html> libera os
          estados escondidos (.animate-on-scroll etc). Sem JS, JS antigo sem
@@ -70,6 +70,12 @@
          Era ~93 KB inline reenviado em toda página. O <style> mínimo garante o
          fundo creme no primeiro paint em qualquer cenário. -->
     <style>html,body{background-color:#FBF4E4}</style>
+    <!-- Bootstrap PRIMEIRO, CSS custom depois: assim base.css/style.css vencem os
+         empates de especificidade com o Bootstrap. Antes o bootstrap.min.css vinha
+         depois do base.css e rebaixava .form-control para 14px (disparando o zoom
+         do iOS ao focar campos) e matava o display:flex das sugestões de busca. -->
+    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/static/css/base.css?v={{ cache_v }}" rel="stylesheet">
 
     <!-- AdSense Initializer -->
@@ -126,8 +132,6 @@
     {% endif %}
     {% endblock %}
 
-    <link href="/static/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/static/css/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/static/css/style.css?v={{ cache_v }}" rel="stylesheet">
 
     <!-- Fonts -->
@@ -208,8 +212,12 @@
     </div>
     <script>
         (function() {
-            // Mostra o banner só para quem ainda não votou nem dispensou.
-            if (!localStorage.getItem('usebusao_voto_design') && !localStorage.getItem('usebusao_voto_banner_dismiss')) {
+            // Mostra o banner só na home e só para quem ainda não votou nem dispensou.
+            // Fora da home (rota, contato…) ele roubava a primeira dobra — na página
+            // de rota empurrava o "PRÓXIMO SAI ÀS" para fora da tela no mobile.
+            if (window.location.pathname === '/' &&
+                !localStorage.getItem('usebusao_voto_design') &&
+                !localStorage.getItem('usebusao_voto_banner_dismiss')) {
                 document.getElementById('banner-voto').classList.remove('d-none');
             }
             document.querySelectorAll('#voto-banner-botoes .voto-btn').forEach(function(btn) {

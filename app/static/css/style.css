@@ -991,15 +991,12 @@
     }
 }
 
-/* ── Anti-zoom do iOS ────────────────────────────────────────────────────────
+/* ── Anti-zoom do iOS (cinto e suspensório) ──────────────────────────────────
    O Safari no iPhone dá zoom na tela ao focar qualquer campo com fonte < 16px.
-   Como o bootstrap.min.css carrega DEPOIS do base.css, o `.form-control` do
-   Bootstrap (0.875rem = 14px) vencia o nosso e derrubava todos os campos para
-   14px — disparando o zoom no foco (busca, contato, filtros).
-   Garante 16px nos campos em telas de toque. As duas últimas regras casam a
-   especificidade de `.input-group-lg > .form-control` do Bootstrap (senão a
-   busca, que vive num input-group-lg, continuaria em 14px). Este arquivo é o
-   último no <head>, então vence o empate de origem. */
+   A raiz já foi resolvida carregando o bootstrap.min.css ANTES do CSS custom em
+   base.html (agora o `.form-control` do base.css, 1rem, vence em todos os
+   viewports). Este bloco fica como reforço: garante 16px explícito nos campos
+   de toque mesmo que a ordem dos CSS seja alterada no futuro. */
 @media (max-width: 767.98px) {
     .form-control,
     .form-select,
