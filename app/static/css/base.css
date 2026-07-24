@@ -1220,8 +1220,14 @@ img[width="32"] { width: 32px; height: 32px; }
 @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
 .seletor-modal {
     width: 100%; max-width: 480px;
-    max-height: 80vh; overflow-y: auto;
+    /* dvh: no iOS a barra de endereço encolhe a área visível e 80vh vaza pra
+       fora da tela. O padding extra tira o último item de baixo da barra de
+       gestos. */
+    max-height: 80vh;
+    max-height: 80dvh;
+    overflow-y: auto; overscroll-behavior: contain;
     padding: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     border-bottom: none;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     animation: sheetUp 0.22s var(--ease-out);

@@ -309,9 +309,9 @@
     .modal-animal .modal-body { padding: 0; }
     .modal-animal-carousel {
         background: #eee;
-        height: 55vh;
-        min-height: 250px;
-        max-height: 500px;
+        /* Acompanha a altura visível: em paisagem a foto encolhe e sobra
+           espaço pra descrição e pro botão de contato. */
+        height: clamp(180px, 45dvh, 460px);
         overflow: hidden;
         position: relative;
     }

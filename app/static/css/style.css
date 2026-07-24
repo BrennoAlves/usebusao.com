@@ -4,6 +4,31 @@
    and page-specific styles
    ============================================ */
 
+/* ---- Modais: cabeçalho e rodapé sempre alcançáveis ----
+   O Bootstrap deixa o diálogo crescer além da tela e rola o overlay inteiro.
+   Em tela baixa (paisagem, teclado do iOS aberto) isso joga o botão de enviar
+   para fora do alcance. Aqui o diálogo é limitado à altura *visível* e só o
+   corpo rola. Fica neste arquivo porque é o único CSS compartilhado pelo site
+   e pelo admin (o base_admin.html não carrega o base.css).
+   As duas declarações de altura são fallback: browser sem `dvh` usa a `%`. */
+.modal-dialog {
+    /* `height` (e não max-height): porcentagem só resolve contra pai de altura
+       definida — é assim que o próprio .modal-dialog-scrollable funciona. O
+       diálogo ocupa a tela toda e o .modal-content encolhe pro tamanho dele. */
+    height: calc(100% - var(--bs-modal-margin) * 2);
+    height: calc(100dvh - var(--bs-modal-margin) * 2 - env(safe-area-inset-bottom, 0px));
+    /* rodapé acima da barra de gestos do iOS */
+    margin-bottom: calc(var(--bs-modal-margin) + env(safe-area-inset-bottom, 0px));
+}
+/* O centralizado tem min-height próprio: precisa casar com a altura acima,
+   senão o min vence (regra do CSS) e o diálogo volta a estourar a tela. */
+.modal-dialog-centered {
+    min-height: calc(100% - var(--bs-modal-margin) * 2);
+    min-height: calc(100dvh - var(--bs-modal-margin) * 2 - env(safe-area-inset-bottom, 0px));
+}
+.modal-content { max-height: 100%; }
+.modal-body { overflow-y: auto; overscroll-behavior: contain; }
+
 /* ---- Related Routes ---- */
 .related-routes-container {
     display: flex;
