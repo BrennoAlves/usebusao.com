@@ -1,12 +1,63 @@
+import logging
+from collections.abc import Sequence
+
 import pytest
 
+from app.custom_types import RotaScrapedData
 from app.scrapers.pdf_utils import (
     calcular_divisao_x,
     classificar_coluna,
     construir_definicoes_colunas,
     detectar_colunas,
+    extrair_observacoes,
     extrair_posicoes_headers,
+    parse_quadro,
 )
+
+
+def pdf_com_texto(itens: Sequence[tuple[float, float, str]], largura=612, altura=792) -> bytes:
+    """Monta um PDF de uma página com cada texto na coordenada (x, y) informada.
+
+    Escrito à mão de propósito: os testes de `parse_quadro` precisam das palavras
+    que o pdfplumber realmente devolve (x0/x1/top vindos do layout), não de dicts
+    montados na medida. `y` é a linha de base contada a partir do rodapé.
+    """
+
+    def escapa(t: str) -> str:
+        return t.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
+
+    fluxo = (
+        "BT /F1 10 Tf\n"
+        + "".join(f"1 0 0 1 {x} {y} Tm ({escapa(t)}) Tj\n" for x, y, t in itens)
+        + "ET"
+    ).encode("latin-1")
+
+    objetos = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {largura} {altura}]"
+            " /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
+        ).encode("latin-1"),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length " + str(len(fluxo)).encode() + b" >>\nstream\n" + fluxo + b"\nendstream",
+    ]
+
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, obj in enumerate(objetos, start=1):
+        offsets.append(len(pdf))
+        pdf += f"{i} 0 obj\n".encode() + obj + b"\nendobj\n"
+
+    inicio_xref = len(pdf)
+    pdf += f"xref\n0 {len(objetos) + 1}\n".encode()
+    pdf += b"0000000000 65535 f \n"
+    for deslocamento in offsets:
+        pdf += f"{deslocamento:010d} 00000 n \n".encode()
+    pdf += (
+        f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{inicio_xref}\n%%EOF\n"
+    ).encode()
+    return bytes(pdf)
 
 
 class TestExtrairPosicoesHeaders:
@@ -117,6 +168,19 @@ class TestConstruirDefinicoesColunas:
         for i in range(1, len(dir_cols)):
             assert dir_cols[i]["x_min"] == dir_cols[i - 1]["x_max"]
 
+    def test_boundaries_contiguous_esquerdo(self):
+        """Limites do lado esquerdo também devem ser contíguos."""
+        cabecalhos = {
+            "seg_sex": [50, 350],
+            "sabado": [150, 450],
+            "domingo": [230, 540],
+        }
+        colunas = construir_definicoes_colunas(cabecalhos, 300.0)
+        esq = sorted([c for c in colunas if c["lado"] == "esquerdo"], key=lambda c: c["x_min"])
+        assert len(esq) == 3
+        for i in range(1, len(esq)):
+            assert esq[i]["x_min"] == esq[i - 1]["x_max"]
+
     def test_midpoint_boundaries(self):
         """Limites usam ponto médio entre headers adjacentes."""
         cabecalhos = {
@@ -191,7 +255,9 @@ class TestClassificarColuna:
         colunas, divisao_x = colunas_duplo_lado
         result = classificar_coluna(370, colunas, divisao_x)
         assert result is not None
-        assert result["tipo"] == "seg_sex"
+        assert result["tipo"] == "seg_sex", (
+            "bug crítico: a segunda sub-coluna de dia útil não pode virar sábado"
+        )
 
     def test_exact_boundary(self, colunas_duplo_lado):
         """x=380 exatamente no x_min de sabado → sabado."""
@@ -199,6 +265,29 @@ class TestClassificarColuna:
         result = classificar_coluna(380, colunas, divisao_x)
         assert result is not None
         assert result["tipo"] == "sabado"
+
+    def test_just_before_boundary(self, colunas_duplo_lado):
+        """x logo antes do x_max de seg_sex → ainda seg_sex (limite superior exclusivo)."""
+        colunas, divisao_x = colunas_duplo_lado
+        result = classificar_coluna(379.9, colunas, divisao_x)
+        assert result is not None
+        assert result["tipo"] == "seg_sex"
+
+    @pytest.mark.parametrize(
+        ("x_pos", "lado", "tipo"),
+        [
+            (50, "esquerdo", "seg_sex"),
+            (160, "esquerdo", "sabado"),
+            (450, "direito", "sabado"),
+            (540, "direito", "domingo"),
+        ],
+    )
+    def test_cada_coluna_do_layout(self, colunas_duplo_lado, x_pos, lado, tipo):
+        """Cada posição cai no lado e no tipo de coluna esperados."""
+        colunas, divisao_x = colunas_duplo_lado
+        result = classificar_coluna(x_pos, colunas, divisao_x)
+        assert result is not None
+        assert (result["lado"], result["tipo"]) == (lado, tipo)
 
     def test_empty_columns(self):
         assert classificar_coluna(100, [], 300) is None
@@ -209,3 +298,196 @@ class TestClassificarColuna:
         ]
         result = classificar_coluna(400, colunas, 300)
         assert result is None
+
+
+class TestExtrairObservacoes:
+    def test_blacklist_ignorada(self):
+        """Termos na blacklist são ignorados nas observações."""
+        linhas = [
+            "08:00 09:00 10:00",  # linha de horários: marca o fim do quadro
+            "HORARIO SUJEITO A ALTERACAO",  # mantém
+            "PARA SABER QUAIS OUTRAS LINHAS ATENDEM",  # ignora (blacklist)
+            "LEGENDA IMPORTANTE SOBRE A ROTA",  # mantém
+        ]
+        obs = extrair_observacoes(linhas)
+        assert obs is not None
+        assert "HORARIO SUJEITO A ALTERACAO" in obs
+        assert "PARA SABER QUAIS OUTRAS LINHAS" not in obs
+
+    def test_rotulo_solto_ignorado(self):
+        """'LEGENDA:' sozinho é rótulo de bloco, não observação."""
+        linhas = ["08:00", "LEGENDA:", "EL = CIRCULA PELA ESTACAO"]
+        assert extrair_observacoes(linhas) == "EL = CIRCULA PELA ESTACAO"
+
+    def test_continuacao_hifenizada_juntada(self):
+        """Linha terminada em hífen é colada na seguinte."""
+        linhas = ["08:00", "CIRCULA VICE-", "VERSA"]
+        assert extrair_observacoes(linhas) == "CIRCULA VICE-VERSA"
+
+
+# Quadro de horários no formato Del Rei/DKN: título, rótulos de saída,
+# cabeçalhos de dia dos dois lados, duas linhas de horário, uma nota
+# colada num horário, uma hora impossível e a legenda no rodapé.
+QUADRO_DOIS_LADOS = [
+    (60, 760, "LINHA 100 - CENTRO / BAIRRO"),
+    (60, 735, "SAIDA DA CIDADE"),
+    (360, 735, "SAIDA DO BAIRRO"),
+    (60, 715, "SEG"),
+    (160, 715, "SAB"),
+    (240, 715, "DOM"),
+    (360, 715, "SEG"),
+    (460, 715, "SAB"),
+    (540, 715, "DOM"),
+    (60, 695, "05:30"),
+    (95, 695, "EL"),
+    (160, 695, "06:00"),
+    (240, 695, "07:00"),
+    (360, 695, "05:45"),
+    (460, 695, "06:15"),
+    (540, 695, "07:15"),
+    (60, 675, "08:00"),
+    (160, 675, "09:00"),
+    (240, 675, "10:00"),
+    (360, 675, "08:15"),
+    (460, 675, "09:15"),
+    (540, 675, "10:15"),
+    (60, 655, "99:99"),
+    (60, 630, "OBS: SUJEITO A ALTERACAO"),
+]
+
+
+class TestParseQuadro:
+    """Caminho completo: bytes de PDF → palavras do pdfplumber → horários.
+
+    É aqui que o extrator é exercitado com as coordenadas que o pdfplumber
+    produz de verdade — os testes de função pura acima alimentam dicts escritos
+    à mão e não pegariam um erro de leitura do PDF.
+    """
+
+    @pytest.fixture
+    def horarios_del_rei(self):
+        from app.scrapers.delrei import extrair_info_do_pdf
+
+        rota: RotaScrapedData = {
+            "numero": "100",
+            "nome": "Linha 100",
+            "url": "https://x/100.pdf",
+        }
+        horarios = parse_quadro(
+            pdf_com_texto(QUADRO_DOIS_LADOS),
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+        return rota, horarios
+
+    def test_dados_da_rota_saem_do_pdf(self, horarios_del_rei):
+        """Nome, origem, destino e observações são gravados na rota."""
+        rota, _ = horarios_del_rei
+        assert rota["nome"] == "CENTRO / BAIRRO"
+        assert rota["origem"] == "CENTRO"
+        assert rota["destino"] == "BAIRRO"
+        assert rota["observacoes"] == "OBS: SUJEITO A ALTERACAO"
+
+    def test_colunas_viram_dias_e_lados(self, horarios_del_rei):
+        """Cada coluna vira os dias certos, com o rótulo do lado certo."""
+        _, horarios = horarios_del_rei
+
+        por_dia = {}
+        for h in horarios:
+            por_dia.setdefault(h["dia_semana"], set()).add((h["hora"], h["observacao"]))
+
+        assert por_dia[0] == {
+            ("05:30", "Saída de CENTRO"),
+            ("08:00", "Saída de CENTRO"),
+            ("05:45", "Saída de BAIRRO"),
+            ("08:15", "Saída de BAIRRO"),
+        }
+        # dias úteis repetem o mesmo quadro
+        assert por_dia[0] == por_dia[4]
+        assert por_dia[5] == {
+            ("06:00", "Saída de CENTRO"),
+            ("09:00", "Saída de CENTRO"),
+            ("06:15", "Saída de BAIRRO"),
+            ("09:15", "Saída de BAIRRO"),
+        }
+        assert por_dia[6] == {
+            ("07:00", "Saída de CENTRO"),
+            ("10:00", "Saída de CENTRO"),
+            ("07:15", "Saída de BAIRRO"),
+            ("10:15", "Saída de BAIRRO"),
+        }
+        assert len(horarios) == 28
+
+    def test_nota_colada_no_horario(self, horarios_del_rei):
+        """A palavra logo à direita de um horário vira nota só daquele horário."""
+        _, horarios = horarios_del_rei
+        com_nota = {h["hora"] for h in horarios if h.get("nota") == "EL"}
+        assert com_nota == {"05:30"}
+
+    def test_hora_impossivel_descartada(self, horarios_del_rei):
+        """'99:99' tem cara de horário no PDF mas não entra no quadro."""
+        _, horarios = horarios_del_rei
+        assert all(h["hora"] != "99:99" for h in horarios)
+
+    def test_legenda_nao_vira_nota(self, horarios_del_rei):
+        """Texto abaixo do último horário é legenda, não nota de horário."""
+        _, horarios = horarios_del_rei
+        assert all("SUJEITO" not in (h.get("nota") or "") for h in horarios)
+
+    def test_quadro_da_presidente(self):
+        """Presidente tira origem/destino dos rótulos 'SAIDA DE', não do título."""
+        from app.scrapers.presidente import extrair_info_do_pdf
+
+        itens = [
+            (50, 760, "QUADRO DE HORARIO DA LINHA 3134"),
+            (60, 735, "SAIDA DE TIRADENTES"),
+            (360, 735, "SAIDA DE SAO JOAO"),
+            (60, 715, "SEG"),
+            (160, 715, "SAB"),
+            (240, 715, "DOM"),
+            (360, 715, "SEG"),
+            (460, 715, "SAB"),
+            (540, 715, "DOM"),
+            (60, 695, "05:30"),
+            (160, 695, "06:00"),
+            (240, 695, "07:00"),
+            (360, 695, "05:45"),
+            (460, 695, "06:15"),
+            (540, 695, "07:15"),
+        ]
+        rota: RotaScrapedData = {
+            "numero": "3134",
+            "nome": "Linha 3134",
+            "url": "https://x/3134.pdf",
+        }
+        horarios = parse_quadro(
+            pdf_com_texto(itens),
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+
+        assert rota["origem"] == "TIRADENTES"
+        assert rota["destino"] == "SAO JOAO"
+        assert rota["nome"] == "TIRADENTES / SAO JOAO"
+        assert {h["observacao"] for h in horarios} == {
+            "Saída de TIRADENTES",
+            "Saída de SAO JOAO",
+        }
+        assert len(horarios) == 14  # 2 lados x (5 dias úteis + sábado + domingo)
+
+    def test_pdf_sem_cabecalho_de_dia(self):
+        """PDF de comunicado (sem colunas de dia) não devolve horário nenhum."""
+        itens = [(60, 760, "COMUNICADO IMPORTANTE"), (60, 735, "08:00")]
+        rota: RotaScrapedData = {"numero": "999", "nome": "Linha 999"}
+        horarios = parse_quadro(
+            pdf_com_texto(itens),
+            rota,
+            extrair_info=lambda _palavras, _numero: {},
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+        assert horarios == []

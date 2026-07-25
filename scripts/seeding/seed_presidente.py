@@ -54,4 +54,4 @@ if __name__ == "__main__":
     print(f"\nPronto! Empresa ID: {empresa_id}")
     print("\nPróximos passos:")
     print("1. Instalar browsers Playwright: playwright install chromium")
-    print("2. Executar scraping: python -m scripts.manual_scrapers.run_presidente")
+    print("2. Executar scraping: python -m scripts.ops.run_scraping viacao-presidente")

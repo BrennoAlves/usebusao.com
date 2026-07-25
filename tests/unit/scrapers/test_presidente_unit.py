@@ -1,16 +1,21 @@
 """
 Testes unitários para o PresidenteScraper.
 
-Testa o parse_rotas (parsing de HTML com Elementor Toggle) e o
-_extract_info_from_pdf (extração de nomes/labels dos PDFs da Presidente).
-O parsing de PDF em si é herdado do DelReiScraper e já tem testes.
+Testa o parse_rotas (parsing de HTML com Elementor Toggle) e a extração de
+nomes/labels dos PDFs da Presidente. A leitura do PDF em si mora em
+`pdf_utils` e é testada em `test_pdf_utils.py`.
 """
 
 from unittest.mock import MagicMock
 
 import pytest
 
-from app.scrapers.presidente import PresidenteScraper
+from app.scrapers.presidente import (
+    PresidenteScraper,
+    extrair_info_do_pdf,
+    extrair_nome_do_titulo,
+    extrair_saida_labels,
+)
 
 
 class TestPresidenteScraperUnit:
@@ -224,88 +229,78 @@ class TestPresidenteScraperUnit:
 
 
 class TestPresidenteExtractInfo:
-    """Testes para _extract_info_from_pdf e métodos auxiliares."""
+    """Testes para a leitura do cabeçalho dos PDFs da Presidente."""
 
-    @pytest.fixture
-    def scraper(self):
-        """Cria uma instância do scraper."""
-        s = PresidenteScraper.__new__(PresidenteScraper)
-        s.empresa_id = 99
-        s.empresa_slug = "viacao-presidente"
-        s.base_url = "https://presidentesjdr.com.br/"
-        s.logger = MagicMock()
-        return s
-
-    def test_extrair_saida_labels_duas_cidades_mesma_linha(self, scraper):
+    def test_extrair_saida_labels_duas_cidades_mesma_linha(self):
         """Deve extrair 2 cidades de uma linha com dois SAÍDA DE."""
         linhas = [
             "SAÍDA DE SÃO JOÃO DEL REI SAÍDA DE CONCEIÇÃO DA BARRA DE MINAS",
             "SEGUNDA À SEXTA SÁBADO DOMINGO",
         ]
-        saidas = scraper._extrair_saida_labels(linhas)
+        saidas = extrair_saida_labels(linhas)
         assert len(saidas) == 2
         assert saidas[0] == "SÃO JOÃO DEL REI"
         assert saidas[1] == "CONCEIÇÃO DA BARRA DE MINAS"
 
-    def test_extrair_saida_labels_linhas_separadas(self, scraper):
+    def test_extrair_saida_labels_linhas_separadas(self):
         """Deve extrair cidades de linhas separadas."""
         linhas = [
             "SAÍDA DE SÃO JOÃO DEL REI",
             "SEGUNDA À SEXTA",
             "SAÍDA DE TIRADENTES",
         ]
-        saidas = scraper._extrair_saida_labels(linhas)
+        saidas = extrair_saida_labels(linhas)
         assert len(saidas) == 2
         assert saidas[0] == "SÃO JOÃO DEL REI"
         assert saidas[1] == "TIRADENTES"
 
-    def test_extrair_saida_labels_ignora_genericos(self, scraper):
+    def test_extrair_saida_labels_ignora_genericos(self):
         """Deve ignorar labels genéricos como 'CIDADE' e 'TREVO'."""
         linhas = [
             "SAÍDA DA CIDADE",
             "SAÍDA DO TREVO",
         ]
-        saidas = scraper._extrair_saida_labels(linhas)
+        saidas = extrair_saida_labels(linhas)
         assert len(saidas) == 0
 
-    def test_extrair_saida_labels_limpa_headers(self, scraper):
+    def test_extrair_saida_labels_limpa_headers(self):
         """Deve limpar termos de calendário grudados ao nome da cidade."""
         linhas = [
             "SAÍDA DE SÃO JOÃO DEL REI SEGUNDA À SEXTA SÁBADO",
         ]
-        saidas = scraper._extrair_saida_labels(linhas)
+        saidas = extrair_saida_labels(linhas)
         assert len(saidas) == 1
         assert saidas[0] == "SÃO JOÃO DEL REI"
 
-    def test_extrair_nome_do_titulo_formato_quadro(self, scraper):
+    def test_extrair_nome_do_titulo_formato_quadro(self):
         """Deve extrair nome de título com formato QUADRO DE HORÁRIO."""
         linhas = [
             "QUADRO DE HORÁRIO DA LINHA 3134 - SÃO JOÃO DEL REI \\ CORONEL XAVIER CHAVES",
             "SAÍDA DE CORONEL XAVIER CHAVES",
         ]
-        nome = scraper._extrair_nome_do_titulo(linhas, "3134")
+        nome = extrair_nome_do_titulo(linhas, "3134")
         assert nome == "SÃO JOÃO DEL REI \\ CORONEL XAVIER CHAVES"
 
-    def test_extrair_nome_do_titulo_formato_linha(self, scraper):
+    def test_extrair_nome_do_titulo_formato_linha(self):
         """Deve extrair nome de título com formato simples LINHA XXXX."""
         linhas = [
             "LINHA 3517 - SÃO JOÃO DEL REI \\ TIRADENTES",
             "SAÍDA DE SÃO JOÃO DEL REI",
         ]
-        nome = scraper._extrair_nome_do_titulo(linhas, "3517")
+        nome = extrair_nome_do_titulo(linhas, "3517")
         assert nome == "SÃO JOÃO DEL REI \\ TIRADENTES"
 
-    def test_extrair_nome_do_titulo_multi_linha(self, scraper):
+    def test_extrair_nome_do_titulo_multi_linha(self):
         """Deve juntar título que quebrou em múltiplas linhas."""
         linhas = [
             "QUADRO DE HORÁRIO DA LINHA 3071 - SÃO JOÃO DEL",
             "REI \\ CONCEIÇÃO DA BARRA DE MINAS",
             "SAÍDA DE SÃO JOÃO DEL REI",
         ]
-        nome = scraper._extrair_nome_do_titulo(linhas, "3071")
+        nome = extrair_nome_do_titulo(linhas, "3071")
         assert nome == "SÃO JOÃO DEL REI \\ CONCEIÇÃO DA BARRA DE MINAS"
 
-    def test_extract_info_completo(self, scraper):
+    def test_extract_info_completo(self):
         """Deve extrair info completa: usa SAÍDA DE como fonte primária."""
         # Simula palavras do PDF como dicts com 'text' e 'top'
         # O método primeiro agrupa em linhas, então vamos simular
@@ -338,14 +333,14 @@ class TestPresidenteExtractInfo:
             {"text": "DEL", "top": 50, "x0": 535},
             {"text": "REI", "top": 50, "x0": 565},
         ]
-        info = scraper._extract_info_from_pdf(palavras, "3134")
+        info = extrair_info_do_pdf(palavras, "3134")
 
         # Deve usar SAÍDA DE como fonte primária
         assert info["origem"] == "CORONEL XAVIER CHAVES"
         assert info["destino"] == "SÃO JOÃO DEL REI"
         assert info["nome"] == "CORONEL XAVIER CHAVES / SÃO JOÃO DEL REI"
 
-    def test_extract_info_sem_saida_usa_titulo(self, scraper):
+    def test_extract_info_sem_saida_usa_titulo(self):
         """Se não encontrar SAÍDA DE, deve usar o título como fallback."""
         palavras = [
             {"text": "LINHA", "top": 10, "x0": 50},
@@ -360,7 +355,7 @@ class TestPresidenteExtractInfo:
             # Sem SAÍDA headers
             {"text": "SEGUNDA", "top": 50, "x0": 50},
         ]
-        info = scraper._extract_info_from_pdf(palavras, "3517")
+        info = extrair_info_do_pdf(palavras, "3517")
 
         assert info["origem"] == "SÃO JOÃO DEL REI"
         assert info["destino"] == "TIRADENTES"

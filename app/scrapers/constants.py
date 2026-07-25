@@ -23,6 +23,21 @@ HEADER_DOMINGO = ["DOMINGO", "DOM", "DOMINGOS"]
 # Side Labels
 LABEL_SAIDA = ["SAÍDA", "SAIDA"]
 
+# Trechos que marcam uma linha do PDF como parte do quadro de horários
+# (cabeçalho de dia ou rótulo de lado), e não como título ou observação.
+SCHEDULE_TERMS = [
+    "SEG A SEX",
+    "SEGUNDA",
+    "SÁBADO",
+    "SABADO",
+    "DOMINGO",
+    "SAÍDA DA",
+    "SAIDA DA",
+    "SAÍDA DO",
+    "SAIDA DO",
+    "FERIADO",
+]
+
 # Terms that indicate announcement/informational lines (to be skipped)
 SKIP_LINE_TERMS = [
     "prezados",
