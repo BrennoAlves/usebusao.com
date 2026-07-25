@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.utils.timeutils import utcnow
+from app.utils.timeutils import TZ_SAO_PAULO, agora_sp, utcnow
 
 from ..config import get_settings
 from ..constants import Evento404Tipo
@@ -34,7 +34,6 @@ FINAIS_404: dict[str, str] = {
 }
 
 TZ_UTC = ZoneInfo("UTC")
-TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
 
 # ---------------------------------------------------------------------------
@@ -50,8 +49,8 @@ def _to_utc_naive(dt: datetime) -> datetime:
 
 
 def _now_sp() -> datetime:
-    """Retorna o horário atual em São Paulo."""
-    return datetime.now(TZ_UTC).astimezone(TZ_SAO_PAULO)
+    """Horário atual em São Paulo (indireção mantida: os testes a monkeypatcham)."""
+    return agora_sp()
 
 
 def _inicio_dia_sp_em_utc_naive(referencia_sp: datetime | None = None) -> datetime:

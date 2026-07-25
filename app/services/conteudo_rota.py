@@ -12,6 +12,8 @@ costura entre eles varia.
 
 from __future__ import annotations
 
+from .quadro_horarios import PERIODOS, nome_curto_sentido
+
 # Conectores que ficam minúsculos no meio de um nome próprio (title case pt-BR).
 _MINUSCULAS = {"de", "da", "do", "das", "dos", "del", "e", "di", "du"}
 
@@ -122,7 +124,7 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
 
     # Stats por período (agregando os dois sentidos — é o que interessa ao leitor).
     por_periodo = {}
-    for p in ("uteis", "sabado", "domingo"):
+    for p in PERIODOS:
         st = _combinar_periodo(dir1.get(p, []), dir2.get(p, []))
         if st:
             por_periodo[p] = st
@@ -130,7 +132,7 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
     if not por_periodo:
         return {"paragrafos": [], "faq": []}
 
-    dias_operando = [p for p in ("uteis", "sabado", "domingo") if p in por_periodo]
+    dias_operando = [p for p in PERIODOS if p in por_periodo]
     total_geral = sum(st["total"] for st in por_periodo.values())
 
     paragrafos: list[str] = []
@@ -172,10 +174,10 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
         paragrafos.append(" ".join(frases_periodo))
 
     # --- Parágrafo 3: sentidos, quando houver dois ---
-    nome_d1 = _titulo(_nome_sentido(dir1.get("nome")))
-    nome_d2 = _titulo(_nome_sentido(dir2.get("nome")))
-    tem_d1 = any(dir1.get(p) for p in ("uteis", "sabado", "domingo"))
-    tem_d2 = any(dir2.get(p) for p in ("uteis", "sabado", "domingo"))
+    nome_d1 = _titulo(nome_curto_sentido(dir1.get("nome")))
+    nome_d2 = _titulo(nome_curto_sentido(dir2.get("nome")))
+    tem_d1 = any(dir1.get(p) for p in PERIODOS)
+    tem_d2 = any(dir2.get(p) for p in PERIODOS)
     if tem_d1 and tem_d2 and nome_d1 and nome_d2:
         variantes = [
             f"A linha opera nos dois sentidos: saída {nome_d1} e saída {nome_d2}. "
@@ -221,16 +223,6 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
     )
 
     return {"paragrafos": paragrafos, "faq": faq}
-
-
-def _nome_sentido(nome: str | None) -> str:
-    """Limpa prefixos 'Saída de/da' dos nomes de sentido para uso em frase."""
-    if not nome:
-        return ""
-    for pref in ("Saída de ", "Saída da ", "Saída do ", "SAÍDA DE ", "Saida de ", "Saída "):
-        if nome.startswith(pref):
-            return nome[len(pref) :].strip()
-    return nome.strip()
 
 
 def _lista_humana(itens: list[str]) -> str:

@@ -6,6 +6,8 @@ import re
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
+from .quadro_horarios import PERIODOS
+
 _SHEET_NAMES = {
     "uteis": "Dias Uteis",
     "sabado": "Sabado",
@@ -70,7 +72,7 @@ def import_from_xlsx(file_bytes: bytes, max_rows: int = 500) -> dict:
     """
     wb = load_workbook(io.BytesIO(file_bytes), data_only=True)
 
-    result: dict = {"uteis": [], "sabado": [], "domingo": []}
+    result: dict = {periodo: [] for periodo in PERIODOS}
     hora_pattern = re.compile(r"^\d{2}:\d{2}$")
 
     for sheet_name, day_key in _SHEET_NAME_REVERSE.items():
@@ -124,7 +126,7 @@ def compute_diff(current: dict, proposed: dict) -> dict:
     """Compara horários atuais com os propostos e retorna resumo de diferenças."""
     stats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
 
-    for day_key in ["uteis", "sabado", "domingo"]:
+    for day_key in PERIODOS:
         current_set = {item["hora"] for item in current.get(day_key, [])}
         proposed_set = {item["hora"] for item in proposed.get(day_key, [])}
 

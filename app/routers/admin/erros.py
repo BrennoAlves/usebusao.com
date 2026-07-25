@@ -41,15 +41,13 @@ async def admin_erros(
     total_pages = max(1, (total_items + limit - 1) // limit)
 
     erros = (
-        await db.execute(
-            query.order_by(desc(ErroApp.ultima_em)).limit(limit).offset(offset)
-        )
-    ).scalars().all()
+        (await db.execute(query.order_by(desc(ErroApp.ultima_em)).limit(limit).offset(offset)))
+        .scalars()
+        .all()
+    )
 
     abertos_count = (
-        await db.execute(
-            select(func.count(ErroApp.id)).where(ErroApp.resolvido.is_(False))
-        )
+        await db.execute(select(func.count(ErroApp.id)).where(ErroApp.resolvido.is_(False)))
     ).scalar() or 0
 
     return templates.TemplateResponse(

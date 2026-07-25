@@ -6,10 +6,8 @@ horários agrupados por dia, mudanças recentes, próximos horários
 em tempo real, e reportar problemas nas rotas.
 """
 
-from datetime import datetime, timedelta
-from datetime import time as dt_time
+from datetime import timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -17,8 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.utils import state_store
-from app.utils.timeutils import utcnow
+from app.utils.timeutils import agora_sp, utcnow
 
 from ..constants import get_dia_nome
 from ..database import get_db, remove_accents
@@ -26,29 +23,24 @@ from ..models import Empresa, Horario, MudancaHorario, ProblemaRota, Rota
 from ..schemas.horario import HorarioPorDia
 from ..schemas.mudanca_horario import MudancaResponse
 from ..schemas.rota import RotaCreate, RotaDetalhada, RotaResponse, RotaUpdate
+from ..services.envio_publico import (
+    PoliticaEnvio,
+    avaliar_envio,
+    registrar_tentativa,
+    sanitizar_texto,
+)
+from ..services.quadro_horarios import proximas_saidas
 from ..services.slug_service import resolve_unique_route_slug
 from ..utils.notificacoes import notificar_cc
 from .admin.dependencias import require_api_auth
 
 router = APIRouter()
 
-# Fuso usado pelos horários (os horários no banco são horário local brasileiro)
-TZ_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
-
-# Rate limiting para report de problemas (anti-spam), persistido em state_store.
-# O endpoint é público e dispara notificação, então precisa de freio por IP.
-PROBLEMA_MAX_ATTEMPTS = 3
-PROBLEMA_WINDOW_SECONDS = 600  # 10 minutos
-
-
-def _check_problema_rate_limit(ip: str) -> bool:
-    """Retorna True se o IP ainda pode reportar dentro da janela de tempo."""
-    return state_store.rate_count("problema", ip, PROBLEMA_WINDOW_SECONDS) < PROBLEMA_MAX_ATTEMPTS
-
-
-def _record_problema_attempt(ip: str) -> None:
-    """Registra um report bem-sucedido para fins de rate limiting."""
-    state_store.rate_record("problema", ip)
+# O reporte de problema chega por fetch de dentro da página da rota, sem token
+# nem Turnstile: a única camada é o freio por IP. Ela basta porque o endpoint não
+# publica nada — só enfileira para o painel e dispara uma notificação, que é
+# justamente o que um bot poderia usar para inundar o dono.
+POLITICA_PROBLEMA = PoliticaEnvio(escopo="problema", limite=3, janela=600)
 
 
 class SugestaoBusca(BaseModel):
@@ -401,129 +393,27 @@ async def update_rota(
 
 
 @router.get("/rotas/{rota_id}/proximos", response_model=ProximosHorariosResponse)
-async def get_proximos_horarios(
-    rota_id: int,
-    limite: int = Query(3, ge=1, le=10, description="Number of upcoming schedules to return"),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get next upcoming schedules for a route."""
-    # Get route
-    rota_query = select(Rota).where(Rota.id == rota_id)
-    rota_result = await db.execute(rota_query)
-    rota = rota_result.scalar_one_or_none()
-
+async def get_proximos_horarios(rota_id: int, db: AsyncSession = Depends(get_db)):
+    """Próximas saídas de cada sentido da rota (usado pelo card de favoritos)."""
+    rota = (await db.execute(select(Rota).where(Rota.id == rota_id))).scalar_one_or_none()
     if not rota:
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
 
-    # Get current time and day of week.
-    # Usa o fuso de São Paulo (não o relógio do servidor) para que o cálculo
-    # de "próximo horário" funcione mesmo se a VM rodar em UTC. O .replace(tzinfo=None)
-    # deixa o horário "naive" para comparar com os horários do banco (também naive).
-    now = datetime.now(TZ_SAO_PAULO).replace(tzinfo=None)
-    current_time = now.time()
-    current_weekday = now.weekday()  # 0=Monday, 6=Sunday
+    # Todos os horários da rota (todos os dias), para o cálculo poder rolar para
+    # o próximo dia quando não houver mais saídas hoje.
+    horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
 
-    # Todos os horários da rota (todos os dias), para poder olhar o próximo dia
-    # quando não houver mais saídas hoje.
-    query = select(Horario).where(Horario.rota_id == rota_id).order_by(Horario.hora)
-    result = await db.execute(query)
-    todos_horarios = result.scalars().all()
-
-    def _to_time(h) -> dt_time:
-        return dt_time.fromisoformat(h) if isinstance(h, str) else h
-
-    # Agrupa por sentido → dia da semana → lista de horas (ordenadas).
-    por_sentido: dict[str, dict[int, list[dt_time]]] = {}
-    for h in todos_horarios:
-        direcao = (h.observacao or "—").strip()
-        por_sentido.setdefault(direcao, {}).setdefault(h.dia_semana, []).append(_to_time(h.hora))
-    for dias in por_sentido.values():
-        for lst in dias.values():
-            lst.sort()
-
-    dias_curto = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
-
-    proximos = []
-    # Direções com saída hoje entram primeiro; senão, as que têm em qualquer dia.
-    direcoes = sorted(
-        [d for d, dias in por_sentido.items() if dias.get(current_weekday)]
-    )[:2]
-    if not direcoes:
-        direcoes = sorted(por_sentido.keys())[:2]
-
-    for direcao in direcoes:
-        dias = por_sentido[direcao]
-        horas_hoje = dias.get(current_weekday, [])
-
-        anterior_hora = None
-        proximo_hora = None
-        proximo_idx = None
-        for idx, hora in enumerate(horas_hoje):
-            if hora > current_time:
-                proximo_hora = hora
-                proximo_idx = idx
-                break
-            anterior_hora = hora
-
-        anterior_str = None
-        anterior_min = None
-        if anterior_hora:
-            anterior_str = anterior_hora.strftime("%H:%M")
-            ant_dt = datetime.combine(now.date(), anterior_hora)
-            anterior_min = int((now - ant_dt).total_seconds() / 60)
-
-        if proximo_hora:
-            # Próximo é hoje.
-            hora_dt = datetime.combine(now.date(), proximo_hora)
-            minutos = int((hora_dt - now).total_seconds() / 60)
-            depois = [h.strftime("%H:%M") for h in horas_hoje[proximo_idx + 1 : proximo_idx + 3]]
-            proximos.append(
-                ProximoHorario(
-                    hora=proximo_hora.strftime("%H:%M"),
-                    direcao=direcao,
-                    minutos_restantes=minutos,
-                    anterior=anterior_str,
-                    anterior_minutos=anterior_min,
-                    depois=depois,
-                )
-            )
-            continue
-
-        # Não há mais hoje: procura o primeiro dia seguinte com saídas neste sentido.
-        for d in range(1, 8):
-            alvo = (current_weekday + d) % 7
-            horas_alvo = dias.get(alvo)
-            if not horas_alvo:
-                continue
-            proximo_hora = horas_alvo[0]
-            alvo_dt = datetime.combine(now.date(), proximo_hora) + timedelta(days=d)
-            minutos = int((alvo_dt - now).total_seconds() / 60)
-            proximos.append(
-                ProximoHorario(
-                    hora=proximo_hora.strftime("%H:%M"),
-                    direcao=direcao,
-                    minutos_restantes=minutos,
-                    anterior=anterior_str,
-                    anterior_minutos=anterior_min,
-                    depois=[h.strftime("%H:%M") for h in horas_alvo[1:3]],
-                    dia_label="amanhã" if d == 1 else dias_curto[alvo],
-                )
-            )
-            break
-
-    # Ordena: os de hoje (sem dia_label) primeiro, por tempo restante.
-    proximos.sort(key=lambda x: (x.dia_label is not None, x.minutos_restantes))
-
-    mensagem = None
-    if not proximos:
-        mensagem = "Sem horários cadastrados"
+    # Horários no banco são hora local; o naive no fuso da cidade é o que a
+    # função de domínio espera (e não depende do relógio da VM, que roda em UTC).
+    agora = agora_sp().replace(tzinfo=None)
+    proximos = [ProximoHorario(**saida) for saida in proximas_saidas(horarios, agora)]
 
     return ProximosHorariosResponse(
         rota_id=rota.id,
         rota_numero=rota.numero,
         rota_nome=rota.nome,
         proximos=proximos,
-        mensagem=mensagem,
+        mensagem=None if proximos else "Sem horários cadastrados",
     )
 
 
@@ -547,10 +437,8 @@ async def reportar_problema(
     if not rota:
         raise HTTPException(status_code=404, detail="Rota nao encontrada")
 
-    # Rate limit por IP: o endpoint é público e dispara notificação, então
-    # sem freio um bot poderia inundar o dono de notificações.
     client_ip = request.client.host if request.client else "unknown"
-    if not _check_problema_rate_limit(client_ip):
+    if (await avaliar_envio(POLITICA_PROBLEMA, client_ip)).veredito == "limitado":
         raise HTTPException(
             status_code=429,
             detail="Você já reportou problemas recentemente. Aguarde alguns minutos.",
@@ -563,17 +451,14 @@ async def reportar_problema(
     if len(texto) > 500:
         raise HTTPException(status_code=400, detail="Relato muito longo (max 500 caracteres)")
 
-    # Basic sanitation (strip HTML)
-    import re
-
-    texto_limpo = re.sub(r"<[^>]*>", "", texto)
+    texto_limpo = sanitizar_texto(texto)
 
     novo_problema = ProblemaRota(rota_id=rota_id, texto=texto_limpo, ip_origem=client_ip)
 
     db.add(novo_problema)
     await db.commit()
 
-    _record_problema_attempt(client_ip)
+    registrar_tentativa(POLITICA_PROBLEMA, client_ip)
 
     await notificar_cc(f"Problema reportado na rota {rota.nome}.\n\n{texto_limpo}")
 

@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app.utils import state_store
 
 from ...config import get_settings
+from ...services.envio_publico import PoliticaEnvio
 
 settings = get_settings()
 
@@ -26,6 +27,7 @@ ADMIN_PREFIX = "/adoado"
 # Configuração de templates
 import time as _time
 
+
 app_path = Path(__file__).parent.parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
 templates.env.globals["cache_v"] = str(int(_time.time()))
@@ -33,26 +35,14 @@ templates.env.globals["cache_v"] = str(int(_time.time()))
 # Sessões e rate-limits ficam num SQLite leve (state_store) para sobreviver a
 # restart sem depender de Redis. Ver app/utils/state_store.py.
 SESSION_MAX_AGE_SECONDS = 24 * 3600
-LOGIN_MAX_ATTEMPTS = 5
-LOGIN_WINDOW_SECONDS = 900  # 15 minutos
 
 # Remember-me: validade de 7 dias (janela curta reduz risco se o cookie vazar)
 REMEMBER_MAX_AGE_SECONDS = 7 * 24 * 3600
 
-
-def check_login_rate_limit(ip: str) -> bool:
-    """Verifica se o IP está bloqueado por rate limiting. Retorna True se permitido."""
-    return state_store.rate_count("login", ip, LOGIN_WINDOW_SECONDS) < LOGIN_MAX_ATTEMPTS
-
-
-def record_login_attempt(ip: str):
-    """Registra uma tentativa de login falhada."""
-    state_store.rate_record("login", ip)
-
-
-def clear_login_attempts(ip: str):
-    """Limpa tentativas de login após login bem-sucedido."""
-    state_store.rate_clear("login", ip)
+# O login usa o mesmo caminho de rate-limit dos formulários públicos, mas nenhuma
+# camada anti-spam: aqui a "tentativa" é contada na FALHA (não no sucesso), e um
+# login certo zera a janela. 5 tentativas / 15 minutos por IP, como sempre foi.
+POLITICA_LOGIN = PoliticaEnvio(escopo="login", limite=5, janela=900)
 
 
 def create_session() -> str:
@@ -108,7 +98,9 @@ def verify_remember_token(token: str | None) -> bool:
     expected = hmac.new(
         settings.admin_api_key.encode(), expiry_str.encode(), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(signature, expected):
+    # .encode(): a assinatura vem do cookie, então pode ter byte não-ASCII
+    # e compare_digest com str levantaria TypeError.
+    if not hmac.compare_digest(signature.encode(), expected.encode()):
         return False
 
     # Verifica expiração
@@ -167,7 +159,7 @@ async def require_api_auth(
 
     # Verifica header X-API-Key
     api_key = request.headers.get("X-API-Key")
-    if api_key and hmac.compare_digest(api_key, settings.admin_api_key):
+    if api_key and hmac.compare_digest(api_key.encode(), settings.admin_api_key.encode()):
         return True
 
     raise HTTPException(status_code=401, detail="Not authenticated")

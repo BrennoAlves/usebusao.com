@@ -1,0 +1,386 @@
+"""Quadro de horários: o modelo de domínio da grade de uma rota.
+
+Funções puras — sem banco, sem rede, sem relógio implícito. Transformam a lista
+crua de horários nas visões que o site consome:
+
+* ``montar_quadro`` — a grade da página da rota (sentido × período).
+* ``montar_quadro_evento`` — a mesma grade achatada numa lista só, para eventos.
+* ``proximas_saidas`` — a saída anterior e a próxima de cada sentido num instante.
+* ``agrupar_por_periodo`` / ``expandir_por_periodo`` — o balde dia→período e o
+  seu inverso, compartilhados pela grade pública, pelo editor admin e pelo XLSX.
+
+Um "horário" de entrada é qualquer objeto com ``dia_semana``, ``hora`` e
+``observacao`` (``Horario`` ou ``HorarioEspecial``); nada aqui toca o ORM.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from datetime import time as dt_time
+
+# Os três baldes de dia usados no site inteiro (grade pública, editor, XLSX).
+PERIODOS = ("uteis", "sabado", "domingo")
+
+# Dias da semana que cada balde representa. Um horário de dias úteis existe
+# 5 vezes no banco (seg a sex) — daí o dedupe em ``agrupar_por_periodo``.
+_DIAS_DO_PERIODO: dict[str, tuple[int, ...]] = {
+    "uteis": (0, 1, 2, 3, 4),
+    "sabado": (5,),
+    "domingo": (6,),
+}
+
+# Rótulos curtos de dia (0=segunda), para "próxima saída sáb".
+DIAS_CURTO = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+# Nomes de sentido que os scrapers usam quando não sabem a cidade: não dizem
+# nada ao leitor, então são trocados por origem/destino da rota.
+_SENTIDOS_GENERICOS = ("Saída da Cidade", "Saída do Trevo", "Direção 1", "Direção 2")
+
+# Prefixos que sobram na frente do nome de um sentido quando ele vai virar
+# prosa ("Saída de Tiradentes" → "Tiradentes"). Existem 4 grafias no banco
+# porque cada scraper escreve de um jeito.
+_PREFIXOS_SENTIDO = ("Saída de ", "Saída da ", "Saída do ", "SAÍDA DE ", "Saida de ", "Saída ")
+
+
+# ---------------------------------------------------------------------------
+# Vocabulário básico: período, hora, sentido
+# ---------------------------------------------------------------------------
+
+
+def periodo_do_dia(dia_semana: int) -> str:
+    """0-4 → ``"uteis"``, 5 → ``"sabado"``, resto → ``"domingo"`` (inclui feriado)."""
+    if 0 <= dia_semana <= 4:
+        return "uteis"
+    return "sabado" if dia_semana == 5 else "domingo"
+
+
+def formatar_hora(hora) -> str:
+    """``"HH:MM"`` a partir de um ``time`` ou de uma string vinda do banco."""
+    return hora.strftime("%H:%M") if hasattr(hora, "strftime") else str(hora)[:5]
+
+
+def sentidos_da_rota(rota) -> list[str]:
+    """Os dois sentidos canônicos de uma rota: ``"Saída <origem>"`` / ``"Saída <destino>"``.
+
+    É a grafia que o painel de eventos grava em ``HorarioEspecial.observacao`` e
+    a mesma que ``montar_quadro`` usa para substituir nomes genéricos — manter as
+    duas pontas nesta função é o que evita a grade e o editor discordarem.
+    """
+    origem = (rota.origem or "").strip()
+    destino = (rota.destino or "").strip()
+    return [
+        f"Saída {origem}" if origem else "Direção 1",
+        f"Saída {destino}" if destino else "Direção 2",
+    ]
+
+
+def nome_curto_sentido(nome: str | None) -> str:
+    """Tira o prefixo "Saída de/da/do" do nome de um sentido, para usar em frase."""
+    if not nome:
+        return ""
+    for prefixo in _PREFIXOS_SENTIDO:
+        if nome.startswith(prefixo):
+            return nome[len(prefixo) :].strip()
+    return nome.strip()
+
+
+# ---------------------------------------------------------------------------
+# Balde dia → período (e o inverso)
+# ---------------------------------------------------------------------------
+
+
+def agrupar_por_periodo(horarios, entrada) -> dict[str, list[dict]]:
+    """Distribui ``horarios`` nos três períodos, ordenados por hora.
+
+    ``entrada(h)`` monta o dict de cada horário e **é também a chave de dedupe**:
+    entradas idênticas colapsam numa só. É isso que faz um horário de dias úteis,
+    gravado 5 vezes (seg a sex), aparecer uma vez só na tela. Quem chama escolhe
+    o que entra no dict e, com isso, o que conta como "o mesmo horário".
+    """
+    grupos: dict[str, list[dict]] = {p: [] for p in PERIODOS}
+    vistos: dict[str, set] = {p: set() for p in PERIODOS}
+
+    for h in sorted(horarios, key=lambda x: formatar_hora(x.hora)):
+        periodo = periodo_do_dia(h.dia_semana)
+        item = entrada(h)
+        chave = tuple(item.items())
+        if chave in vistos[periodo]:
+            continue
+        vistos[periodo].add(chave)
+        grupos[periodo].append(item)
+
+    return grupos
+
+
+def expandir_por_periodo(grupos: dict) -> list[dict]:
+    """Inverso de ``agrupar_por_periodo``: um registro por dia da semana.
+
+    Uma entrada de dias úteis vira 5 registros (seg a sex), que é como o banco
+    guarda a grade. Saída no formato ``HorarioScrapedData``, pronta para o diff.
+    """
+    return [
+        {
+            "dia_semana": dia,
+            "hora": entrada["hora"],
+            "observacao": entrada.get("observacao") or None,
+            "nota": entrada.get("nota") or None,
+        }
+        for periodo, dias in _DIAS_DO_PERIODO.items()
+        for entrada in grupos.get(periodo, [])
+        for dia in dias
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Grade da página da rota
+# ---------------------------------------------------------------------------
+
+
+def _descobrir_sentidos(rota, horarios) -> tuple[list[str], str, str]:
+    """Descobre os dois sentidos da rota e o nome que cada um mostra na tela.
+
+    Retorna ``(direcoes, nome_dir1, nome_dir2)``. ``direcoes`` são os valores
+    crus de ``observacao`` (usados para casar cada horário com uma coluna);
+    os nomes são a versão legível, já com genéricos trocados por origem/destino.
+    """
+    # ordenado: a origem dos nomes é um set, e sem ordenar a escolha de qual
+    # sentido vira dir1 mudaria entre reinícios do processo (hash randomizado).
+    encontradas = sorted({h.observacao.strip() for h in horarios if h.observacao})
+
+    direcoes: list[str] = []
+    if rota is not None and rota.origem and rota.destino:
+        nome1 = nome2 = None
+        for d in encontradas:
+            d_upper = d.upper()
+            if rota.origem.upper() in d_upper:
+                nome1 = d
+            elif rota.destino.upper() in d_upper:
+                nome2 = d
+        if nome1 and nome2:
+            direcoes = [nome1, nome2]
+        elif nome1:
+            outras = [d for d in encontradas if d != nome1]
+            direcoes = [nome1, outras[0] if outras else ""]
+        elif nome2:
+            outras = [d for d in encontradas if d != nome2]
+            direcoes = [outras[0] if outras else "", nome2]
+
+    if not direcoes:
+        direcoes = encontradas[:2]
+    if not direcoes:
+        direcoes = ["Saída da Cidade", "Saída do Trevo"]
+    elif len(direcoes) == 1:
+        direcoes.append("")
+    direcoes = direcoes[:2]
+
+    visual1 = direcoes[0]
+    visual2 = direcoes[1] if len(direcoes) > 1 else ""
+
+    # Nome genérico não diz nada ao leitor: troca por origem/destino da rota.
+    if rota is not None and rota.origem and rota.destino:
+        canonicos = sentidos_da_rota(rota)
+        if not visual1 or any(g in visual1 for g in _SENTIDOS_GENERICOS):
+            visual1 = canonicos[0]
+        if not visual2 or any(g in visual2 for g in _SENTIDOS_GENERICOS):
+            visual2 = canonicos[1]
+
+    return direcoes, visual1, visual2
+
+
+def _entrada_publica(h) -> dict:
+    """Entrada da grade pública: só hora e nota (o sentido já é a coluna)."""
+    return {"hora": formatar_hora(h.hora), "nota": getattr(h, "nota", None)}
+
+
+def montar_quadro(rota, horarios) -> dict:
+    """Monta a grade da página da rota: dois sentidos × três períodos.
+
+    Formato (consumido por ``rota.html`` e por ``conteudo_rota``)::
+
+        {
+            "direcoes": ["Saída de X", "Saída de Y"],   # valores crus de observacao
+            "dir1": {"nome": "Saída X", "uteis": [...], "sabado": [...], "domingo": [...]},
+            "dir2": {...},
+        }
+
+    Cada entrada é ``{"hora": "HH:MM", "nota": str | None}``. Horários cuja
+    ``observacao`` não casa com nenhum dos dois sentidos caem em ``dir1`` — é o
+    que garante que uma rota de sentido único apareça inteira.
+    """
+    direcoes, nome1, nome2 = _descobrir_sentidos(rota, horarios)
+
+    por_direcao: dict[str, list] = {"dir1": [], "dir2": []}
+    for h in horarios:
+        obs = (h.observacao or "").strip()
+        alvo = "dir2" if len(direcoes) > 1 and obs == direcoes[1] else "dir1"
+        por_direcao[alvo].append(h)
+
+    return {
+        "direcoes": direcoes,
+        "dir1": {"nome": nome1, **agrupar_por_periodo(por_direcao["dir1"], _entrada_publica)},
+        "dir2": {"nome": nome2, **agrupar_por_periodo(por_direcao["dir2"], _entrada_publica)},
+    }
+
+
+def montar_quadro_evento(rota, horarios) -> dict:
+    """Grade de um evento especial: uma lista única por sentido, sem dia da semana.
+
+    Um evento (Carnaval, Natal) tem a mesma grade em todos os seus dias, então o
+    painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Consequência:
+    ``montar_quadro`` joga tudo em "uteis" e os outros períodos vêm vazios — o
+    achatamento abaixo depende disso, mas continua correto se algum registro
+    legado tiver outro dia.
+    """
+    base = montar_quadro(rota, horarios)
+    resultado = {
+        "direcoes": base["direcoes"],
+        "dir1": {"nome": base["dir1"]["nome"], "todos": []},
+        "dir2": {"nome": base["dir2"]["nome"], "todos": []},
+    }
+
+    for direcao in ("dir1", "dir2"):
+        vistos: set[tuple] = set()
+        for periodo in PERIODOS:
+            for entrada in base[direcao][periodo]:
+                chave = (entrada["hora"], entrada.get("nota") or "")
+                if chave in vistos:
+                    continue
+                vistos.add(chave)
+                resultado[direcao]["todos"].append(entrada)
+
+    return resultado
+
+
+# ---------------------------------------------------------------------------
+# Próximas saídas
+# ---------------------------------------------------------------------------
+
+
+def _como_time(hora) -> dt_time:
+    return dt_time.fromisoformat(hora) if isinstance(hora, str) else hora
+
+
+def proximas_saidas(horarios, agora: datetime) -> list[dict]:
+    """Saída anterior e próxima de cada sentido, a partir de ``agora``.
+
+    ``agora`` é um datetime **naive no fuso da cidade** — os horários do banco
+    são hora local, então quem chama converte antes (ver ``utils.timeutils``).
+
+    Retorna até um item por sentido (no máximo 2), ordenados com os de hoje
+    primeiro. Cada item tem as chaves do schema ``ProximoHorario``: ``hora``,
+    ``direcao``, ``minutos_restantes``, ``anterior``, ``anterior_minutos``,
+    ``depois`` (as 2 saídas seguintes) e ``dia_label`` (``None`` quando é hoje).
+    Se não houver mais saídas hoje, rola até 7 dias à frente.
+    """
+    por_sentido: dict[str, dict[int, list[dt_time]]] = {}
+    for h in horarios:
+        direcao = (h.observacao or "—").strip()
+        por_sentido.setdefault(direcao, {}).setdefault(h.dia_semana, []).append(_como_time(h.hora))
+    for dias in por_sentido.values():
+        for horas in dias.values():
+            horas.sort()
+
+    hoje = agora.weekday()
+    # Sentidos com saída hoje vêm primeiro; se nenhum tem, mostra os que existem.
+    direcoes = sorted(d for d, dias in por_sentido.items() if dias.get(hoje))[:2]
+    if not direcoes:
+        direcoes = sorted(por_sentido)[:2]
+
+    saidas: list[dict] = []
+    for direcao in direcoes:
+        dias = por_sentido[direcao]
+        horas_hoje = dias.get(hoje, [])
+
+        anterior = proximo = None
+        idx_proximo = 0
+        for i, hora in enumerate(horas_hoje):
+            if hora > agora.time():
+                proximo, idx_proximo = hora, i
+                break
+            anterior = hora
+
+        # "Acabou de sair" é útil mesmo quando a próxima só é amanhã.
+        anterior_str = anterior_min = None
+        if anterior:
+            anterior_str = anterior.strftime("%H:%M")
+            passado = datetime.combine(agora.date(), anterior)
+            anterior_min = int((agora - passado).total_seconds() / 60)
+
+        if proximo:
+            partida = datetime.combine(agora.date(), proximo)
+            saidas.append(
+                {
+                    "hora": proximo.strftime("%H:%M"),
+                    "direcao": direcao,
+                    "minutos_restantes": int((partida - agora).total_seconds() / 60),
+                    "anterior": anterior_str,
+                    "anterior_minutos": anterior_min,
+                    "depois": [h.strftime("%H:%M") for h in horas_hoje[idx_proximo + 1 :][:2]],
+                    "dia_label": None,
+                }
+            )
+            continue
+
+        # Não há mais hoje: primeiro dia seguinte com saídas neste sentido.
+        for d in range(1, 8):
+            alvo = (hoje + d) % 7
+            horas_alvo = dias.get(alvo)
+            if not horas_alvo:
+                continue
+            partida = datetime.combine(agora.date(), horas_alvo[0]) + timedelta(days=d)
+            saidas.append(
+                {
+                    "hora": horas_alvo[0].strftime("%H:%M"),
+                    "direcao": direcao,
+                    "minutos_restantes": int((partida - agora).total_seconds() / 60),
+                    "anterior": anterior_str,
+                    "anterior_minutos": anterior_min,
+                    "depois": [h.strftime("%H:%M") for h in horas_alvo[1:3]],
+                    "dia_label": "amanhã" if d == 1 else DIAS_CURTO[alvo],
+                }
+            )
+            break
+
+    saidas.sort(key=lambda s: (s["dia_label"] is not None, s["minutos_restantes"]))
+    return saidas
+
+
+if __name__ == "__main__":
+    # Self-check mínimo (ponytail: uma checagem executável para a lógica não-trivial).
+    from types import SimpleNamespace as _NS
+
+    def _h(dia, hora, obs=None, nota=None):
+        return _NS(dia_semana=dia, hora=dt_time.fromisoformat(hora), observacao=obs, nota=nota)
+
+    _rota = _NS(id=1, origem="SÃO JOÃO DEL REI", destino="TIRADENTES")
+    # Um horário de dias úteis existe 5x no banco; a grade mostra uma vez só.
+    _horarios = [_h(d, "06:00", "Saída de SÃO JOÃO DEL REI") for d in range(5)]
+    _horarios += [_h(d, "07:30", "Saída de TIRADENTES") for d in range(5)]
+    _horarios += [_h(5, "08:00", "Saída de SÃO JOÃO DEL REI")]
+
+    _q = montar_quadro(_rota, _horarios)
+    assert _q["dir1"]["uteis"] == [{"hora": "06:00", "nota": None}], _q["dir1"]["uteis"]
+    assert _q["dir2"]["uteis"] == [{"hora": "07:30", "nota": None}]
+    assert _q["dir1"]["sabado"] == [{"hora": "08:00", "nota": None}]
+    assert _q["dir1"]["domingo"] == []
+
+    # Nome genérico do scraper vira origem/destino da rota.
+    _gen = montar_quadro(_rota, [_h(0, "06:00", "Saída da Cidade")])
+    assert _gen["dir1"]["nome"] == "Saída SÃO JOÃO DEL REI", _gen["dir1"]["nome"]
+
+    # Ida e volta do balde: 1 entrada de úteis ↔ 5 registros.
+    assert len(expandir_por_periodo({"uteis": [{"hora": "06:00"}]})) == 5
+
+    # Próxima saída: 06:00 já passou às 06:30, a próxima é 07:00.
+    _agora = datetime(2026, 7, 22, 6, 30)  # quarta-feira
+    _p = proximas_saidas([_h(2, "06:00", "A"), _h(2, "07:00", "A")], _agora)
+    assert _p[0]["hora"] == "07:00" and _p[0]["minutos_restantes"] == 30
+    assert _p[0]["anterior"] == "06:00" and _p[0]["anterior_minutos"] == 30
+    assert _p[0]["dia_label"] is None
+
+    # Sem mais saídas hoje: rola para o próximo dia com grade.
+    _p2 = proximas_saidas([_h(2, "06:00", "A"), _h(3, "05:00", "A")], datetime(2026, 7, 22, 23, 0))
+    assert _p2[0]["hora"] == "05:00" and _p2[0]["dia_label"] == "amanhã"
+    assert _p2[0]["anterior"] == "06:00", "o último de hoje continua sendo mostrado"
+
+    print("quadro_horarios: OK")

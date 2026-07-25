@@ -47,7 +47,7 @@ async def test_root_page(app_client):
 @pytest.mark.asyncio
 async def test_static_files(app_client):
     """Testa se arquivos estáticos estão configurados (ex.: CSS)."""
-    response = await app_client.get("/static/css/style.css")
+    response = await app_client.get("/static/css/base.css")
     assert response.status_code == 200, "Static CSS file not found"
 
 

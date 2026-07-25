@@ -235,9 +235,7 @@ async def test_contato_sem_checkbox_humano_salva_como_suspeito(app_client, integ
     # Sucesso real: a mensagem foi salva (nada de bloqueio).
     assert "Mensagem enviada" in response.text
 
-    recado = (
-        await integration_db_session.execute(select(Recado))
-    ).scalar_one()
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
     assert recado.suspeito is True
     assert "confirmação humana" in (recado.motivo_suspeita or "")
 

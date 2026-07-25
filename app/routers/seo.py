@@ -1,8 +1,6 @@
 """Endpoints de SEO: robots.txt, sitemap.xml, ads.txt, favicon, service worker."""
 
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Response
 from fastapi.responses import FileResponse
@@ -11,6 +9,7 @@ from sqlalchemy import select
 from ..database import get_db
 from ..models import Rota
 from ..utils.cache import cache_1h
+from ..utils.timeutils import agora_sp
 
 router = APIRouter()
 
@@ -63,7 +62,7 @@ async def sitemap_xml():
 async def _gerar_sitemap() -> str:
     base_url = "https://usebusao.com"
     # Data local de São Paulo, explícita — não depende do fuso do servidor.
-    today = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m-%d")
+    today = agora_sp().strftime("%Y-%m-%d")
 
     xml = [
         '<?xml version="1.0" encoding="UTF-8"?>',

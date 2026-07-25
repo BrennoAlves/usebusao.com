@@ -5,10 +5,20 @@ from types import SimpleNamespace
 from app.services.conteudo_rota import _titulo, gerar_conteudo_rota
 
 
-def _rota(id=1, numero="101", nome="SÃO JOÃO DEL REI / TIRADENTES", origem="SÃO JOÃO DEL REI",
-          destino="TIRADENTES", empresa="Viação Del Rei"):
+def _rota(
+    id=1,
+    numero="101",
+    nome="SÃO JOÃO DEL REI / TIRADENTES",
+    origem="SÃO JOÃO DEL REI",
+    destino="TIRADENTES",
+    empresa="Viação Del Rei",
+):
     return SimpleNamespace(
-        id=id, numero=numero, nome=nome, origem=origem, destino=destino,
+        id=id,
+        numero=numero,
+        nome=nome,
+        origem=origem,
+        destino=destino,
         empresa=SimpleNamespace(nome=empresa),
     )
 

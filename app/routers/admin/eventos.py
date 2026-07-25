@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...database import get_db
 from ...models import Empresa, EventoEspecial, EventoRota, HorarioEspecial, Rota
+from ...services.quadro_horarios import sentidos_da_rota
 from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 router = APIRouter()
@@ -29,16 +30,6 @@ def _parse_hora_or_400(hora_raw: str, campo: str) -> time:
             status_code=400,
             detail=f"Hora inválida em {campo}: '{hora_raw}'. Use HH:MM entre 00:00 e 23:59.",
         ) from exc
-
-
-def _direcoes_rota(rota: Rota) -> list[str]:
-    """Retorna os dois sentidos válidos da rota para uso em horários especiais."""
-    origem = (rota.origem or "").strip()
-    destino = (rota.destino or "").strip()
-
-    dir1 = f"Saída {origem}" if origem else "Direção 1"
-    dir2 = f"Saída {destino}" if destino else "Direção 2"
-    return [dir1, dir2]
 
 
 # ============== PÁGINAS ==============
@@ -382,7 +373,7 @@ async def api_salvar_horarios_especiais(
             continue
         hora_time = _parse_hora_or_400(hora, f"todos[{i}]")
         observacao_raw = str(entry.get("observacao", "")).strip()
-        direcoes_validas = _direcoes_rota(rota)
+        direcoes_validas = sentidos_da_rota(rota)
         if not observacao_raw:
             raise HTTPException(
                 status_code=400,
@@ -408,6 +399,11 @@ async def api_salvar_horarios_especiais(
             HorarioEspecial(
                 evento_id=evento_id,
                 rota_id=rota_id,
+                # Um evento vale igual em todos os seus dias, então a coluna
+                # dia_semana não significa nada aqui: grava-se sempre 0. É por
+                # isso que quadro_horarios.montar_quadro_evento acha tudo em
+                # "uteis" e consegue achatar numa lista só. Mudar este valor
+                # espalharia os horários por períodos que a tela não mostra.
                 dia_semana=0,
                 hora=hora_time,
                 observacao=observacao,

@@ -6,13 +6,16 @@ Este diretório contém a lógica de negócio da aplicação, separada dos route
 
 ```
 services/
-├── scheduler.py        # Gerenciamento de jobs agendados (APScheduler)
-├── scraper_service.py  # Orquestração de scraping
-├── diff.py             # Detecção de mudanças em horários
-├── update_manager.py   # Validações de segurança para atualização
-├── estatisticas.py     # Coleta e análise de acessos
-├── gemini_service.py   # Integração com Google Gemini AI
-├── excel_service.py    # Import/export de planilhas XLSX
+├── scheduler.py         # Gerenciamento de jobs agendados (APScheduler)
+├── scraper_service.py   # Orquestração de scraping
+├── diff.py              # Detecção de mudanças em horários
+├── quadro_horarios.py   # Quadro de horários da rota e próximas saídas (função pura)
+├── conteudo_rota.py     # Texto e FAQ da página de rota, para SEO (função pura)
+├── envio_publico.py     # Portão anti-spam dos formulários abertos (função pura)
+├── estatisticas.py      # Coleta e análise de acessos
+├── gemini_service.py    # Integração com Google Gemini AI
+├── excel_service.py     # Import/export de planilhas XLSX
+├── slug_service.py      # Resolução de slug único de rota
 └── __init__.py
 ```
 
@@ -74,28 +77,51 @@ result = await trigger_manual_scraping()              # todas as empresas
 result = await trigger_manual_scraping(empresa_id=1)  # empresa específica
 ```
 
+`executar_scraping()` é o **adapter** do scraping: é ele que abre a sessão,
+resolve as empresas e monta os colaboradores reais (registry de scrapers,
+Gemini, `date.today()`) antes de chamar `scraper_service.scrape_empresas`.
+Fica aqui — e não no `scraper_service` — porque é o scheduler quem tem contexto
+de transação. Os imports de `app.scrapers` são locais de propósito: assim o
+Playwright só entra na memória do processo quando há scraping rodando.
+
 ---
 
 ### `scraper_service.py` — Orquestração de Scraping
 
-**Responsabilidade**: Coordenar o processo de scraping de múltiplas empresas.
+**Responsabilidade**: Coordenar o processo de scraping das empresas recebidas.
 
-**Fluxo de execução**:
-1. Buscar empresas ativas no banco
-2. Para cada empresa: obter scraper, executar `scrape_all()`, validar dados
-3. Processar via `diff.compare_and_update_horarios`
-4. Registrar log de execução
+**Interface** — uma função só, com todos os colaboradores explícitos:
 
 ```python
-from app.services.scraper_service import scrape_all_empresas, scrape_empresa
+from app.services.scraper_service import scrape_empresas
 
-results = await scrape_all_empresas()
+results = await scrape_empresas(
+    db,
+    empresas,                       # já buscadas por quem abriu a sessão
+    obter_scraper=...,              # (Empresa) -> Scraper | None
+    processar_observacoes=...,      # (str) -> Awaitable[str | None]  (Gemini)
+    hoje=date.today(),              # usado no override manual de SKIP_ROUTES
+)
 # {"success": 3, "errors": 0, "details": [...]}
-
-detail = await scrape_empresa(empresa_id=1)
 ```
 
-**Tratamento de erros**: captura `ScraperError` e `PlaywrightScraperError`, continua as outras empresas e registra falhas no banco (`LogExecucao`).
+Nada é instanciado por dentro (sem `AsyncSessionLocal()`, sem `GeminiService()`,
+sem `date.today()`): quem monta isso é `scheduler.executar_scraping`. Em troca,
+o fluxo inteiro — inclusive os scrapers de verdade e o diff — é testável só
+trocando os argumentos.
+
+**Fluxo de execução**, por empresa:
+1. `obter_scraper(empresa)` → `scrape_all()`
+2. Pular rotas com override manual (`SKIP_ROUTES` vs `hoje`) e rotas inválidas
+3. Criar/atualizar a rota, limpar observações via `processar_observacoes`
+4. Processar horários via `diff.compare_and_update_horarios`
+5. Registrar log de execução
+
+**Tratamento de erros**: captura `ScraperError` (ancestral comum de
+`PlaywrightScraperError`), continua as outras empresas e registra falhas no
+banco (`LogExecucao`). O log de erro roda na mesma sessão do scraping; se ela
+estiver inválida, `_log_execution` desfaz a transação morta e grava numa limpa
+para o registro não se perder.
 
 ---
 
@@ -128,34 +154,6 @@ await cleanup_old_changes(db, days=30)
 mudancas = await get_recent_changes(db, days=7, limit=50)
 mudancas = await get_recent_changes(db, empresa_id=1, days=7)
 ```
-
----
-
-### `update_manager.py` — Validações de Segurança
-
-**Responsabilidade**: Proteger contra sobrescrita de dados bons com dados ruins.
-
-**Problema que resolve**: Um scraper com bug pode retornar 0 horários e deletar todos do banco. Melhor não atualizar do que atualizar com dados errados.
-
-**Validações implementadas**:
-- Rejeita rotas sem horários (possível erro de parsing)
-- Rejeita quedas bruscas (perda de mais de 50% dos horários)
-
-```python
-from app.services.update_manager import update_route
-
-sucesso = await update_route(
-    db,
-    empresa,
-    route_data={"numero": "101", "nome": "Centro-Praia"},
-    schedules_data=[{"dia_semana": 0, "hora": "08:00"}],
-)
-
-if not sucesso:
-    print("Atualização rejeitada por validação de segurança!")
-```
-
-Todas as rejeições são logadas no banco (`SyncLog`) com detalhes das contagens antes/depois.
 
 ---
 
@@ -224,19 +222,21 @@ diff = compute_diff(current=horarios_grouped, proposed=proposed)
 
 ### Fluxo de Scraping Completo
 
+Um caminho de escrita só: scheduler, gatilho manual do admin e
+`scripts/ops/run_scraping.py` entram todos por `scheduler.executar_scraping`.
+
 ```mermaid
 graph TD
-    A[scheduler.run_scraping_job] --> B[scraper_service.scrape_all_empresas]
+    A[scheduler.run_scraping_job / admin / scripts.ops.run_scraping] --> A2[scheduler.executar_scraping: sessão + colaboradores]
+    A2 --> B[scraper_service.scrape_empresas]
     B --> C{Para cada empresa}
     C --> D[Scraper.scrape_all]
-    D --> E[scraper_service: Validar dados]
-    E --> F[diff.compare_and_update_horarios]
-    F --> G[update_manager.update_route]
-    G --> H{Aprovado?}
-    H -->|Sim| I[Atualizar banco]
-    H -->|Não| J[Log de rejeição]
-    I --> K[Registrar mudanças]
+    D --> E{scraper_service: dados confiáveis?}
+    E -->|Queda maior que 50% ou 0 horários| J[Preserva horários e desativa rota]
+    E -->|Sim| F[diff.compare_and_update_horarios]
+    F --> K[Registrar MudancaHorario]
     K --> L[LogExecucao]
+    J --> L
 ```
 
 ### Fluxo de Acesso do Usuário

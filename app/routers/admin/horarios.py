@@ -21,6 +21,7 @@ from ...models import Empresa, Horario, Rota
 from ...services.diff import compare_and_update_horarios as diff_compare
 from ...services.excel_service import compute_diff, export_to_xlsx, import_from_xlsx
 from ...services.gemini_service import GeminiService
+from ...services.quadro_horarios import agrupar_por_periodo, expandir_por_periodo, formatar_hora
 from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 settings = get_settings()
@@ -28,74 +29,20 @@ router = APIRouter()
 
 
 def _group_horarios(horarios: list[Horario]) -> dict:
+    """Agrupa horários por tipo de dia para o editor: úteis (0-4), sábado, domingo.
+
+    O editor mostra observação e nota, então elas entram na entrada — e, por
+    consequência, na chave de dedupe: dois horários iguais na hora mas com
+    sentidos diferentes continuam sendo duas linhas.
     """
-    Agrupa horários por tipo de dia: úteis (0-4), sábado (5), domingo (6).
-
-    Para dias úteis, desduplicamos usando dia_semana=0 como representativo,
-    já que os horários são identicos de segunda a sexta.
-    """
-    groups: dict[str, list[dict]] = {"uteis": [], "sabado": [], "domingo": []}
-
-    # Para úteis, desduplicar
-    seen_uteis: set[str] = set()
-
-    for h in sorted(horarios, key=lambda x: (x.dia_semana, x.hora)):
-        hora_str = h.hora.strftime("%H:%M") if hasattr(h.hora, "strftime") else str(h.hora)
-        entry = {
-            "hora": hora_str,
+    return agrupar_por_periodo(
+        horarios,
+        lambda h: {
+            "hora": formatar_hora(h.hora),
             "observacao": h.observacao or "",
             "nota": h.nota or "",
-        }
-
-        if h.dia_semana <= 4:
-            key = f"{hora_str}|{h.observacao or ''}|{h.nota or ''}"
-            if key not in seen_uteis:
-                seen_uteis.add(key)
-                groups["uteis"].append(entry)
-        elif h.dia_semana == 5:
-            groups["sabado"].append(entry)
-        elif h.dia_semana == 6:
-            groups["domingo"].append(entry)
-
-    return groups
-
-
-def _expand_grouped_to_scraped(grouped: dict) -> list[dict]:
-    """
-    Expande horários agrupados de volta para entradas individuais HorarioScrapedData.
-
-    Cada horário de dias úteis é expandido em 5 entradas (seg-sex).
-    """
-    result = []
-    for entry in grouped.get("uteis", []):
-        for dia in range(5):
-            result.append(
-                {
-                    "dia_semana": dia,
-                    "hora": entry["hora"],
-                    "observacao": entry.get("observacao") or None,
-                    "nota": entry.get("nota") or None,
-                }
-            )
-    for entry in grouped.get("sabado", []):
-        result.append(
-            {
-                "dia_semana": 5,
-                "hora": entry["hora"],
-                "observacao": entry.get("observacao") or None,
-                "nota": entry.get("nota") or None,
-            }
-        )
-    for entry in grouped.get("domingo", []):
-        result.append(
-            {
-                "dia_semana": 6,
-                "hora": entry["hora"],
-                "observacao": entry.get("observacao") or None,
-                "nota": entry.get("nota") or None,
-            }
-        )
-    return result
+        },
+    )
 
 
 # ============== PÁGINA DO EDITOR ==============
@@ -233,7 +180,7 @@ async def api_save_horarios(
         raise HTTPException(status_code=404, detail="Rota not found")
 
     body = await request.json()
-    scraped_list = _expand_grouped_to_scraped(body)
+    scraped_list = expandir_por_periodo(body)
 
     stats = await diff_compare(db, rota_id, scraped_list)
 
@@ -319,7 +266,7 @@ async def api_import_horarios_confirm(
         raise HTTPException(status_code=404, detail="Rota not found")
 
     body = await request.json()
-    scraped_list = _expand_grouped_to_scraped(body)
+    scraped_list = expandir_por_periodo(body)
 
     stats = await diff_compare(db, rota_id, scraped_list)
     await db.commit()
