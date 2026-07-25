@@ -4,7 +4,8 @@ Estado leve persistido em SQLite (sessões admin + rate-limits).
 Sobrevive a restart do serviço sem depender de infraestrutura externa (Redis).
 Usa um banco SQLite dedicado, separado do banco principal, para evitar
 contenção. As operações são de baixo volume (login, envio de formulários,
-checagem de sessão do admin), então sqlite3 síncrono é suficiente.
+checagem de sessão do admin), então sqlite3 síncrono é suficiente — desde que a
+conexão seja reaproveitada por thread, ver ``_conn``.
 
 O rate-limit geral do middleware (alto volume, por request) permanece em
 memória de propósito — persistir aquilo no disco não compensa.
@@ -19,6 +20,11 @@ from app.config import get_settings
 
 _lock = threading.Lock()
 _initialized = False
+
+# Uma conexão por thread, reaproveitada. Conexão de sqlite3 não pode ser
+# compartilhada entre threads, e o handler async pode acabar num worker do
+# threadpool — então thread-local em vez de global.
+_local = threading.local()
 
 
 def _connect() -> sqlite3.Connection:
@@ -56,13 +62,28 @@ def _ensure_schema() -> None:
 
 @contextmanager
 def _conn():
+    """Empresta a conexão da thread, comitando ao final do bloco.
+
+    Não fecha: abrir uma conexão por operação custava ~1,5ms de mediana e até
+    ~20ms de pico, e isso bloqueia o event loop inteiro (o driver é síncrono e o
+    app roda com um worker só). Reaproveitando, a mesma operação fica em ~0,01ms.
+    O gargalo era o open — medido, `PRAGMA synchronous=NORMAL` não mudava nada,
+    então a durabilidade continua a padrão.
+    """
     _ensure_schema()
-    conn = _connect()
+    conn = getattr(_local, "conn", None)
+    if conn is None:
+        conn = _connect()
+        _local.conn = conn
     try:
         yield conn
         conn.commit()
-    finally:
-        conn.close()
+    except Exception:
+        # Sem o rollback a conexão fica com transação aberta e contamina a
+        # próxima operação da mesma thread — que antes não acontecia porque cada
+        # operação fechava a sua.
+        conn.rollback()
+        raise
 
 
 # --- Sessões admin ---
