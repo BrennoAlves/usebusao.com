@@ -19,7 +19,10 @@ from contextlib import contextmanager
 from app.config import get_settings
 
 _lock = threading.Lock()
-_initialized = False
+# Caminhos cujo schema já foi criado. Um set, e não um bool: o caminho vem das
+# settings e pode mudar (teste que quer um state db por caso). Com bool, a
+# segunda base ficaria sem tabela.
+_schema_pronto: set[str] = set()
 
 # Uma conexão por thread, reaproveitada. Conexão de sqlite3 não pode ser
 # compartilhada entre threads, e o handler async pode acabar num worker do
@@ -34,12 +37,11 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
-def _ensure_schema() -> None:
-    global _initialized
-    if _initialized:
+def _ensure_schema(caminho: str) -> None:
+    if caminho in _schema_pronto:
         return
     with _lock:
-        if _initialized:
+        if caminho in _schema_pronto:
             return
         conn = _connect()
         try:
@@ -57,33 +59,57 @@ def _ensure_schema() -> None:
             conn.commit()
         finally:
             conn.close()
-        _initialized = True
+        _schema_pronto.add(caminho)
 
 
 @contextmanager
 def _conn():
     """Empresta a conexão da thread, comitando ao final do bloco.
 
-    Não fecha: abrir uma conexão por operação custava ~1,5ms de mediana e até
-    ~20ms de pico, e isso bloqueia o event loop inteiro (o driver é síncrono e o
-    app roda com um worker só). Reaproveitando, a mesma operação fica em ~0,01ms.
-    O gargalo era o open — medido, `PRAGMA synchronous=NORMAL` não mudava nada,
-    então a durabilidade continua a padrão.
+    Não fecha no caminho feliz: abrir uma conexão por operação custava ~1,8ms de
+    mediana e até ~33ms de pico, e isso bloqueia o event loop inteiro (o driver é
+    síncrono e o app roda com um worker só). Reaproveitando, `rate_record` cai
+    para ~0,045ms. O gargalo era o open — medido, `PRAGMA synchronous=NORMAL` não
+    mudava nada, então a durabilidade continua a padrão.
+
+    **No erro, descarta a conexão.** Enquanto cada operação abria e fechava a
+    sua, qualquer estado ruim se curava na chamada seguinte. Com conexão
+    persistente isso se perde: uma transação presa segura o write-lock do banco
+    para os outros processos, e uma conexão fechada/inválida faz todas as
+    operações seguintes daquela thread falharem para sempre. Fechar e limpar o
+    cache devolve a auto-cura sem custo nenhum no caminho feliz.
     """
-    _ensure_schema()
+    caminho = get_settings().state_db_path
+    _ensure_schema(caminho)
+
     conn = getattr(_local, "conn", None)
+    # Reconecta se o caminho mudou: a conexão cacheada apontaria para o banco
+    # antigo e as escritas sumiriam em silêncio.
+    if conn is not None and getattr(_local, "caminho", None) != caminho:
+        _descartar(conn)
+        conn = None
     if conn is None:
         conn = _connect()
         _local.conn = conn
+        _local.caminho = caminho
+
     try:
         yield conn
         conn.commit()
-    except Exception:
-        # Sem o rollback a conexão fica com transação aberta e contamina a
-        # próxima operação da mesma thread — que antes não acontecia porque cada
-        # operação fechava a sua.
-        conn.rollback()
+    except BaseException:
+        # BaseException e não Exception: KeyboardInterrupt/CancelledError também
+        # deixariam transação aberta segurando o lock indefinidamente.
+        _descartar(conn)
+        _local.conn = None
         raise
+
+
+def _descartar(conn: sqlite3.Connection) -> None:
+    """Fecha a conexão ignorando falha — o close já descarta transação pendente."""
+    try:
+        conn.close()
+    except Exception:
+        pass
 
 
 # --- Sessões admin ---
