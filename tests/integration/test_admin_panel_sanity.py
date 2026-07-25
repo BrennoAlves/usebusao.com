@@ -206,3 +206,35 @@ async def test_mudancas_page_com_auth_renderiza(app_client, admin_cookie):
     response = await app_client.get("/adoado/mudancas", cookies=admin_cookie)
     assert response.status_code == 200
     assert "Revisão de Mudanças" in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.e2e_admin
+@pytest.mark.asyncio
+async def test_dashboard_mostra_execucao_com_falha_como_alerta(
+    app_client, admin_cookie, integration_db_session
+):
+    """O painel "Alertas de Sync" agora lê LogExecucao (SyncLog não existe mais).
+
+    A falha aparece duas vezes (alerta + tabela de execuções) e o sucesso só uma,
+    o que prova que o painel de alertas filtra por status.
+    """
+    empresa = await make_empresa(integration_db_session, nome="Viação Alerta", slug="viacao-alerta")
+    await make_log_execucao(
+        integration_db_session,
+        empresa_id=empresa.id,
+        status="error",
+        detalhes="PDF fora do ar",
+    )
+    await make_log_execucao(
+        integration_db_session,
+        empresa_id=empresa.id,
+        status="success",
+        detalhes="Scraping tranquilo",
+    )
+
+    response = await app_client.get("/adoado/", cookies=admin_cookie)
+    assert response.status_code == 200
+    assert "Alertas de Sync" in response.text
+    assert response.text.count("PDF fora do ar") == 2
+    assert response.text.count("Scraping tranquilo") == 1

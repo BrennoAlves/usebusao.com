@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """
-Script to run full scraping and persist to database.
+Executa o scraping e persiste no banco.
 
-Run with: python -m scripts.run_scraping
+Sem argumento roda todas as empresas ativas; com um slug roda só aquela —
+mesmo caminho do scheduler e do gatilho manual do admin, ou seja, com diff
+(`compare_and_update_horarios`) e histórico de `MudancaHorario` preservado.
+
+A empresa precisa existir: quem cria é `scripts/seeding/seed_<empresa>.py`.
+
+Uso:
+    python -m scripts.ops.run_scraping
+    python -m scripts.ops.run_scraping viacao-del-rei
 """
 
 import asyncio
@@ -12,24 +20,41 @@ from pathlib import Path
 # Add parent directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from app.database import init_db
-from app.services.scraper_service import scrape_all_empresas
+from sqlalchemy import select
+
+from app.database import AsyncSessionLocal, init_db
+from app.models import Empresa
+from app.services.scheduler import executar_scraping
 
 
-async def main() -> None:
-    """Executa scraping de todas as empresas ativas e exibe resultados."""
+async def _resolver_empresa_id(slug: str) -> int:
+    """Traduz slug em ID, abortando com mensagem útil se a empresa não existe."""
+    async with AsyncSessionLocal() as db:
+        empresa_id = (
+            await db.execute(select(Empresa.id).where(Empresa.slug == slug))
+        ).scalar_one_or_none()
+
+    if empresa_id is None:
+        sys.exit(f"Empresa '{slug}' não encontrada. Rode antes: python -m scripts.seeding.seed_*")
+    return empresa_id
+
+
+async def main(slug: str | None = None) -> None:
+    """Executa o scraping (todas as empresas ativas ou só a do slug) e exibe o resultado."""
     print("=" * 60)
-    print("Running Full Scraping")
+    print(f"Running Scraping — {slug or 'todas as empresas ativas'}")
     print("=" * 60)
     print()
 
     print("Initializing database...")
     await init_db()
 
+    empresa_id = await _resolver_empresa_id(slug) if slug else None
+
     print("Starting scraping...")
     print()
 
-    results = await scrape_all_empresas()
+    results = await executar_scraping(empresa_id)
 
     print()
     print("=" * 60)
@@ -56,4 +81,4 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else None))

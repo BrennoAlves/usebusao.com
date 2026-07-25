@@ -5,7 +5,8 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
 ## Estrutura
 
 - **ops/**: Scripts operacionais e de deploy.
-  - `run_scraping.py`: Executa o scrap completo de todas as empresas cadastradas.
+  - `run_scraping.py`: Executa o scraping. Sem argumento, todas as empresas ativas;
+    com um slug (`run_scraping viacao-del-rei`), só aquela empresa.
   - `safe_pull_deploy.py`: Deploy seguro por pull manual (trava CI + backup + rollback).
   - `run_test_suite.py`: Runner de testes por escopo (`gate`, `all`, `live`).
   - `deploy.py`: Script legado de automação (encaminha para o fluxo seguro no servidor).
@@ -15,12 +16,6 @@ Esta pasta contém scripts utilitários para manutenção, verificação e execu
   - `seed_edilson.py`: Cadastra a empresa Edilson.
   - `seed_dkn.py`: Cadastra a empresa DKN.
   - `limpar_dados_teste.py`: Limpa dados de teste do banco.
-
-- **manual_scrapers/**: Scrapers isolados para execução manual/debug.
-  - `run_delrei.py`: Roda scraper específico para Del Rei (com opção de reset).
-  - `run_dkn.py`: Roda scraper específico para DKN.
-  - `run_edilson.py`: Roda scraper específico para Edilson.
-  - `run_presidente.py`: Roda scraper específico para Presidente.
 
 - **verification/**: Scripts de verificação de integridade.
   - `verify_routes.py`: Compara banco com site em tempo real.
@@ -41,8 +36,8 @@ A maioria dos scripts deve ser executada como módulo Python a partir da raiz do
 # Exemplo: Rodar seeding
 python -m scripts.seeding.seed_delrei
 
-# Exemplo: Rodar scraper manual
-python -m scripts.manual_scrapers.run_delrei
+# Exemplo: Rodar o scraping de uma empresa só (debug)
+python -m scripts.ops.run_scraping viacao-del-rei
 
 # Exemplo: Deploy
 python -m scripts.ops.safe_pull_deploy

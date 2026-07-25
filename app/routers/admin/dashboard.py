@@ -22,7 +22,6 @@ from ...models import (
     LogExecucao,
     ProblemaRota,
     Rota,
-    SyncLog,
     VotoDesign,
 )
 from ...services.estatisticas import (
@@ -109,9 +108,14 @@ async def admin_dashboard(
     )
     ultimos_problemas = (await db.execute(problemas_query)).scalars().all()
 
-    # Alertas de sync
-    sync_logs_query = select(SyncLog).order_by(SyncLog.created_at.desc()).limit(10)
-    sync_logs = (await db.execute(sync_logs_query)).scalars().all()
+    # Alertas: últimas execuções que não deram certo (a tabela abaixo mostra todas)
+    alertas_query = (
+        select(LogExecucao)
+        .where(LogExecucao.status != "success")
+        .order_by(LogExecucao.timestamp.desc())
+        .limit(10)
+    )
+    alertas = (await db.execute(alertas_query)).scalars().all()
 
     # Votação do redesign (gostou / não gostou)
     votos_gostou = (
@@ -165,7 +169,7 @@ async def admin_dashboard(
             "votos_design": votos_design,
             "logs": logs,
             "ultimos_problemas": ultimos_problemas,
-            "sync_logs": sync_logs,
+            "alertas": alertas,
             "periodo": periodo,
             "periodo_label": _PERIODO_LABELS[periodo],
             "page_title": "Dashboard - usebusao.com",

@@ -399,22 +399,17 @@
                 </div>
                 
                 <div class="list-group list-group-flush border-top border-2 border-dark">
-                    {% for log in sync_logs %}
+                    {% for log in alertas %}
                     <div class="list-group-item px-0 py-3 border-bottom border-light">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <span class="badge rounded-0 border border-dark {% if log.level.value == 'ERROR' %}bg-danger{% elif log.level.value == 'WARNING' %}bg-warning text-dark{% else %}bg-info{% endif %} me-1">
-                                    {{ log.level.value }}
+                                <span class="badge rounded-0 border border-dark {% if log.status == 'error' %}bg-danger{% else %}bg-warning text-dark{% endif %} me-1">
+                                    {{ log.status|upper }}
                                 </span>
-                                <span class="fw-bold small">{{ log.message }}</span>
+                                <span class="fw-bold small">{{ log.detalhes or log.operacao }}</span>
                             </div>
-                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.created_at.strftime('%H:%M') }}</small>
+                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.timestamp.strftime('%H:%M') }}</small>
                         </div>
-                        {% if log.route_number %}
-                        <div class="mt-1">
-                            <span class="badge bg-light text-dark border border-secondary rounded-0" style="font-size: 0.7rem;">Rota {{ log.route_number }}</span>
-                        </div>
-                        {% endif %}
                     </div>
                     {% else %}
                     <div class="p-4 text-center text-muted">System OK.</div>

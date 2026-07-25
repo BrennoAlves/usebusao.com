@@ -16,7 +16,6 @@ from .mudanca_horario import MudancaHorario
 from .problema_rota import ProblemaRota
 from .recado import Recado
 from .rota import Rota
-from .system import LogLevel, SyncLog
 from .voto_design import VotoDesign
 
 __all__ = [
@@ -28,8 +27,6 @@ __all__ = [
     "Acesso",
     "Evento404",
     "ProblemaRota",
-    "SyncLog",
-    "LogLevel",
     "Recado",
     "EventoEspecial",
     "HorarioEspecial",
