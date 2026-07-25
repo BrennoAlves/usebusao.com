@@ -1,69 +1,11 @@
 /* ============================================
    USEBUSAO DESIGN SYSTEM v2.0 — Neobrutalismo
-   ============================================ */
+   CSS do SITE PÚBLICO (templates/base.html)
+   ============================================
 
-:root {
-    /* Core Colors */
-    --brutal-pink: #F6558C;
-    --brutal-yellow: #FFD02E;
-    --brutal-purple: #7C5CE0;
-    --brutal-cyan: #00B37E;
-
-    /* Neutrals — "papel" creme (não branco); cards ficam #fff pra contraste */
-    --brutal-black: #17130D;
-    --brutal-white: #FBF4E4;
-    --brutal-cream: #FBF4E4;
-    --brutal-gray-100: #F5F5F5;
-    --brutal-gray-200: #E7E5E4;
-    --brutal-gray-500: #57534E;
-
-    /* Semantic */
-    --brutal-success: #00B37E;
-    --brutal-danger: #EF4444;
-    --brutal-info: #3B82F6;
-
-    /* Badges por viação (contraste AA sobre branco) */
-    --linha-del-rei: #B45309;
-    --linha-presidente: #D6336C;
-    --linha-dkn: #00805B;
-    --linha-edilson: #6A4BD1;
-
-    /* Structural */
-    --border-width: 3px;
-    --shadow-offset: 5px;
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 16px;
-
-    /* Cream escuro para chips "já saiu" */
-    --cream-muted: #D6D3D1;
-
-    /* ===== CATÁLOGO DE MOTION (a "física" neobrutalista) =====
-       Tokens de duração: press (clique) < swap (troca de estado) <
-       enter (entrada) < page (transição entre telas).
-       Easings: --ease-snap (overshoot brutal) · --ease-out (desaceleração).
-       Animações nomeadas no CSS abaixo:
-         fadeSlideUp   — entrada on-scroll (IntersectionObserver, stagger)
-         favBounce     — pop ao favoritar (.fav-pop)
-         chipCascade   — cascata dos chips de horário (.chip-anim)
-         popScale/swapIn — troca de conteúdo pontual
-         pulseRing     — anel de atenção (próxima saída / fav-flash)
-         confete-cai   — confete do voto
-         slug-indicator — indicador "líquido" dos seletores (JS attachSlug)
-         view-transition — morph do badge da linha entre telas (MPA)
-       Tudo neutralizado sob prefers-reduced-motion (bloco no fim do CSS). */
-    --dur-press: 90ms;
-    --dur-swap: 240ms;
-    --dur-enter: 400ms;
-    --dur-page: 300ms;
-    --ease-snap: cubic-bezier(.2, .9, .3, 1.15);
-    --ease-out: cubic-bezier(.22, 1, .36, 1);
-
-    /* Typography */
-    --font-display: 'Space Grotesk', sans-serif;
-    --font-body: 'Inter', sans-serif;
-}
+   Depende de tokens.css (paleta, tipografia, tokens de motion, variantes de cor
+   dos botões, modais). O admin NÃO carrega este arquivo — o que os dois
+   compartilham mora em tokens.css e em nenhum outro lugar. */
 
 /* ---- Base ---- */
 /* Canvas do navegador: é o que aparece atrás das view transitions, do
@@ -129,7 +71,9 @@ main { flex: 1; }
 
 .no-radius { border-radius: 0 !important; }
 
-/* ---- Buttons ---- */
+/* ---- Buttons ----
+   Só a geometria: as variantes de cor (.btn-brutal-pink/yellow/outline) são
+   compartilhadas com o admin e vivem em tokens.css. */
 .btn {
     font-family: var(--font-body);
     font-weight: 800;
@@ -151,26 +95,6 @@ main { flex: 1; }
 .btn:active {
     transform: translate(2px, 2px);
     box-shadow: 0 0 0 0 var(--brutal-black);
-}
-
-/* !important: o bootstrap.min.css carrega depois deste inline e zera o bg do .btn */
-.btn-brutal-pink {
-    background-color: var(--brutal-pink) !important;
-    color: #fff;
-    border-color: var(--brutal-black);
-}
-.btn-brutal-pink:hover { color: #fff; }
-
-.btn-brutal-yellow {
-    background-color: var(--brutal-yellow) !important;
-    color: var(--brutal-black);
-    border-color: var(--brutal-black);
-}
-
-.btn-brutal-outline {
-    background-color: #fff !important;
-    color: var(--brutal-black);
-    border-color: var(--brutal-black);
 }
 
 /* ---- Cards ---- */
@@ -589,7 +513,10 @@ img[width="32"] { width: 32px; height: 32px; }
     color: var(--brutal-gray-500);
 }
 
-/* ---- Linha badge por viação + linhas em lista ---- */
+/* ---- Badge da linha + card de linha em lista ----
+   O card sai de dois lugares que têm que casar: a macro ui.linha_row()
+   (_partials.html) e linhaRow() (static/js/app.js).
+   A variante button aparece só no seletor "trocar" da home (escolhe, não navega). */
 .linha-badge {
     font-family: var(--font-display);
     font-weight: 700;
@@ -620,6 +547,14 @@ img[width="32"] { width: 32px; height: 32px; }
     transform: translate(-2px, -2px);
     color: var(--brutal-black);
 }
+
+/* Variante <button>: ocupa a largura do container, como o <a> já faz. */
+button.linha-row { width: 100%; }
+
+/* O bloco de próximo horário tem largura natural pequena e fixa — quem cede
+   espaço é o nome da rota, que trunca. Sem isso ele é espremido e "em 19 min"
+   quebra em duas linhas numa tela de 320px. */
+.linha-row .proximos-horarios { flex-shrink: 0; white-space: nowrap; }
 
 .linha-row--favorito {
     border: var(--border-width) solid var(--brutal-black);
@@ -856,9 +791,8 @@ img[width="32"] { width: 32px; height: 32px; }
     10%  { opacity: 1; }
     100% { transform: translateY(112vh) rotate(720deg); opacity: 0.9; }
 }
-@media (prefers-reduced-motion: reduce) {
-    .confete { animation-duration: 0.01ms; opacity: 0; }
-}
+/* O tratamento de reduced-motion do confete foi para o bloco único no fim do
+   arquivo — havia dois @media (prefers-reduced-motion) separados. */
 
 .banner-bus-ascii {
     animation: busSlideIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
@@ -966,8 +900,12 @@ img[width="32"] { width: 32px; height: 32px; }
     opacity: 0;
 }
 
+/* Uma declaração só: o atraso do stagger (--stagger-i, setado inline pelo
+   IntersectionObserver do app.js) mora junto da animação, e não num segundo
+   bloco 100 linhas abaixo. */
 .anim .animate-on-scroll.visible {
     animation: fadeSlideUp var(--dur-enter) var(--ease-out) both;
+    animation-delay: calc(var(--stagger-i, 0) * 60ms);
 }
 
 @keyframes urgentPulse {
@@ -1058,11 +996,6 @@ img[width="32"] { width: 32px; height: 32px; }
     to   { opacity: 1; transform: none; }
 }
 .swap-in { animation: swapIn var(--dur-swap) var(--ease-out); }
-
-/* Entrada de seções (stagger via --stagger-i inline) */
-.anim .animate-on-scroll.visible {
-    animation-delay: calc(var(--stagger-i, 0) * 60ms);
-}
 
 /* View Transitions (MPA) — degrada a no-op onde não houver suporte */
 @view-transition { navigation: auto; }
@@ -1239,12 +1172,16 @@ img[width="32"] { width: 32px; height: 32px; }
     @keyframes sheetUp { from { transform: scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 
-.home-hero-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+/* minmax(0, ...) e não só `1fr`: `1fr` é `minmax(auto, 1fr)`, então o min-content
+   de um filho empurra a faixa e vaza do container. Era o que acontecia com o card
+   de favorito (o bloco de próximo horário não encolhe), que estourava a coluna e
+   arrastava o hero junto por dividirem a mesma faixa. */
+.home-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 768px) {
-    .home-hero-grid { grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: stretch; }
+    .home-hero-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
 }
 @media (min-width: 992px) {
-    .home-hero-grid { grid-template-columns: 7fr 5fr; gap: 24px; }
+    .home-hero-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; }
 }
 
 /* Mobile: favoritos é seção simples com altura do conteúdo (sem vão quando vazio);
@@ -1361,6 +1298,63 @@ img[width="32"] { width: 32px; height: 32px; }
 
 .day-selector { display: flex; gap: 8px; }
 
+/* ---- Tabs de sentido (mobile da página de rota) ----
+   Ficavam no style.css, que carregava depois do base.css; a regra que apaga o
+   fundo do tab ativo (no bloco .slug-host logo abaixo) só vencia por acaso de
+   especificidade. Agora as duas moram aqui e a ordem é explícita: o estado
+   "pintado no botão" vem primeiro e é o fallback sem JS; quando o attachSlug()
+   marca o container com .slug-host, a pílula rosa que desliza passa a pintar e
+   o botão volta a ser transparente. Não inverta a ordem destes dois blocos. */
+.direcao-tabs {
+    display: flex;
+    gap: 0;
+    border: 2.5px solid var(--brutal-black);
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: 3px 3px 0 0 var(--brutal-black);
+}
+
+.direcao-tab {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.4rem;
+    border: none;
+    background: var(--brutal-gray-100);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    font-family: var(--font-display);
+}
+
+.direcao-tab + .direcao-tab {
+    border-left: var(--border-width) solid var(--brutal-black);
+}
+
+.direcao-tab-dest {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+}
+
+.direcao-tab.active {
+    background: var(--brutal-pink);
+    color: #fff;
+}
+
+.direcao-tab:not(.active):hover {
+    background: var(--brutal-gray-200);
+}
+
+@media (min-width: 768px) {
+    .direcao-tab { padding: 0.65rem 0.8rem; }
+    .direcao-tab-dest { font-size: 0.9rem; }
+}
+
 /* ---- Slug "líquido": indicador que desliza entre botões dos seletores ---- */
 .slug-host { position: relative; }
 .slug-host > *:not(.slug-indicator) { position: relative; z-index: 1; }
@@ -1379,7 +1373,8 @@ img[width="32"] { width: 32px; height: 32px; }
     border-radius: var(--radius-md);
     box-shadow: 3px 3px 0 0 var(--brutal-black);
 }
-/* Tabs de sentido (pílula): fundo cinza no trilho, pílula rosa desliza. */
+/* Tabs de sentido (pílula): fundo cinza no trilho, pílula rosa desliza.
+   Vem DEPOIS do bloco .direcao-tab de propósito (ver comentário lá em cima). */
 .direcao-tabs.slug-host { background: var(--brutal-gray-100); }
 .direcao-tabs.slug-host .direcao-tab,
 .direcao-tabs.slug-host .direcao-tab.active { background: transparent; }
@@ -1559,7 +1554,205 @@ img[width="32"] { width: 32px; height: 32px; }
     color: #fff; font-size: 1.25rem;
 }
 
-/* ---- Reduced Motion ---- */
+/* ============================================
+   HOME / SOBRE — Card de apoio (LivePix)
+   ============================================ */
+.home-apoio-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.home-apoio-shell {
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.home-apoio-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 55%, #7C5CE0 100%);
+}
+
+.home-apoio-link {
+    white-space: nowrap;
+    background: linear-gradient(135deg, #FFD02E 0%, #F6558C 55%, #7C5CE0 100%);
+    color: #fff;
+    border-color: var(--brutal-black);
+}
+
+.home-apoio-link:hover,
+.home-apoio-link:focus {
+    color: #fff;
+}
+
+.home-apoio-qr-wrap {
+    border: var(--border-width) solid var(--brutal-black);
+    border-radius: var(--radius-md);
+    background: #fff;
+    overflow: visible;
+    width: 100%;
+    max-width: 240px;
+    margin-left: auto;
+    padding: 0.45rem;
+}
+
+.home-apoio-qr-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+@media (max-width: 900px) {
+    .home-apoio-shell { max-width: 100%; }
+
+    .home-apoio-qr-wrap {
+        max-width: 180px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .home-apoio-link { width: 100%; }
+}
+
+/* ============================================
+   Institucional — Sobre e Privacidade
+   ============================================ */
+.scroll-mt-navbar {
+    scroll-margin-top: 84px;
+}
+
+.institutional-hero {
+    position: relative;
+    overflow: hidden;
+    border: var(--border-width) solid var(--brutal-black);
+    border-radius: 10px;
+    box-shadow: 6px 6px 0 0 var(--brutal-black);
+    margin-bottom: 1rem;
+    background: #fff;
+}
+
+.institutional-hero-lines {
+    display: grid;
+    grid-template-rows: repeat(3, 14px);
+}
+
+.institutional-hero-lines span:nth-child(1) { background: var(--brutal-pink); }
+.institutional-hero-lines span:nth-child(2) { background: var(--brutal-yellow); }
+.institutional-hero-lines span:nth-child(3) { background: var(--brutal-cyan); }
+
+.institutional-hero-content {
+    padding: 1.6rem 1.3rem 1.7rem;
+    background: var(--brutal-yellow);
+}
+
+.institutional-hero h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 6vw, 2.7rem);
+    font-weight: 700;
+    letter-spacing: -1px;
+    margin-bottom: 0.75rem;
+    line-height: 0.95;
+}
+
+.institutional-hero h1 span {
+    background: var(--brutal-pink);
+    color: #fff;
+    padding: 0 0.5rem;
+    border: var(--border-width) solid var(--brutal-black);
+    box-shadow: 4px 4px 0 0 var(--brutal-black);
+    display: inline-block;
+    transform: rotate(-1deg);
+    margin-top: 4px;
+}
+
+.institutional-hero p {
+    max-width: 860px;
+    margin: 0;
+    font-weight: 700;
+    color: var(--brutal-gray-500);
+}
+
+.anchor-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.anchor-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.44rem 0.78rem;
+    border: 2.5px solid var(--brutal-black);
+    border-radius: 999px;
+    box-shadow: 3px 3px 0 0 var(--brutal-black);
+    background: #fff;
+    color: var(--brutal-black);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.anchor-pill:nth-child(odd) { background: var(--brutal-yellow); }
+.anchor-pill:nth-child(even) { background: #fff; }
+
+.anchor-pill:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 0 var(--brutal-black);
+    color: var(--brutal-black);
+}
+
+.bg-cream { background-color: var(--brutal-cream); }
+.bg-yellow-soft { background-color: #fff4bc; }
+
+.cta-vibe {
+    background:
+        radial-gradient(rgba(26, 26, 26, 0.08) 1px, transparent 0),
+        var(--brutal-cream);
+    background-size: 18px 18px, auto;
+    color: var(--brutal-black);
+    border: var(--border-width) solid var(--brutal-black);
+    box-shadow: 6px 6px 0 0 var(--brutal-black);
+}
+
+.cta-vibe p { color: var(--brutal-gray-500); }
+
+.cta-actions {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.cta-btn {
+    width: 100%;
+    justify-content: center;
+}
+
+@media (min-width: 768px) {
+    .cta-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+    }
+
+    .cta-btn { width: auto; }
+}
+
+/* ---- Reduced Motion ----
+   Bloco ÚNICO: quem quiser neutralizar uma animação específica sob
+   reduced-motion escreve aqui, e não num @media solto no meio do arquivo. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -1570,6 +1763,8 @@ img[width="32"] { width: 32px; height: 32px; }
     ::view-transition-image-pair(*),
     ::view-transition-old(root),
     ::view-transition-new(root) { animation: none !important; }
+    /* Reforço: o votoConfete() do app.js já nem cria os confetes neste modo. */
+    .confete { opacity: 0; }
 }
 
 /* ---- Mobile ---- */

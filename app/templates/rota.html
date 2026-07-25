@@ -212,11 +212,7 @@
     <h2 class="mb-3" style="font-family: var(--font-display); font-weight: 700; font-size: 1.1rem;">Rotas relacionadas</h2>
     <div class="d-grid gap-2" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
         {% for rr in rotas_relacionadas %}
-        <a href="/rota/{{ rr.slug }}" class="linha-row linha-row--popular brutal-press">
-            <span class="linha-badge" style="background: {{ cor_linha(rr.numero) }}; view-transition-name: vt-badge-{{ rr.slug }};">{{ rr.numero }}</span>
-            <span class="flex-grow-1 fw-bold text-truncate">{{ rr.nome }}</span>
-            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
-        </a>
+        {{ ui.linha_row(rr) }}
         {% endfor %}
     </div>
 </div>
@@ -307,25 +303,17 @@
 {% block extra_scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        Favoritos.setupRotaButton();
+        ligarBotoesFavoritar();
 
         // Registra acesso para "sua linha de sempre".
         // Sob prerender (Speculation Rules), adia até a ativação real da página —
         // senão contaria acesso de uma pré-carga que o usuário pode nem abrir.
         const favBtn = document.querySelector('.js-fav-btn');
-        function registrarAcesso() {
-            if (!favBtn) return;
-            AcessoRotas.registrar({
-                rotaId: parseInt(favBtn.dataset.rotaId), rotaSlug: favBtn.dataset.rotaSlug,
-                rotaNumero: favBtn.dataset.rotaNumero, rotaNome: favBtn.dataset.rotaNome,
-                rotaOrigem: favBtn.dataset.rotaOrigem || '',
-                empresaSlug: favBtn.dataset.empresaSlug, empresaNome: favBtn.dataset.empresaNome
-            });
-        }
+        const registrar = () => { if (favBtn) registrarAcesso(rotaCanonica(favBtn.dataset)); };
         if (document.prerendering) {
-            document.addEventListener('prerenderingchange', registrarAcesso, { once: true });
+            document.addEventListener('prerenderingchange', registrar, { once: true });
         } else {
-            registrarAcesso();
+            registrar();
         }
 
         initRotaPage();
@@ -352,12 +340,6 @@
             const d = new Date();
             return d.getHours() * 60 + d.getMinutes();
         }
-        function fmtMin(m) {
-            if (m < 60) return m + ' min';
-            const h = Math.floor(m / 60), r = m % 60;
-            return r > 0 ? `${h}h ${r}min` : `${h}h`;
-        }
-
         function paint() {
             const isToday = activeDia === DIA_HOJE;
             const now = nowMin();
@@ -396,7 +378,7 @@
                 // pill do painel (tablet/desktop)
                 if (pill) {
                     if (isToday && proximo) {
-                        pill.textContent = `${proximo.hora} · em ${fmtMin(proximo.min - now)}`;
+                        pill.textContent = `${proximo.hora} · em ${fmtMinutos(proximo.min - now)}`;
                         pill.style.display = '';
                     } else { pill.style.display = 'none'; }
                 }
@@ -408,8 +390,8 @@
                     const grid = document.getElementById('rota-next-grid');
                     if (isToday && proximo) {
                         document.getElementById('rota-next-time').textContent = proximo.hora;
-                        document.getElementById('rota-next-pill').textContent = `em ${fmtMin(proximo.min - now)}`;
-                        document.getElementById('rota-next-antes').innerHTML = anterior ? `${anterior.hora} <span class="mini-sub">há ${fmtMin(now - anterior.min)}</span>` : '—';
+                        document.getElementById('rota-next-pill').textContent = `em ${fmtMinutos(proximo.min - now)}`;
+                        document.getElementById('rota-next-antes').innerHTML = anterior ? `${anterior.hora} <span class="mini-sub">há ${fmtMinutos(now - anterior.min)}</span>` : '—';
                         document.getElementById('rota-next-depois').textContent = depois.length ? depois.join('  ') : '—';
                         card.style.display = 'flex';
                         grid.style.display = 'block';

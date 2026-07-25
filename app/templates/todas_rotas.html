@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_partials.html" as ui %}
 
 {% block title %}Todas as Linhas de Ônibus - São João del Rei e Região | USEBUSAO.COM{% endblock %}
 
@@ -74,12 +75,7 @@
             </div>
             <div class="d-flex flex-column gap-2">
                 {% for rota in grupo.list %}
-                <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press rota-item"
-                   data-filtro-texto="{{ (rota.numero ~ ' ' ~ rota.nome)|lower }}">
-                    <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
-                    <span class="flex-grow-1 fw-bold text-truncate">{{ rota.nome }}</span>
-                    <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
-                </a>
+                {{ ui.linha_row(rota, cls='rota-item') }}
                 {% endfor %}
             </div>
         </div>

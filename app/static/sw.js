@@ -1,7 +1,7 @@
 // Subir esta versão a cada mudança visual que precise chegar em quem já usa o
 // site: o `activate` abaixo apaga todo cache com nome diferente, então o
 // dispositivo descarta os assets antigos na próxima visita.
-const CACHE_NAME = 'usebusao-v3';
+const CACHE_NAME = 'usebusao-v4';
 const ASSETS_TO_CACHE = [
   '/',
   '/static/css/bootstrap.min.css',

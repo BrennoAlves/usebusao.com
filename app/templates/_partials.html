@@ -1,7 +1,8 @@
 {# Caixa de busca reutilizável (header, home, todas as rotas).
-   Toda instância marca-se com data-search e é ligada por attachSearch() em base.html.
-   Params: variant = "hero" | "header" | "plain"; placeholder; button (bool). #}
-{% macro search_box(placeholder="Linha, bairro ou cidade…", button=true, variant="hero") %}
+   Toda instância marca-se com data-search e é ligada por attachSearch() em
+   static/js/app.js.
+   Params: placeholder; button (bool). #}
+{% macro search_box(placeholder="Linha, bairro ou cidade…", button=true) %}
 <form class="search-form position-relative" data-search onsubmit="return false;">
     <div class="hero-search-box">
         <div class="input-group input-group-lg">
@@ -15,4 +16,36 @@
     </div>
     <div class="list-group search-suggestions brutal-shadow brutal-border" style="display: none;"></div>
 </form>
+{% endmacro %}
+
+{# Card de linha: badge colorido + nome (+ viação) + conteúdo à direita.
+   Forma única de TODAS as listas de linha do site público (home, /rotas,
+   relacionadas). O espelho em JS é linhaRow() em static/js/app.js — mudou aqui,
+   muda lá.
+
+   - rota: qualquer coisa com .numero/.nome/.slug (objeto Rota do ORM ou os dicts
+     de rotas_populares / eventos_especiais_home)
+   - sub: 2ª linha (nome da viação). Sem sub, o nome ocupa a linha inteira.
+   - cls: classes extras no <a> (hoje só `rota-item`, que a /rotas usa no CSS)
+   - conteúdo à direita via {% call %}; o padrão é a seta
+
+   Este é o ÚNICO lugar que define a convenção view-transition-name:
+   vt-badge-<slug> (o dedupe de nomes repetidos numa mesma página vive em app.js).
+
+   ponytail: data-filtro-texto sai em todo card — é derivado da própria rota, não
+   vale um parâmetro só para a /rotas. #}
+{% macro linha_row(rota, sub=none, cls='') %}
+<a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press {{ cls }}"
+   data-filtro-texto="{{ (rota.numero ~ ' ' ~ rota.nome)|lower }}">
+    <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
+    {%- if sub %}
+    <div class="flex-grow-1" style="min-width: 0;">
+        <div class="fw-bold text-truncate">{{ rota.nome }}</div>
+        <div class="small" style="color: var(--brutal-gray-500);">{{ sub }}</div>
+    </div>
+    {%- else %}
+    <span class="flex-grow-1 fw-bold text-truncate">{{ rota.nome }}</span>
+    {%- endif %}
+    {% if caller %}{{ caller() }}{% else %}<i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>{% endif %}
+</a>
 {% endmacro %}

@@ -1,0 +1,282 @@
+/* ============================================
+   USEBUSAO — CSS do painel admin (/adoado)
+   ============================================
+
+   Saiu do <style> inline de admin/base_admin.html (~300 linhas reenviadas em
+   toda página do painel) para cá, servido pelo nginx com cache longo, igual ao
+   que o UB-9 fez com o JS do site público.
+
+   A paleta, as variantes de cor dos botões e o ajuste dos modais NÃO moram
+   aqui: vêm de tokens.css, carregado depois deste arquivo. Aqui fica só o que é
+   exclusivo do admin. */
+
+body {
+    font-family: var(--font-body);
+    color: var(--brutal-black);
+    /* Fundo "papel" creme com textura de pontos em tinta bem sutil */
+    background-color: var(--brutal-cream);
+    background-image: radial-gradient(rgba(23, 19, 13, 0.07) 1px, transparent 0);
+    background-size: 22px 22px;
+}
+
+.admin-navbar {
+    background-color: var(--brutal-purple);
+    border-bottom: var(--border-width) solid var(--brutal-black);
+    padding: 1rem 0;
+    color: #fff;
+    box-shadow: 0 4px 0 0 rgba(0,0,0,0.1);
+}
+
+.admin-brand {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: #fff;
+    text-decoration: none;
+    text-transform: uppercase;
+    text-shadow: 2px 2px 0 #000;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.admin-brand:hover { color: var(--brutal-yellow); }
+
+.admin-container {
+    max-width: 1400px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+}
+
+.sidebar-card {
+    background: #fff;
+    border: var(--border-width) solid var(--brutal-black);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: 2rem;
+}
+
+.sidebar-header {
+    background: var(--brutal-black);
+    color: #fff;
+    padding: 1rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 1.1rem;
+}
+
+.nav-link-brutal {
+    display: block;
+    padding: 0.8rem 1rem;
+    color: var(--brutal-black);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 1px solid #eee;
+    transition: all 0.2s ease;
+}
+
+.nav-link-brutal:hover {
+    background-color: var(--brutal-yellow);
+    padding-left: 1.5rem;
+    color: #000;
+}
+
+.nav-link-brutal.active {
+    background-color: var(--brutal-pink);
+    color: #fff;
+    font-weight: 800;
+}
+
+.nav-link-brutal i { width: 24px; text-align: center; margin-right: 8px; }
+
+.menu-indicator-badge {
+    min-width: 26px;
+    text-align: center;
+    font-weight: 800;
+    border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000;
+}
+
+.content-card {
+    background: #fff;
+    border: var(--border-width) solid var(--brutal-black);
+    box-shadow: var(--shadow-offset) var(--shadow-offset) 0 0 var(--brutal-black);
+    border-radius: var(--radius-md);
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.page-header {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.stat-box {
+    background: #fff;
+    border: 3px solid #000;
+    box-shadow: 4px 4px 0px 0px #000;
+    padding: 1.25rem;
+    text-align: center;
+    transition: all 0.1s;
+    height: 100%;
+}
+
+@media (hover: hover) {
+    .stat-box:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 6px 6px 0px 0px #000;
+    }
+}
+
+.stat-value {
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 1;
+    font-family: var(--font-display);
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--brutal-gray-500);
+    margin-top: 0.5rem;
+}
+
+/* Overrides for tables to look brutal */
+.table-brutal {
+    border: 3px solid #000;
+    width: 100%;
+}
+.table-brutal th {
+    background-color: #000;
+    color: #fff;
+    font-weight: 700;
+    text-transform: uppercase;
+    border: none;
+    padding: 1rem;
+}
+.table-brutal td {
+    border: 2px solid #000;
+    padding: 0.8rem;
+    vertical-align: middle;
+    font-weight: 500;
+    background: #fff;
+}
+.table-brutal tr:hover td {
+    background-color: var(--brutal-cream);
+}
+
+/* ---- Botão brutal do admin ----
+   Só a geometria: as cores (.btn-brutal-pink/yellow/outline) vêm do tokens.css.
+   Diferente do .btn do site público de propósito — aqui NÃO se fixa padding,
+   porque o admin usa .btn-sm na navbar e nas tabelas e depende do padding do
+   Bootstrap. As sombras também são menores (3px em vez de 5px). */
+.btn {
+    font-family: var(--font-body);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.3px;
+    border: var(--border-width) solid var(--brutal-black);
+    border-radius: var(--radius-md);
+    box-shadow: 3px 3px 0 0 var(--brutal-black);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+/* Hover só onde há mouse: em touch o :hover "gruda" depois do toque. */
+@media (hover: hover) {
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 0 var(--brutal-black); }
+    .btn-brutal-outline:hover { background-color: var(--brutal-cream) !important; }
+}
+.btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
+
+/* ---- Form controls brutais ----
+   Mais compactos que os do site público (borda 2.5px, raio 4px, sem padding
+   extra): o admin tem formulário dentro de tabela e o campo largo do site
+   quebraria o layout. */
+.form-control, .form-select {
+    border: 2.5px solid var(--brutal-black);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+}
+.form-control:focus, .form-select:focus {
+    border-color: var(--brutal-black);
+    box-shadow: 3px 3px 0 0 var(--brutal-black);
+}
+
+.btn-action {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #000;
+    border-radius: 4px;
+    color: #000;
+    text-decoration: none;
+    box-shadow: 2px 2px 0 0 #000;
+    transition: all 0.1s;
+}
+.btn-action:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 #000; }
+.btn-action:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 #000; }
+
+.toast-container { z-index: 1050; }
+
+/* Toggle opcional do menu (mantido para futuras melhorias) */
+.sidebar-toggle {
+    display: none;
+    background: var(--brutal-yellow);
+    border: 3px solid #000;
+    box-shadow: 3px 3px 0 #000;
+    padding: 0.5rem 1rem;
+    font-weight: 800;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    font-size: 0.9rem;
+    cursor: pointer;
+    width: 100%;
+    margin-bottom: 1rem;
+}
+.sidebar-toggle:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #000;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 991.98px) {
+    /* Menu visível por padrão no mobile para reduzir atrito de navegação */
+    .sidebar-toggle { display: none; }
+    .sidebar-collapsible { display: block; }
+}
+
+@media (max-width: 576px) {
+    .admin-brand {
+        font-size: 1rem;
+        gap: 0.3rem;
+    }
+    .admin-brand .brand-text { display: none; }
+    .admin-navbar .nav-actions { gap: 0.5rem !important; }
+    .admin-navbar .btn-sm {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+    }
+    .admin-navbar .btn-ver-site-text { display: none; }
+    .admin-container { margin: 1rem auto; }
+    .content-card { padding: 1rem; }
+    .stat-value { font-size: 1.8rem; }
+    .page-header { font-size: 1.4rem; }
+}
+
+/* Word break for long texts in lists and tables */
+.list-group-item p,
+.list-group-item .fw-bold,
+.table-brutal td {
+    word-break: break-word;
+}

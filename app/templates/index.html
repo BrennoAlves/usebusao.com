@@ -20,7 +20,7 @@
                     <button type="button" class="hero-linha-trocar" id="hero-linha-trocar">trocar</button>
                 </div>
                 <div class="d-flex align-items-center gap-3">
-                    <span class="badge-route-number" style="font-size: 1.4rem;" id="hero-linha-numero">{% if _pop %}{{ _pop.numero }}{% endif %}</span>
+                    <span class="badge-route-number" style="font-size: 1.4rem;{% if _pop %} background: {{ cor_linha(_pop.numero) }};{% endif %}" id="hero-linha-numero">{% if _pop %}{{ _pop.numero }}{% endif %}</span>
                     <div style="min-width: 0;">
                         <div class="hero-linha-nome" id="hero-linha-nome">{% if _pop %}{{ _pop.nome }}{% endif %}</div>
                         <div class="hero-linha-sub" id="hero-linha-sub">{% if _pop %}{{ _pop.empresa_nome }}{% endif %}</div>
@@ -111,14 +111,9 @@
         </div>
         <div class="d-flex flex-column gap-2">
             {% for rota in item.rotas %}
-            <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
-                <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
-                <div class="flex-grow-1" style="min-width: 0;">
-                    <div class="fw-bold text-truncate">{{ rota.nome }}</div>
-                    <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
-                </div>
-                <span class="badge bg-warning border border-dark text-dark">{{ rota.horarios_count }} horários</span>
-            </a>
+            {% call ui.linha_row(rota, sub=rota.empresa_nome) %}
+            <span class="badge bg-warning border border-dark text-dark">{{ rota.horarios_count }} horários</span>
+            {% endcall %}
             {% endfor %}
         </div>
     </div>
@@ -136,14 +131,7 @@
     </div>
     <div class="populares-list">
         {% for rota in rotas_populares %}
-        <a href="/rota/{{ rota.slug }}" class="linha-row linha-row--popular brutal-press">
-            <span class="linha-badge" style="background: {{ cor_linha(rota.numero) }}; view-transition-name: vt-badge-{{ rota.slug }};">{{ rota.numero }}</span>
-            <div class="flex-grow-1" style="min-width: 0;">
-                <div class="fw-bold text-truncate">{{ rota.nome }}</div>
-                <div class="small" style="color: var(--brutal-gray-500);">{{ rota.empresa_nome }}</div>
-            </div>
-            <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
-        </a>
+        {{ ui.linha_row(rota, sub=rota.empresa_nome) }}
         {% endfor %}
     </div>
 </section>
@@ -203,54 +191,58 @@
 {% block extra_scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        Favoritos.renderFavoritosHome();
+        renderFavoritosHome();
         renderHeroLinhaSempre();
 
         const editBtn = document.getElementById('fav-editar');
-        if (editBtn) editBtn.addEventListener('click', () => Favoritos.toggleEditFavoritos());
+        if (editBtn) editBtn.addEventListener('click', () => document.getElementById('favoritos-list').classList.toggle('editing'));
 
         // "trocar": ligado UMA vez (fora do render, que roda várias vezes)
         const trocar = document.getElementById('hero-linha-trocar');
         if (trocar) trocar.addEventListener('click', function(e) { e.preventDefault(); abrirSeletorLinha(); });
     });
 
-    function renderHeroLinhaSempre(excluded) {
-        excluded = excluded || new Set();
+    // Rotas populares vindas do servidor, já na forma canônica do site.
+    function rotasPopulares() {
+        const raw = document.getElementById('rotas-populares-json');
+        return raw ? JSON.parse(raw.textContent || '[]').map(rotaCanonica) : [];
+    }
+
+    function renderHeroLinhaSempre(excluidas) {
+        excluidas = excluidas || new Set();
         const wrap = document.getElementById('hero-linha-sempre-wrap');
         if (!wrap) return;
 
-        let linha = AcessoRotas.escolhidaOuMaisAcessada();
-        let tag = AcessoRotas.getFixada() ? 'Sua linha de sempre' : (AcessoRotas.maisAcessada() ? 'Sua linha de sempre' : 'Linha mais popular');
-
+        let linha = linhaDeSempre();
         // Se a escolhida já foi tentada e não existe mais, cai no fallback popular.
-        if (linha && excluded.has(linha.rotaId)) linha = null;
+        if (linha && excluidas.has(linha.id)) linha = null;
+        const tag = linha ? 'Sua linha de sempre' : 'Linha mais popular';
 
         if (!linha) {
-            const raw = document.getElementById('rotas-populares-json');
-            const populares = raw ? JSON.parse(raw.textContent || '[]') : [];
             // Pula rotas já tentadas (evita loop quando a popular tb foi removida).
-            const p = populares.find(x => !excluded.has(x.id));
-            if (!p) { wrap.classList.add('d-none'); return; }
-            linha = { rotaId: p.id, rotaSlug: p.slug, rotaNumero: p.numero, rotaNome: p.nome, empresaSlug: p.empresa_slug, empresaNome: p.empresa_nome };
-            tag = 'Linha mais popular';
+            linha = rotasPopulares().find(p => !excluidas.has(p.id));
+            if (!linha) { wrap.classList.add('d-none'); return; }
         }
 
         document.getElementById('hero-linha-tag').textContent = tag;
-        document.getElementById('hero-linha-numero').textContent = linha.rotaNumero;
-        document.getElementById('hero-linha-nome').textContent = linha.rotaNome;
-        document.getElementById('hero-linha-sub').textContent = linha.rotaOrigem
-            ? `Saída do ${linha.rotaOrigem} · ${linha.empresaNome || ''}`
-            : (linha.empresaNome || '');
-        document.getElementById('hero-linha-sempre').href = `/rota/${linha.rotaSlug || linha.rotaId}`;
+        const badge = document.getElementById('hero-linha-numero');
+        badge.textContent = linha.numero;
+        // Mesma cor por número que o resto do site (corLinha espelha cor_linha()).
+        badge.style.background = corLinha(linha.numero);
+        document.getElementById('hero-linha-nome').textContent = linha.nome;
+        document.getElementById('hero-linha-sub').textContent = linha.origem
+            ? `Saída do ${linha.origem} · ${linha.empresaNome}`
+            : linha.empresaNome;
+        document.getElementById('hero-linha-sempre').href = `/rota/${linha.slug || linha.id}`;
         wrap.classList.remove('d-none');
 
-        Favoritos.fetchProximosHorarios(linha.rotaId).then(data => {
+        buscarProximos(linha.id).then(data => {
             // Linha escolhida foi removida/renomeada: limpa, marca como tentada e reescolhe
             if (data && data.gone) {
-                AcessoRotas.remover(linha.rotaId);
-                excluded.add(linha.rotaId);
+                removerAcesso(linha.id);
+                excluidas.add(linha.id);
                 wrap.classList.add('d-none');
-                renderHeroLinhaSempre(excluded);
+                renderHeroLinhaSempre(excluidas);
                 return;
             }
             if (!data || !data.proximos || data.proximos.length === 0) {
@@ -261,10 +253,10 @@
             const p0 = data.proximos[0];
             document.getElementById('hero-linha-time').textContent = p0.hora;
             // Se o próximo é em outro dia, o pill mostra o dia (ex.: "amanhã") no lugar de "em X min".
-            document.getElementById('hero-linha-pill').textContent = p0.dia_label ? p0.dia_label : `em ${Favoritos.formatMinutos(p0.minutos_restantes)}`;
+            document.getElementById('hero-linha-pill').textContent = p0.dia_label ? p0.dia_label : `em ${fmtMinutos(p0.minutos_restantes)}`;
             document.getElementById('hero-linha-next').style.display = 'flex';
             document.getElementById('hero-linha-antes').innerHTML = p0.anterior
-                ? `${p0.anterior} <span class="mini-sub">há ${Favoritos.formatMinutos(p0.anterior_minutos)}</span>`
+                ? `${p0.anterior} <span class="mini-sub">há ${fmtMinutos(p0.anterior_minutos)}</span>`
                 : '—';
             document.getElementById('hero-linha-depois').textContent = (p0.depois && p0.depois.length) ? p0.depois[0] : '—';
             document.getElementById('hero-linha-grid').style.display = 'grid';
@@ -272,26 +264,22 @@
     }
 
     function abrirSeletorLinha() {
-        const favs = Favoritos.getAll();
-        const raw = document.getElementById('rotas-populares-json');
-        const populares = raw ? JSON.parse(raw.textContent || '[]').map(p => ({
-            rotaId: p.id, rotaSlug: p.slug, rotaNumero: p.numero, rotaNome: p.nome, empresaSlug: p.empresa_slug, empresaNome: p.empresa_nome
-        })) : [];
-        const seen = new Set();
-        const opcoes = [];
-        favs.concat(populares).forEach(o => {
-            if (o && o.rotaId && !seen.has(o.rotaId)) { seen.add(o.rotaId); opcoes.push(o); }
+        // Favoritos + populares sem repetir: as duas fontes já chegam canônicas.
+        const vistos = new Set();
+        const opcoes = favGetAll().concat(rotasPopulares()).filter(o => {
+            if (!o || !o.id || vistos.has(o.id)) return false;
+            vistos.add(o.id);
+            return true;
         });
+
         const overlay = document.getElementById('seletor-linha-overlay');
         const lista = document.getElementById('seletor-linha-lista');
         lista.innerHTML = '';
         opcoes.forEach(o => {
-            const b = document.createElement('button');
-            b.className = 'linha-row linha-row--popular brutal-press w-100';
-            b.style.border = '2.5px solid var(--brutal-black)';
-            b.innerHTML = `<span class="linha-badge" style="background:${corLinha(o.rotaNumero)};">${o.rotaNumero}</span><div class="flex-grow-1 text-start" style="min-width:0;"><div class="fw-bold text-truncate">${o.rotaNome}</div><div class="small" style="color:var(--brutal-gray-500);">${o.empresaNome || ''}</div></div>`;
+            // Sem href: é escolha, não navegação — linhaRow() devolve um <button>.
+            const b = linhaRow(o);
             b.addEventListener('click', () => {
-                AcessoRotas.fixar(o);
+                fixarLinha(o);
                 overlay.classList.remove('open');
                 renderHeroLinhaSempre();
             });

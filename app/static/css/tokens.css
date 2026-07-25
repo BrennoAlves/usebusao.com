@@ -1,0 +1,147 @@
+/* ============================================
+   USEBUSAO — TOKENS + COMPONENTES COMPARTILHADOS
+   ============================================
+
+   Esta é a ÚNICA interface de CSS entre o site público e o admin. Antes o
+   compartilhamento acontecia por acidente de histórico (o style.css era o único
+   arquivo que os dois carregavam), e o admin recopiava a paleta e os botões à
+   mão dentro de um <style> inline.
+
+   Quem carrega:
+     - público → templates/base.html   (bootstrap → base.css  → tokens.css)
+     - admin   → admin/base_admin.html (bootstrap → admin.css → tokens.css)
+     - login   → admin/login.html      (bootstrap → tokens.css → <style> da página)
+
+   Carregado DEPOIS do CSS de cada lado de propósito: o bloco anti-zoom do iOS,
+   no fim deste arquivo, precisa vencer o `.form-control` de quem carrega antes.
+   Os tokens (:root) não dependem de ordem — `var()` resolve no uso.
+
+   O que NÃO entra aqui: qualquer regra que os dois lados escrevam diferente.
+   O `.btn` é o exemplo — ver o comentário nas variantes de cor abaixo. */
+
+:root {
+    /* Cores da marca */
+    --brutal-pink: #F6558C;
+    --brutal-yellow: #FFD02E;
+    --brutal-purple: #7C5CE0;
+    --brutal-cyan: #00B37E;
+
+    /* Neutrals — "papel" creme (não branco); cards ficam #fff pra contraste */
+    --brutal-black: #17130D;
+    --brutal-white: #FBF4E4;
+    --brutal-cream: #FBF4E4;
+    --brutal-gray-100: #F5F5F5;
+    --brutal-gray-200: #E7E5E4;
+    --brutal-gray-500: #57534E;
+
+    /* Semânticas (estado) */
+    --brutal-success: #00B37E;
+    --brutal-danger: #EF4444;
+    --brutal-info: #3B82F6;
+
+    /* Estruturais (borda, sombra, raio) */
+    --border-width: 3px;
+    --shadow-offset: 5px;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+
+    /* Cream escuro para chips "já saiu" */
+    --cream-muted: #D6D3D1;
+
+    /* ===== CATÁLOGO DE MOTION (a "física" neobrutalista) =====
+       Tokens de duração: press (clique) < swap (troca de estado) <
+       enter (entrada) < page (transição entre telas).
+       Easings: --ease-snap (overshoot brutal) · --ease-out (desaceleração).
+       As animações nomeadas vivem no base.css (site público):
+         fadeSlideUp   — entrada on-scroll (IntersectionObserver, stagger)
+         favBounce     — pop ao favoritar (.fav-pop)
+         chipCascade   — cascata dos chips de horário (.chip-anim)
+         popScale/swapIn — troca de conteúdo pontual
+         pulseRing     — anel de atenção (próxima saída / fav-flash)
+         confete-cai   — confete do voto
+         slug-indicator — indicador "líquido" dos seletores (JS attachSlug)
+         view-transition — morph do badge da linha entre telas (MPA)
+       Tudo neutralizado sob prefers-reduced-motion (bloco no fim do base.css). */
+    --dur-press: 90ms;
+    --dur-swap: 240ms;
+    --dur-enter: 400ms;
+    --dur-page: 300ms;
+    --ease-snap: cubic-bezier(.2, .9, .3, 1.15);
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
+
+    /* Tipografia */
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', sans-serif;
+}
+
+/* ---- Variantes de cor dos botões brutais ----
+   Só a COR é compartilhada. A geometria do `.btn` fica de fora de propósito: o
+   público fixa padding e sombra de 5px (base.css) enquanto o admin herda o
+   padding do Bootstrap (admin.css) porque usa `.btn-sm` nas tabelas e na navbar.
+   Unificar os dois mudaria o tamanho dos botões de um dos lados.
+
+   O !important vence o `.btn:hover { color: var(--bs-btn-hover-color) }` do
+   Bootstrap, que tem especificidade maior que estas classes de um seletor só. */
+.btn-brutal-pink {
+    background-color: var(--brutal-pink) !important;
+    color: #fff !important;
+    border-color: var(--brutal-black);
+}
+
+.btn-brutal-yellow {
+    background-color: var(--brutal-yellow) !important;
+    color: var(--brutal-black) !important;
+    border-color: var(--brutal-black);
+}
+
+.btn-brutal-outline {
+    background-color: #fff !important;
+    color: var(--brutal-black) !important;
+    border-color: var(--brutal-black);
+}
+
+/* ---- Modais: cabeçalho e rodapé sempre alcançáveis ----
+   O Bootstrap deixa o diálogo crescer além da tela e rola o overlay inteiro.
+   Em tela baixa (paisagem, teclado do iOS aberto) isso joga o botão de enviar
+   para fora do alcance. Aqui o diálogo é limitado à altura *visível* e só o
+   corpo rola. Compartilhado de verdade: modal de reporte e de adoção no site,
+   modais do editor de horários e da adoção no admin.
+   As duas declarações de altura são fallback: browser sem `dvh` usa a `%`. */
+.modal-dialog {
+    /* `height` (e não max-height): porcentagem só resolve contra pai de altura
+       definida — é assim que o próprio .modal-dialog-scrollable funciona. O
+       diálogo ocupa a tela toda e o .modal-content encolhe pro tamanho dele. */
+    height: calc(100% - var(--bs-modal-margin) * 2);
+    height: calc(100dvh - var(--bs-modal-margin) * 2 - env(safe-area-inset-bottom, 0px));
+    /* rodapé acima da barra de gestos do iOS */
+    margin-bottom: calc(var(--bs-modal-margin) + env(safe-area-inset-bottom, 0px));
+}
+
+/* O centralizado tem min-height próprio: precisa casar com a altura acima,
+   senão o min vence (regra do CSS) e o diálogo volta a estourar a tela. */
+.modal-dialog-centered {
+    min-height: calc(100% - var(--bs-modal-margin) * 2);
+    min-height: calc(100dvh - var(--bs-modal-margin) * 2 - env(safe-area-inset-bottom, 0px));
+}
+
+.modal-content { max-height: 100%; }
+.modal-body { overflow-y: auto; overscroll-behavior: contain; }
+
+/* ── Anti-zoom do iOS (cinto e suspensório) ──────────────────────────────────
+   O Safari no iPhone dá zoom na tela ao focar qualquer campo com fonte < 16px.
+   A raiz já foi resolvida carregando o bootstrap.min.css ANTES do CSS custom
+   (o `.form-control` do base.css, 1rem, vence em todos os viewports). Este
+   bloco fica como reforço e é o motivo de este arquivo ser o ÚLTIMO da lista:
+   assim ele ainda vence se a ordem dos CSS mudar no futuro.
+   Campos mais específicos (`.hero-search-box .form-control`) continuam
+   vencendo por especificidade — e já estão acima de 16px. */
+@media (max-width: 767.98px) {
+    .form-control,
+    .form-select,
+    .input-group-lg > .form-control,
+    .input-group-lg > .form-select {
+        font-size: 16px;
+    }
+}
