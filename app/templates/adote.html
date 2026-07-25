@@ -388,7 +388,9 @@
 <div class="polaroid-grid">
     {% for animal in animais %}
     <div class="polaroid-card">
-        {% set fotos = animal.fotos %}
+        {# Só as que existem no disco: a rotação de uploads pode ter apagado o
+           arquivo sem mexer na coluna, e o carrossel conta fotos|length. #}
+        {% set fotos = filtrar_estaticos(animal.fotos) %}
         {% if fotos|length > 1 %}
         <div id="carousel-{{ animal.id }}" class="carousel slide polaroid-carousel" data-bs-ride="false" onclick="event.stopPropagation()">
             <div class="carousel-indicators">
@@ -432,7 +434,7 @@
         </div>
         <script>
             if(!window._animaisData) window._animaisData={};
-            window._animaisData[{{ animal.id }}]={{ {'nome': animal.nome_animal, 'cidade': animal.cidade, 'descricao': animal.descricao or '', 'whatsapp': animal.whatsapp, 'fotos': animal.fotos} | tojson }};
+            window._animaisData[{{ animal.id }}]={{ {'nome': animal.nome_animal, 'cidade': animal.cidade, 'descricao': animal.descricao or '', 'whatsapp': animal.whatsapp, 'fotos': fotos} | tojson }};
         </script>
     </div>
     {% endfor %}

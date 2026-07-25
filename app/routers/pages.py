@@ -41,6 +41,7 @@ from ..services.quadro_horarios import (
     montar_quadro_evento,
     periodo_do_dia,
 )
+from ..utils.estatico import estatico_existe, filtrar_estaticos
 from ..utils.notificacoes import notificar_cc
 
 # Nome antigo mantido porque os testes de integração do formulário de contato o
@@ -179,6 +180,8 @@ def cor_linha(numero: str | None) -> str:
 
 
 templates.env.globals["cor_linha"] = cor_linha
+templates.env.globals["estatico_existe"] = estatico_existe
+templates.env.globals["filtrar_estaticos"] = filtrar_estaticos
 
 
 @router.get("/", response_class=HTMLResponse)

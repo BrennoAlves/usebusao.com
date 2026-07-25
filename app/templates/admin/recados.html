@@ -54,7 +54,7 @@
                         <div style="max-height: 110px; overflow-y: auto; max-width: 350px;">
                             {{ recado.mensagem }}
                         </div>
-                        {% if recado.imagem_path %}
+                        {% if estatico_existe(recado.imagem_path) %}
                         <div class="mt-2">
                             <a href="/static/{{ recado.imagem_path }}" target="_blank" rel="noopener"
                                title="Ver imagem em tamanho completo">

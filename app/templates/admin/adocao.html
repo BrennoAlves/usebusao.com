@@ -63,7 +63,7 @@
             {% for animal in animais %}
             <tr>
                 <td>
-                    {% set fotos = animal.fotos %}
+                    {% set fotos = filtrar_estaticos(animal.fotos) %}
                     {% if fotos %}
                     <img src="/static/{{ fotos[0] }}" alt="{{ animal.nome_animal }}"
                          style="width: 60px; height: 60px; object-fit: cover; border: 2px solid #000; border-radius: 4px; cursor: pointer;"
