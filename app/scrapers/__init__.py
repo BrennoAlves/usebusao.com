@@ -1,9 +1,9 @@
 """Registro e seleção de scrapers por empresa de ônibus."""
 
-from .base import BaseScraper, ScraperError, ScraperParseError, ScraperTimeoutError
 from .delrei import DelReiScraper
 from .dkn import DKNScraper
 from .edilson import EdilsonScraper
+from .errors import ScraperError
 from .playwright_base import (
     PlaywrightBaseScraper,
     PlaywrightScraperError,
@@ -12,10 +12,7 @@ from .playwright_base import (
 from .presidente import PresidenteScraper
 
 __all__ = [
-    "BaseScraper",
     "ScraperError",
-    "ScraperTimeoutError",
-    "ScraperParseError",
     "PlaywrightBaseScraper",
     "PlaywrightScraperError",
     "PlaywrightScraperTimeoutError",

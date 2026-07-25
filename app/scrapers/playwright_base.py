@@ -1,7 +1,6 @@
 """Base para scrapers que precisam de renderização JavaScript via Playwright."""
 
 import asyncio
-import hashlib
 import random
 from abc import ABC, abstractmethod
 
@@ -13,11 +12,12 @@ from app.utils.timeutils import utcnow
 
 from ..config import get_context_logger, get_settings
 from ..custom_types import HorarioScrapedData, RotaScrapedData, ScrapeResult
+from .errors import ScraperError
 
 settings = get_settings()
 
 
-class PlaywrightScraperError(Exception):
+class PlaywrightScraperError(ScraperError):
     """Erro genérico de scraping via Playwright."""
 
     pass
@@ -42,6 +42,8 @@ class PlaywrightBaseScraper(ABC):
         self.timeout = settings.scraper_timeout * 1000  # Playwright uses ms
         self.max_retries = settings.scraper_retry_attempts
         self.logger = get_context_logger(empresa_id=empresa_id, operation="scraping")
+        # SHA-256 do PDF de cada rota desta execução — só os scrapers de PDF preenchem.
+        self.pdf_hashes: dict[str, str] = {}
         from playwright.async_api import Playwright
 
         self._playwright: Playwright | None = None
@@ -127,11 +129,6 @@ class PlaywrightBaseScraper(ABC):
                     raise PlaywrightScraperError(f"Failed after {self.max_retries} attempts: {e}")
 
         raise PlaywrightScraperError("Unexpected error in fetch_page")
-
-    @staticmethod
-    def compute_hash(content: bytes) -> str:
-        """Hash SHA-256 do conteúdo para detecção de mudanças."""
-        return hashlib.sha256(content).hexdigest()
 
     def parse_html(self, html: str) -> BeautifulSoup:
         """Converte HTML em objeto BeautifulSoup."""

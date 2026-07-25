@@ -1,54 +1,46 @@
-"""Testes unitários do ScraperService."""
+"""Testes unitários do orquestrador de scraping.
+
+Todos os colaboradores (scraper, processamento de observações, data de hoje)
+entram por argumento em `scrape_empresas` — nenhum monkeypatch é necessário.
+"""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import date, datetime, time, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.models import Horario, LogExecucao, Rota
+from app.models import Horario, LogExecucao, MudancaHorario, Rota
 from app.models.rota import gerar_slug_rota
+from app.scrapers.errors import ScraperError
 from app.services.scraper_service import (
     _find_or_create_rota,
-    _get_scraper,
     _log_execution,
     _looks_raw,
-    _scrape_empresa,
-    scrape_all_empresas,
-    scrape_empresa,
+    scrape_empresas,
 )
-from tests.factories import make_empresa, make_horario, make_rota
+from tests.factories import (
+    FakeScraper,
+    fake_processar_observacoes,
+    make_empresa,
+    make_horario,
+    make_mudanca_horario,
+    make_rota,
+)
+
+HOJE = date(2026, 1, 1)
+
+
+def _scraper_fixo(scraper):
+    """Colaborador `obter_scraper` que devolve sempre o mesmo scraper."""
+    return lambda _empresa: scraper
 
 
 def test_looks_raw_detecta_texto_bruto():
     assert _looks_raw("TELS.: 32 0000-0000")
     assert _looks_raw("SITE: usebusao.com")
     assert _looks_raw("Linha normal sem ruído") is False
-
-
-@pytest.mark.asyncio
-async def test_scrape_empresa_retorna_erro_quando_empresa_nao_existe(monkeypatch):
-    class _FakeResult:
-        def scalar_one_or_none(self):
-            return None
-
-    class _FakeSession:
-        async def execute(self, _query):
-            return _FakeResult()
-
-    class _SessionCtx:
-        async def __aenter__(self):
-            return _FakeSession()
-
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
-
-    monkeypatch.setattr("app.services.scraper_service.AsyncSessionLocal", lambda: _SessionCtx())
-    result = await scrape_empresa(999999)
-    assert result["success"] is False
-    assert result["error"] == "Empresa not found"
 
 
 @pytest.mark.asyncio
@@ -150,47 +142,20 @@ async def test_log_execution_persiste_log(db_session):
     assert log.duracao_segundos is not None
 
 
-class _FakeScraper:
-    def __init__(self, payload: dict[str, Any]):
-        self._payload = payload
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
-
-    async def scrape_all(self):
-        return self._payload
-
-    def validate_rota(self, rota_data: dict[str, Any]) -> bool:
-        return bool(rota_data.get("numero") and rota_data.get("nome"))
-
-    def validate_horario(self, horario_data: dict[str, Any]) -> bool:
-        return bool(horario_data.get("hora"))
-
-
 @pytest.mark.asyncio
-async def test_get_scraper_retorna_none_quando_slug_sem_scraper(monkeypatch, db_session):
-    empresa = await make_empresa(db_session, nome="Empresa X", slug="sem-scraper")
-
-    monkeypatch.setattr("app.services.scraper_service.get_scraper_for_empresa", lambda **_: None)
-    scraper = await _get_scraper(empresa)
-    assert scraper is None
-
-
-@pytest.mark.asyncio
-async def test_scrape_empresa_sem_scraper_configurado(db_session, monkeypatch):
+async def test_sem_scraper_configurado_registra_erro(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Y", slug="empresa-y")
 
-    async def _no_scraper(_empresa):
-        return None
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=lambda _empresa: None,
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
 
-    monkeypatch.setattr("app.services.scraper_service._get_scraper", _no_scraper)
-
-    result = await _scrape_empresa(db_session, empresa)
-    assert result["success"] is False
-    assert result["error"] == "No scraper configured for this company"
+    assert resultados["errors"] == 1
+    assert resultados["details"][0]["error"] == "No scraper configured for this company"
 
     log = (
         await db_session.execute(select(LogExecucao).where(LogExecucao.empresa_id == empresa.id))
@@ -199,43 +164,37 @@ async def test_scrape_empresa_sem_scraper_configurado(db_session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_scrape_empresa_fluxo_feliz_com_hash_e_gemini(db_session, monkeypatch):
+async def test_fluxo_feliz_grava_hash_horarios_e_observacao(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Z", slug="empresa-z")
 
-    payload = {
-        "rotas": [
-            {
-                "numero": "500",
-                "nome": "Centro/Vila",
-                "origem": "Centro",
-                "destino": "Vila",
-                "observacoes": "TELS.: 32 9999-9999",
-            }
-        ],
-        "horarios": {"500": [{"dia_semana": 0, "hora": "06:00"}]},
-        "hashes": {"500": "hash-500"},
-    }
-    fake_scraper = _FakeScraper(payload)
+    scraper = FakeScraper(
+        {
+            "rotas": [
+                {
+                    "numero": "500",
+                    "nome": "Centro/Vila",
+                    "origem": "Centro",
+                    "destino": "Vila",
+                    "observacoes": "TELS.: 32 9999-9999",
+                }
+            ],
+            "horarios": {"500": [{"dia_semana": 0, "hora": "06:00"}]},
+            "hashes": {"500": "hash-500"},
+        }
+    )
 
-    async def _fake_get_scraper(_empresa):
-        return fake_scraper
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(scraper),
+        processar_observacoes=fake_processar_observacoes("Observações tratadas"),
+        hoje=HOJE,
+    )
 
-    monkeypatch.setattr("app.services.scraper_service._get_scraper", _fake_get_scraper)
-
-    async def _fake_diff_compare(db, rota_id, horarios):
-        return {"adicoes": 1, "remocoes": 0, "alteracoes": 0}
-
-    class _FakeGeminiService:
-        async def processar_observacoes(self, obs):
-            return "Observações tratadas"
-
-    monkeypatch.setattr("app.services.scraper_service.diff_compare", _fake_diff_compare)
-    monkeypatch.setattr("app.services.scraper_service.GeminiService", _FakeGeminiService)
-
-    result = await _scrape_empresa(db_session, empresa)
-    assert result["success"] is True
-    assert result["rotas_updated"] >= 1
-    assert result["horarios_updated"] == 1
+    detalhe = resultados["details"][0]
+    assert resultados["success"] == 1
+    assert detalhe["rotas_updated"] >= 1
+    assert detalhe["horarios_updated"] == 1
 
     rota = (
         await db_session.execute(
@@ -245,9 +204,17 @@ async def test_scrape_empresa_fluxo_feliz_com_hash_e_gemini(db_session, monkeypa
     assert rota.content_hash == "hash-500"
     assert rota.observacoes == "Observações tratadas"
 
+    # o diff real rodou: o horário foi persistido
+    horarios = (
+        (await db_session.execute(select(Horario).where(Horario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
+    assert [h.hora.strftime("%H:%M") for h in horarios] == ["06:00"]
+
 
 @pytest.mark.asyncio
-async def test_scrape_empresa_hash_igual_reprocessa_observacao(db_session, monkeypatch):
+async def test_hash_igual_reprocessa_observacao_bruta(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Raw", slug="empresa-raw")
     rota = await make_rota(
         db_session,
@@ -259,34 +226,56 @@ async def test_scrape_empresa_hash_igual_reprocessa_observacao(db_session, monke
     rota.content_hash = "hash-600"
     await db_session.commit()
 
-    payload = {
-        "rotas": [{"numero": "600", "nome": "Raw/Raw", "observacoes": "SITE: exemplo.com"}],
-        "horarios": {"600": []},
-        "hashes": {"600": "hash-600"},
-    }
+    scraper = FakeScraper(
+        {
+            "rotas": [{"numero": "600", "nome": "Raw/Raw", "observacoes": "SITE: exemplo.com"}],
+            "horarios": {"600": []},
+            "hashes": {"600": "hash-600"},
+        }
+    )
 
-    async def _fake_get_scraper(_empresa):
-        return _FakeScraper(payload)
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(scraper),
+        processar_observacoes=fake_processar_observacoes("Obs limpa"),
+        hoje=HOJE,
+    )
 
-    monkeypatch.setattr("app.services.scraper_service._get_scraper", _fake_get_scraper)
-
-    class _FakeGeminiService:
-        async def processar_observacoes(self, obs):
-            return "Obs limpa"
-
-    monkeypatch.setattr("app.services.scraper_service.GeminiService", _FakeGeminiService)
-
-    result = await _scrape_empresa(db_session, empresa)
-    assert result["success"] is True
-
+    assert resultados["success"] == 1
     refreshed = (await db_session.execute(select(Rota).where(Rota.id == rota.id))).scalar_one()
     assert refreshed.observacoes == "Obs limpa"
 
 
 @pytest.mark.asyncio
-async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(
-    db_session, monkeypatch
-):
+async def test_falha_ao_processar_observacao_preserva_texto_bruto(db_session):
+    empresa = await make_empresa(db_session, nome="Empresa Gem", slug="empresa-gem")
+
+    scraper = FakeScraper(
+        {
+            "rotas": [{"numero": "510", "nome": "A/B", "observacoes": "TELS.: 32 1111-1111"}],
+            "horarios": {"510": [{"dia_semana": 0, "hora": "07:00"}]},
+            "hashes": {},
+        }
+    )
+
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(scraper),
+        processar_observacoes=fake_processar_observacoes(erro=RuntimeError("Gemini fora do ar")),
+        hoje=HOJE,
+    )
+
+    assert resultados["success"] == 1
+    rota = (
+        await db_session.execute(select(Rota).where(Rota.empresa_id == empresa.id))
+    ).scalar_one()
+    assert rota.observacoes is None  # nada foi gravado, mas o scraping seguiu
+
+
+@pytest.mark.asyncio
+async def test_protecao_queda_suspeita_nao_substitui_horarios(db_session):
     empresa = await make_empresa(db_session, nome="Empresa Queda", slug="empresa-queda")
     rota = await make_rota(db_session, empresa_id=empresa.id, numero="700", nome="A/B")
     for hora in (6, 7, 8, 9):
@@ -294,67 +283,159 @@ async def test_scrape_empresa_protecao_queda_suspeita_nao_substitui_horarios(
             db_session, rota_id=rota.id, dia_semana=0, hora=datetime(2024, 1, 1, hora, 0).time()
         )
 
-    payload = {
-        "rotas": [{"numero": "700", "nome": "A/B"}],
-        "horarios": {"700": [{"dia_semana": 0, "hora": "06:00"}]},
-        "hashes": {"700": "hash-new"},
-    }
+    scraper = FakeScraper(
+        {
+            "rotas": [{"numero": "700", "nome": "A/B"}],
+            "horarios": {"700": [{"dia_semana": 0, "hora": "06:00"}]},
+            "hashes": {"700": "hash-new"},
+        }
+    )
 
-    async def _fake_get_scraper(_empresa):
-        return _FakeScraper(payload)
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(scraper),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
 
-    monkeypatch.setattr("app.services.scraper_service._get_scraper", _fake_get_scraper)
+    assert resultados["success"] == 1
+    assert resultados["details"][0]["horarios_updated"] == 0
 
-    diff_called = False
-
-    async def _fake_diff_compare(db, rota_id, horarios):
-        nonlocal diff_called
-        diff_called = True
-        return {"adicoes": 1, "remocoes": 0, "alteracoes": 0}
-
-    monkeypatch.setattr("app.services.scraper_service.diff_compare", _fake_diff_compare)
-
-    result = await _scrape_empresa(db_session, empresa)
-    assert result["success"] is True
-    assert result["horarios_updated"] == 0
-    assert diff_called is False
-
-    horarios_count = (
+    horarios = (
         (await db_session.execute(select(Horario).where(Horario.rota_id == rota.id)))
         .scalars()
         .all()
     )
-    assert len(horarios_count) == 4
+    assert len(horarios) == 4
 
 
 @pytest.mark.asyncio
-async def test_scrape_all_empresas_agrega_sucessos_e_erros(db_session, monkeypatch):
+async def test_skip_routes_respeita_a_data_de_hoje(db_session):
+    """A rota 130 tem override manual até 22/03/2026 em SKIP_ROUTES."""
+    empresa = await make_empresa(db_session, nome="Empresa Skip", slug="empresa-skip")
+    payload = {
+        "rotas": [{"numero": "130", "nome": "Skip/Skip"}],
+        "horarios": {"130": [{"dia_semana": 0, "hora": "05:30"}]},
+        "hashes": {},
+    }
+
+    async def _rodar(hoje: date):
+        return await scrape_empresas(
+            db_session,
+            [empresa],
+            obter_scraper=_scraper_fixo(FakeScraper(payload)),
+            processar_observacoes=fake_processar_observacoes(),
+            hoje=hoje,
+        )
+
+    await _rodar(date(2026, 3, 1))
+    assert (
+        await db_session.execute(select(Rota).where(Rota.empresa_id == empresa.id))
+    ).scalar_one_or_none() is None
+
+    await _rodar(date(2026, 3, 23))
+    rota = (
+        await db_session.execute(select(Rota).where(Rota.empresa_id == empresa.id))
+    ).scalar_one()
+    assert rota.numero == "130"
+
+
+@pytest.mark.asyncio
+async def test_erro_do_scraper_vira_log_de_execucao(db_session):
+    empresa = await make_empresa(db_session, nome="Empresa Falha", slug="empresa-falha")
+
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper({}, erro=ScraperError("PDF fora do ar"))),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert resultados["errors"] == 1
+    assert resultados["details"][0]["error"] == "PDF fora do ar"
+
+    log = (
+        await db_session.execute(select(LogExecucao).where(LogExecucao.empresa_id == empresa.id))
+    ).scalar_one()
+    assert log.status == "error"
+    assert log.detalhes == "PDF fora do ar"
+
+
+@pytest.mark.asyncio
+async def test_caminho_manual_preserva_historico_de_mudancas(db_session):
+    """Rodar uma empresa isolada (o que os scripts manuais fazem) não apaga histórico.
+
+    Regressão do antigo `update_manager`, único caminho dos scripts manuais: ele
+    fazia DELETE + insert dos horários sem passar pelo diff, então cada execução
+    manual reescrevia os horários sem registrar `MudancaHorario` — e o histórico
+    que o diff mantém ficava sem continuidade. Agora script, scheduler e gatilho
+    do admin usam a mesma `scrape_empresas`.
+    """
+    empresa = await make_empresa(db_session, nome="Empresa Hist", slug="empresa-hist")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="900", nome="Hist/Hist")
+    await make_horario(db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 0))
+    antiga = await make_mudanca_horario(
+        db_session, rota_id=rota.id, detalhes="Mudança de execução anterior"
+    )
+
+    scraper = FakeScraper(
+        {
+            "rotas": [{"numero": "900", "nome": "Hist/Hist"}],
+            "horarios": {"900": [{"dia_semana": 0, "hora": "06:30"}]},
+            "hashes": {},
+        }
+    )
+
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(scraper),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+    assert resultados["success"] == 1
+
+    mudancas = (
+        (await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
+    # o registro anterior continua lá e a alteração desta execução foi somada a ele
+    assert antiga.id in {m.id for m in mudancas}
+    assert len(mudancas) == 2
+
+    horarios = (
+        (await db_session.execute(select(Horario).where(Horario.rota_id == rota.id)))
+        .scalars()
+        .all()
+    )
+    assert [h.hora.strftime("%H:%M") for h in horarios] == ["06:30"]
+
+
+@pytest.mark.asyncio
+async def test_agrega_sucessos_e_erros_por_empresa(db_session):
     empresa_ok = await make_empresa(db_session, nome="Empresa OK", slug="empresa-ok")
-    _empresa_err = await make_empresa(db_session, nome="Empresa ER", slug="empresa-er")
+    empresa_err = await make_empresa(db_session, nome="Empresa ER", slug="empresa-er")
 
-    class _SessionCtx:
-        async def __aenter__(self):
-            return db_session
+    ok = FakeScraper(
+        {
+            "rotas": [{"numero": "800", "nome": "OK/OK"}],
+            "horarios": {"800": [{"dia_semana": 0, "hora": "08:00"}]},
+            "hashes": {},
+        }
+    )
+    erro = FakeScraper({}, erro=ScraperError("falha simulada"))
 
-        async def __aexit__(self, exc_type, exc, tb):
-            return False
+    resultados = await scrape_empresas(
+        db_session,
+        [empresa_ok, empresa_err],
+        obter_scraper=lambda empresa: ok if empresa.id == empresa_ok.id else erro,
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
 
-    monkeypatch.setattr("app.services.scraper_service.AsyncSessionLocal", lambda: _SessionCtx())
-
-    async def _fake_scrape_empresa(db, empresa):
-        if empresa.id == empresa_ok.id:
-            return {
-                "empresa_id": empresa.id,
-                "empresa_slug": empresa.slug,
-                "success": True,
-                "rotas_updated": 1,
-                "horarios_updated": 2,
-            }
-        raise RuntimeError("falha simulada")
-
-    monkeypatch.setattr("app.services.scraper_service._scrape_empresa", _fake_scrape_empresa)
-
-    result = await scrape_all_empresas()
-    assert result["success"] == 1
-    assert result["errors"] == 1
-    assert len(result["details"]) == 2
+    assert resultados["success"] == 1
+    assert resultados["errors"] == 1
+    assert len(resultados["details"]) == 2

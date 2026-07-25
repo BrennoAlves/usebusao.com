@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime, time
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +22,52 @@ from app.models import (
     Rota,
 )
 from app.models.rota import gerar_slug_rota
+
+
+class FakeScraper:
+    """Scraper em memória — devolve um ScrapeResult pronto, sem rede nem browser.
+
+    Implementa a interface `app.services.scraper_service.Scraper`. Passe `erro`
+    para simular uma falha de scraping (o orquestrador registra LogExecucao).
+    """
+
+    def __init__(self, payload: dict[str, Any], *, erro: Exception | None = None):
+        self.payload = payload
+        self.erro = erro
+
+    async def __aenter__(self) -> FakeScraper:
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> bool:
+        return False
+
+    async def scrape_all(self) -> dict[str, Any]:
+        if self.erro:
+            raise self.erro
+        return self.payload
+
+    def validate_rota(self, rota: dict[str, Any]) -> bool:
+        return bool(rota.get("numero") and rota.get("nome"))
+
+    def validate_horario(self, horario: dict[str, Any]) -> bool:
+        return bool(horario.get("hora"))
+
+
+def fake_processar_observacoes(
+    retorno: str | None = None, *, erro: Exception | None = None
+) -> Callable[[str], Awaitable[str | None]]:
+    """Dublê do colaborador `processar_observacoes` (Gemini) do scraper_service.
+
+    Sem argumentos, devolve o texto recebido — o mesmo fallback do Gemini real
+    quando a IA está desligada.
+    """
+
+    async def _processar(texto: str) -> str | None:
+        if erro:
+            raise erro
+        return texto if retorno is None else retorno
+
+    return _processar
 
 
 async def make_empresa(

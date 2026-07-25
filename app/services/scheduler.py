@@ -5,6 +5,7 @@ Gerencia o scheduler APScheduler para executar scraping diário,
 com suporte a disparo manual e verificação de status.
 """
 
+from datetime import date
 from typing import Any, ClassVar
 
 import httpx
@@ -14,6 +15,7 @@ from apscheduler.triggers.cron import CronTrigger
 from app.utils.timeutils import utcnow
 
 from ..config import get_logger, get_settings
+from ..custom_types import ScrapingDetail, ScrapingResults
 
 settings = get_settings()
 logger = get_logger()
@@ -117,15 +119,50 @@ def stop_scheduler() -> None:
     _manager.stop()
 
 
+async def executar_scraping(empresa_id: int | None = None) -> ScrapingResults:
+    """Adapter: abre a sessão, monta os colaboradores reais e roda o scraping.
+
+    Sem `empresa_id`, roda todas as empresas ativas; com ID, roda só aquela
+    (inclusive inativa — é o gatilho manual do admin).
+
+    Imports locais de propósito: `app.scrapers` carrega o Playwright, que não
+    precisa ocupar memória do processo web enquanto não há scraping rodando.
+    """
+    from sqlalchemy import select
+
+    from ..database import AsyncSessionLocal
+    from ..models import Empresa
+    from ..scrapers import get_scraper_for_empresa
+    from .gemini_service import GeminiService
+    from .scraper_service import scrape_empresas
+
+    if empresa_id is None:
+        query = select(Empresa).where(Empresa.ativa.is_(True))
+    else:
+        query = select(Empresa).where(Empresa.id == empresa_id)
+
+    async with AsyncSessionLocal() as db:
+        empresas = (await db.execute(query)).scalars().all()
+        return await scrape_empresas(
+            db,
+            empresas,
+            obter_scraper=lambda empresa: get_scraper_for_empresa(
+                empresa_slug=empresa.slug,
+                empresa_id=empresa.id,
+                base_url=empresa.site_url or "",
+            ),
+            processar_observacoes=GeminiService().processar_observacoes,
+            hoje=date.today(),
+        )
+
+
 async def run_scraping_job() -> None:
     """Executa o job de scraping para todas as empresas ativas."""
-    from .scraper_service import scrape_all_empresas
-
     logger.info("Starting scheduled scraping job")
     start_time = utcnow()
 
     try:
-        results = await scrape_all_empresas()
+        results = await executar_scraping()
 
         duration = (utcnow() - start_time).total_seconds()
         logger.info(
@@ -155,15 +192,23 @@ async def keep_alive_job() -> None:
         logger.warning(f"Keep-alive ping failed: {e}")
 
 
-async def trigger_manual_scraping(empresa_id: int | None = None) -> dict:
+async def trigger_manual_scraping(
+    empresa_id: int | None = None,
+) -> ScrapingResults | ScrapingDetail:
     """Dispara scraping manual — uma empresa pelo ID ou todas se empresa_id for None."""
-    from .scraper_service import scrape_all_empresas, scrape_empresa
-
     logger.info(f"Manual scraping triggered for empresa_id={empresa_id}")
 
-    if empresa_id:
-        result = await scrape_empresa(empresa_id)
-    else:
-        result = await scrape_all_empresas()
+    resultados = await executar_scraping(empresa_id)
 
-    return result
+    if not empresa_id:
+        return resultados
+
+    # No modo individual o painel admin espera o detalhe da empresa, não o agregado.
+    if not resultados["details"]:
+        return {
+            "empresa_id": empresa_id,
+            "empresa_slug": "",
+            "success": False,
+            "error": "Empresa not found",
+        }
+    return resultados["details"][0]

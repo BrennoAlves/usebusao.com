@@ -1,30 +1,63 @@
 """
-Serviço orquestrador de scraping.
+Orquestrador de scraping.
 
-Gerencia a execução de scrapers para cada empresa de ônibus,
-com validação de dados, retries e registro de logs de execução.
+`scrape_empresas` recebe **todos** os colaboradores por argumento: como obter o
+scraper da empresa, como limpar observações brutas (hoje via Gemini) e qual é a
+data de hoje. Nada é construído por dentro — quem abre a sessão e monta os
+colaboradores reais é o adapter em `scheduler.py::executar_scraping`.
+
+Consequência prática: o fluxo inteiro (scrapers de verdade, IA, diff) é
+alcançável por teste passando dublês nesses argumentos, sem monkeypatch.
 """
 
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date, datetime
+from typing import Protocol
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.utils.timeutils import utcnow
 
 from ..config import get_logger
-from ..custom_types import RotaScrapedData, ScrapingDetail, ScrapingResults
-from ..database import AsyncSessionLocal
+from ..custom_types import (
+    HorarioScrapedData,
+    RotaScrapedData,
+    ScrapeResult,
+    ScrapingDetail,
+    ScrapingResults,
+)
 from ..models import Empresa, Horario, LogExecucao, ProblemaRota, Rota
-from ..scrapers import get_scraper_for_empresa
-from ..scrapers.base import BaseScraper, ScraperError
 from ..scrapers.constants import SKIP_ROUTES
-from ..scrapers.playwright_base import PlaywrightScraperError
-from .diff import compare_and_update_horarios as diff_compare
-from .gemini_service import GeminiService
+from ..scrapers.errors import ScraperError
+from .diff import compare_and_update_horarios
 from .slug_service import resolve_unique_route_slug
 
 logger = get_logger()
+
+
+class Scraper(Protocol):
+    """Interface mínima que o orquestrador exige de um scraper de empresa.
+
+    Deliberadamente menor que a base concreta (`PlaywrightBaseScraper`): fetch,
+    retry e parsing são detalhes de implementação que não aparecem aqui.
+    """
+
+    async def __aenter__(self) -> "Scraper": ...
+
+    async def __aexit__(self, exc_type, exc, tb) -> bool | None: ...
+
+    async def scrape_all(self) -> ScrapeResult: ...
+
+    def validate_rota(self, rota: RotaScrapedData) -> bool: ...
+
+    def validate_horario(self, horario: HorarioScrapedData) -> bool: ...
+
+
+# Colaboradores injetados pelo adapter.
+ObterScraper = Callable[[Empresa], Scraper | None]
+ProcessarObservacoes = Callable[[str], Awaitable[str | None]]
 
 _RAW_OBS_INDICATORS = [
     "TELS.:",
@@ -39,66 +72,67 @@ _RAW_OBS_INDICATORS = [
 
 
 def _looks_raw(text: str) -> bool:
-    """Check if observation text looks like unprocessed raw PDF text."""
+    """Indica se a observação parece texto bruto de PDF, ainda não tratado."""
     return any(ind in text for ind in _RAW_OBS_INDICATORS)
 
 
-async def scrape_all_empresas() -> ScrapingResults:
-    """Executa scraping de todas as empresas ativas."""
+async def scrape_empresas(
+    db: AsyncSession,
+    empresas: Sequence[Empresa],
+    *,
+    obter_scraper: ObterScraper,
+    processar_observacoes: ProcessarObservacoes,
+    hoje: date,
+) -> ScrapingResults:
+    """Executa o scraping das empresas recebidas, agregando sucessos e erros."""
     results: ScrapingResults = {
         "success": 0,
         "errors": 0,
         "details": [],
     }
 
-    async with AsyncSessionLocal() as db:
-        query = select(Empresa).where(Empresa.ativa == True)
-        result = await db.execute(query)
-        empresas = result.scalars().all()
+    for empresa in empresas:
+        try:
+            detalhe = await _scrape_empresa(
+                db,
+                empresa,
+                obter_scraper=obter_scraper,
+                processar_observacoes=processar_observacoes,
+                hoje=hoje,
+            )
+        except Exception as e:
+            # Rede de segurança: `_scrape_empresa` já trata as próprias falhas,
+            # mas o commit do log de erro ainda pode estourar. Uma empresa
+            # quebrada não pode derrubar as demais.
+            logger.error(f"Error scraping {empresa.slug}: {e}")
+            results["errors"] += 1
+            results["details"].append(
+                {
+                    "empresa_id": empresa.id,
+                    "empresa_slug": empresa.slug,
+                    "success": False,
+                    "error": str(e),
+                }
+            )
+            continue
 
-        for empresa in empresas:
-            try:
-                empresa_result = await _scrape_empresa(db, empresa)
-                if empresa_result["success"]:
-                    results["success"] += 1
-                else:
-                    results["errors"] += 1
-                results["details"].append(empresa_result)
-
-            except Exception as e:
-                logger.error(f"Error scraping {empresa.slug}: {e}")
-                results["errors"] += 1
-                results["details"].append(
-                    {
-                        "empresa_id": empresa.id,
-                        "empresa_slug": empresa.slug,
-                        "success": False,
-                        "error": str(e),
-                    }
-                )
+        if detalhe["success"]:
+            results["success"] += 1
+        else:
+            results["errors"] += 1
+        results["details"].append(detalhe)
 
     return results
 
 
-async def scrape_empresa(empresa_id: int) -> ScrapingDetail:
-    """Executa scraping de uma única empresa pelo ID."""
-    async with AsyncSessionLocal() as db:
-        query = select(Empresa).where(Empresa.id == empresa_id)
-        result = await db.execute(query)
-        empresa = result.scalar_one_or_none()
-
-        if not empresa:
-            return {
-                "success": False,
-                "error": "Empresa not found",
-                "empresa_id": empresa_id,
-                "empresa_slug": "",
-            }
-
-        return await _scrape_empresa(db, empresa)
-
-
-async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
+async def _scrape_empresa(
+    db: AsyncSession,
+    empresa: Empresa,
+    *,
+    obter_scraper: ObterScraper,
+    processar_observacoes: ProcessarObservacoes,
+    hoje: date,
+) -> ScrapingDetail:
     """Lógica interna de scraping para uma empresa."""
     start_time = utcnow()
     result: ScrapingDetail = {
@@ -110,9 +144,10 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
     }
 
     try:
-        scraper = await _get_scraper(empresa)
+        scraper = obter_scraper(empresa)
 
         if not scraper:
+            logger.warning(f"No scraper configured for {empresa.slug}")
             result["error"] = "No scraper configured for this company"
             await _log_execution(db, empresa.id, "error", result["error"], start_time)
             return result
@@ -120,13 +155,12 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
         async with scraper:
             scrape_result = await scraper.scrape_all()
 
-        gemini_service = GeminiService()
         hashes = scrape_result.get("hashes", {})
 
         for rota_data in scrape_result["rotas"]:
             # Pular rotas com override manual temporário
             skip_until = SKIP_ROUTES.get(str(rota_data.get("numero", "")))
-            if skip_until and date.today() <= skip_until:
+            if skip_until and hoje <= skip_until:
                 logger.info(
                     f"Rota {rota_data['numero']} ignorada (override manual até {skip_until})"
                 )
@@ -144,24 +178,17 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
 
             new_hash = hashes.get(rota_data["numero"])
             if new_hash and rota.content_hash == new_hash:
-                # Even if content unchanged, re-process raw observations via Gemini
-                if rota.observacoes and _looks_raw(rota.observacoes):
-                    try:
-                        processed = await gemini_service.processar_observacoes(rota.observacoes)
-                        if processed and processed != rota.observacoes:
-                            rota.observacoes = processed
-                            logger.info(f"Route {rota_data['numero']} obs re-processed via Gemini")
-                    except Exception:
-                        pass
-                else:
-                    logger.debug(f"Route {rota_data['numero']} unchanged (hash match), skipping")
+                logger.debug(f"Route {rota_data['numero']} unchanged (hash match), skipping")
+                # Conteúdo igual não significa observação tratada: se ficou texto
+                # bruto de uma execução anterior, reprocessa mesmo assim.
+                await _reprocessar_obs_bruta(rota, processar_observacoes)
                 continue
 
             # Process raw observations through Gemini for cleaning
             raw_obs = rota_data.get("observacoes")
             if raw_obs:
                 try:
-                    processed_obs = await gemini_service.processar_observacoes(raw_obs)
+                    processed_obs = await processar_observacoes(raw_obs)
                     if processed_obs:
                         rota.observacoes = processed_obs
                 except Exception as e:
@@ -203,7 +230,7 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
                         )
                         continue
 
-                    stats = await diff_compare(db, rota.id, valid_horarios)
+                    stats = await compare_and_update_horarios(db, rota.id, valid_horarios)
                     result["horarios_updated"] += (
                         stats["adicoes"] + stats["remocoes"] + stats["alteracoes"]
                     )
@@ -237,17 +264,10 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
             if new_hash:
                 rota.content_hash = new_hash
 
-        # Clean up any remaining raw observations for routes not in this scrape
+        # Limpa observações brutas de rotas que não vieram neste scraping
         all_rotas_result = await db.execute(select(Rota).where(Rota.empresa_id == empresa.id))
         for rota in all_rotas_result.scalars():
-            if rota.observacoes and _looks_raw(rota.observacoes):
-                try:
-                    processed = await gemini_service.processar_observacoes(rota.observacoes)
-                    if processed and processed != rota.observacoes:
-                        rota.observacoes = processed
-                        logger.info(f"Route {rota.numero} stale obs cleaned via Gemini")
-                except Exception:
-                    pass
+            await _reprocessar_obs_bruta(rota, processar_observacoes)
 
         empresa.ultima_atualizacao = utcnow()
         await db.commit()
@@ -263,7 +283,7 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
             result["horarios_updated"],
         )
 
-    except (ScraperError, PlaywrightScraperError) as e:
+    except ScraperError as e:
         result["error"] = str(e)
         await _log_execution(db, empresa.id, "error", str(e), start_time)
         logger.error(f"Scraper error for {empresa.slug}: {e}")
@@ -276,16 +296,23 @@ async def _scrape_empresa(db: AsyncSession, empresa: Empresa) -> ScrapingDetail:
     return result
 
 
-async def _get_scraper(empresa: Empresa) -> BaseScraper | None:
-    """Retorna o scraper configurado para a empresa, ou None se não houver."""
-    scraper = get_scraper_for_empresa(
-        empresa_slug=empresa.slug, empresa_id=empresa.id, base_url=empresa.site_url or ""
-    )
+async def _reprocessar_obs_bruta(rota: Rota, processar_observacoes: ProcessarObservacoes) -> None:
+    """Reprocessa a observação da rota se ela ainda parecer texto bruto de PDF.
 
-    if not scraper:
-        logger.warning(f"No scraper configured for {empresa.slug}")
+    Falha do processador não interrompe o scraping — apenas fica logada.
+    """
+    if not rota.observacoes or not _looks_raw(rota.observacoes):
+        return
 
-    return scraper
+    try:
+        processed = await processar_observacoes(rota.observacoes)
+    except Exception as e:
+        logger.warning(f"Falha ao reprocessar observação da rota {rota.numero}: {e}")
+        return
+
+    if processed and processed != rota.observacoes:
+        rota.observacoes = processed
+        logger.info(f"Route {rota.numero} obs re-processed via Gemini")
 
 
 async def _find_or_create_rota(
@@ -350,7 +377,14 @@ async def _log_execution(
     rotas: int | None = None,
     horarios: int | None = None,
 ):
-    """Persiste o resultado da execução no log."""
+    """Persiste o resultado da execução no log.
+
+    Roda na mesma sessão do scraping de propósito: no caminho de sucesso o log
+    entra junto com o trabalho já commitado. No caminho de erro, porém, a sessão
+    pode estar inválida (a falha veio do próprio banco) — aí desfazemos a
+    transação morta e gravamos o log numa limpa, senão o registro se perderia
+    justamente quando ele é mais útil.
+    """
     duration = (utcnow() - start_time).total_seconds()
 
     log = LogExecucao(
@@ -363,4 +397,9 @@ async def _log_execution(
         horarios_atualizados=horarios,
     )
     db.add(log)
-    await db.commit()
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        db.add(log)
+        await db.commit()

@@ -100,9 +100,7 @@ async def sidebar_indicators(
     ).scalar() or 0
 
     erros_abertos = (
-        await db.execute(
-            select(func.count(ErroApp.id)).where(ErroApp.resolvido.is_(False))
-        )
+        await db.execute(select(func.count(ErroApp.id)).where(ErroApp.resolvido.is_(False)))
     ).scalar() or 0
 
     return JSONResponse(
