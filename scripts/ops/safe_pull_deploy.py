@@ -162,6 +162,24 @@ def restart_service(service: str) -> None:
     run_cmd(["systemctl", "is-active", service])
 
 
+def purgar_edge() -> str:
+    """Limpa o cache da Cloudflare para o deploy chegar em quem já usa o site.
+
+    Sem isto o edge continua servindo o HTML antigo — que aponta para a versão
+    anterior do CSS — por até 5 minutos após o restart. Nunca derruba o deploy:
+    o purge é otimização de propagação, não requisito de funcionamento.
+    """
+    try:
+        import asyncio
+
+        from app.utils.cloudflare import purgar_cache_cloudflare
+
+        asyncio.run(purgar_cache_cloudflare())
+        return "ok"
+    except Exception as exc:
+        return f"falhou: {exc}"
+
+
 def write_state(state_file: Path, payload: dict[str, Any], log_file: Path) -> None:
     """Persiste último estado e append de log operacional."""
     payload = {"timestamp": now_iso(), **payload}
@@ -300,6 +318,7 @@ def main() -> int:
         smoke_urls = build_smoke_urls(args.health_url)
         smoke_status = http_smoke(smoke_urls)
         db_counts = sqlite_integrity_check(db_path)
+        purge_status = purgar_edge()
 
         write_state(
             state_file,
@@ -311,6 +330,7 @@ def main() -> int:
                 "backup_path": str(backup_path),
                 "smoke_status": smoke_status,
                 "db_counts": db_counts,
+                "purge_edge": purge_status,
             },
             log_file,
         )
