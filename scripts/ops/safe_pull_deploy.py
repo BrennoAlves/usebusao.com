@@ -57,6 +57,45 @@ def run_cmd(cmd: list[str], *, cwd: Path | None = None) -> str:
     return (proc.stdout or "").strip()
 
 
+def resolver_uv() -> str:
+    """Acha o binário do uv.
+
+    Não basta confiar no PATH: o deploy roda por SSH não-interativo, que não
+    carrega o perfil do shell, e o uv fica em ``~/.local/bin`` — fora do PATH
+    mínimo. Sem resolver isso, o sync falharia com "uv: command not found".
+    """
+    achado = shutil.which("uv")
+    if achado:
+        return achado
+
+    for candidato in (
+        Path.home() / ".local" / "bin" / "uv",
+        Path.home() / ".cargo" / "bin" / "uv",
+        Path("/usr/local/bin/uv"),
+    ):
+        if candidato.is_file():
+            return str(candidato)
+
+    raise DeployError(
+        "uv não encontrado no PATH nem em ~/.local/bin, ~/.cargo/bin ou "
+        "/usr/local/bin. Sem ele o venv não acompanha o uv.lock."
+    )
+
+
+def sync_dependencias(repo_root: Path) -> None:
+    """Alinha o venv ao uv.lock que acabou de chegar no pull.
+
+    Este passo não existia, e o deploy passava verde com o venv na versão
+    anterior. Foi assim que uma atualização do pillow fechando CVEs não chegou em
+    produção: o uv.lock estava correto no repo e o servidor seguia com a versão
+    velha, sem nenhum sinal.
+
+    Roda antes do restart — senão o app sobe com o ambiente antigo — e antes do
+    alembic, porque a migration usa o alembic do próprio venv.
+    """
+    run_cmd([resolver_uv(), "sync", "--frozen"], cwd=repo_root)
+
+
 def detect_repo_root() -> Path:
     """Resolve raiz do repositório git corrente."""
     root = run_cmd(["git", "rev-parse", "--show-toplevel"])
@@ -311,6 +350,7 @@ def main() -> int:
             print("Dry-run: pull feito. Nenhuma alteração de serviço aplicada.")
             return 0
 
+        sync_dependencias(repo_root)
         run_cmd([".venv/bin/alembic", "upgrade", "head"], cwd=repo_root)
         restart_service(args.service)
         wait_for_health(args.health_url, timeout_seconds=args.health_timeout)
@@ -345,6 +385,11 @@ def main() -> int:
         if previous_sha and backup_path and backup_path.exists():
             try:
                 run_cmd(["git", "reset", "--hard", previous_sha], cwd=repo_root)
+                # O reset traz o uv.lock antigo de volta; sincronizar de novo
+                # devolve o venv ao estado anterior. Sem isto, um deploy que
+                # falhasse depois do sync deixaria código velho com dependência
+                # nova.
+                sync_dependencias(repo_root)
                 shutil.copy2(backup_path, db_path)
                 restart_service(args.service)
                 rollback_ok = True
