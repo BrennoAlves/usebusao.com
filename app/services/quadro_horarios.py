@@ -11,12 +11,18 @@ crua de horários nas visões que o site consome:
 
 Um "horário" de entrada é qualquer objeto com ``dia_semana``, ``hora`` e
 ``observacao`` (``Horario`` ou ``HorarioEspecial``); nada aqui toca o ORM.
+
+A única dependência externa é ``services.feriados``, consultado por
+``proximas_saidas`` para saber que em feriado vale a grade de domingo. É
+determinístico a partir da data — continua não havendo relógio implícito aqui.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 from datetime import time as dt_time
+
+from .feriados import dia_efetivo
 
 # Os três baldes de dia usados no site inteiro (grade pública, editor, XLSX).
 PERIODOS = ("uteis", "sabado", "domingo")
@@ -280,7 +286,10 @@ def proximas_saidas(horarios, agora: datetime) -> list[dict]:
         for horas in dias.values():
             horas.sort()
 
-    hoje = agora.weekday()
+    # Em feriado vale a grade de domingo — ver ``services.feriados``. O dia real
+    # continua valendo para o rótulo ("sáb", "amanhã"); só a busca na grade usa
+    # o dia efetivo.
+    hoje = dia_efetivo(agora.date())
     # Sentidos com saída hoje vêm primeiro; se nenhum tem, mostra os que existem.
     direcoes = sorted(d for d, dias in por_sentido.items() if dias.get(hoje))[:2]
     if not direcoes:
@@ -323,7 +332,10 @@ def proximas_saidas(horarios, agora: datetime) -> list[dict]:
 
         # Não há mais hoje: primeiro dia seguinte com saídas neste sentido.
         for d in range(1, 8):
-            alvo = (hoje + d) % 7
+            data_alvo = agora.date() + timedelta(days=d)
+            # A grade consultada é a do dia efetivo (feriado → domingo), mas o
+            # rótulo mostra o dia real: "ter" num feriado de terça, não "dom".
+            alvo = dia_efetivo(data_alvo)
             horas_alvo = dias.get(alvo)
             if not horas_alvo:
                 continue
@@ -336,7 +348,7 @@ def proximas_saidas(horarios, agora: datetime) -> list[dict]:
                     "anterior": anterior_str,
                     "anterior_minutos": anterior_min,
                     "depois": [h.strftime("%H:%M") for h in horas_alvo[1:3]],
-                    "dia_label": "amanhã" if d == 1 else DIAS_CURTO[alvo],
+                    "dia_label": "amanhã" if d == 1 else DIAS_CURTO[data_alvo.weekday()],
                 }
             )
             break
@@ -382,5 +394,13 @@ if __name__ == "__main__":
     _p2 = proximas_saidas([_h(2, "06:00", "A"), _h(3, "05:00", "A")], datetime(2026, 7, 22, 23, 0))
     assert _p2[0]["hora"] == "05:00" and _p2[0]["dia_label"] == "amanhã"
     assert _p2[0]["anterior"] == "06:00", "o último de hoje continua sendo mostrado"
+
+    # Feriado em dia útil usa a grade de domingo, não a de seg-sex.
+    # 7/9/2026 (Independência) cai numa segunda-feira.
+    _feriado = datetime(2026, 9, 7, 8, 0)
+    assert _feriado.weekday() == 0, "premissa: 7/9/2026 é segunda"
+    _pf = proximas_saidas([_h(0, "06:00", "A"), _h(6, "10:00", "A")], _feriado)
+    assert _pf[0]["hora"] == "10:00", f"deveria usar a grade de domingo, veio {_pf[0]['hora']}"
+    assert _pf[0]["dia_label"] is None, "ainda é hoje"
 
     print("quadro_horarios: OK")

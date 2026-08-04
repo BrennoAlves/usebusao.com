@@ -89,13 +89,21 @@ def should_ignore_user_agent(user_agent: str | None) -> bool:
     """
     Decide se um user-agent deve ser ignorado na contagem.
 
-    Mantém bloqueio para crawlers/bots clássicos, mas NÃO bloqueia
-    apps/webviews de usuários reais (ex.: WhatsApp/Telegram).
+    Bloqueia crawlers, scanners de internet e clientes HTTP de script, mas NÃO
+    bloqueia webview de app de mensagem — quem chega por um link do WhatsApp é
+    usuário real e tem que contar.
+
+    **Em aberto, de propósito:** o UA ``WhatsApp/2.23.20.0`` puro (sem
+    ``Mozilla/``) é o buscador de preview da Meta montando o card, não uma
+    pessoa — e é o ``ip_hash`` de maior volume do banco. Continua contando
+    porque a decisão de não filtrar app de mensagem é deliberada (há teste que
+    a trava); mudar isso altera a série histórica e é chamada do dono.
     """
     if not user_agent:
         return False
 
-    ua_lower = user_agent.lower()
+    ua_lower = user_agent.lower().strip()
+
     bots = (
         "bot",
         "spider",
@@ -103,6 +111,28 @@ def should_ignore_user_agent(user_agent: str | None) -> bool:
         "slurp",
         "mediapartners",
         "facebookexternalhit",
+        # Scanners de internet e ferramentas de varredura. Achados no banco de
+        # produção: CensysInspect aparecia como acesso legítimo e inflava as
+        # madrugadas.
+        "censys",
+        "zgrab",
+        "masscan",
+        "nuclei",
+        "expanse",
+        "internetmeasurement",
+        "paloaltonetworks",
+        "netsystemsresearch",
+        "scanner",
+        # Clientes HTTP de script — nenhum é navegador de pessoa.
+        "python-requests",
+        "python-httpx",
+        "go-http-client",
+        "curl/",
+        "wget/",
+        "libwww-perl",
+        "okhttp",
+        "axios/",
+        "headlesschrome",
     )
     return any(bot in ua_lower for bot in bots)
 

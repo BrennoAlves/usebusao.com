@@ -5,6 +5,7 @@
 {% block meta_description %}Confira o horário de ônibus da linha {{ rota.numero }} - {{ rota.nome }} ({{ empresa.nome }}). Itinerário completo, paradas, ida e volta em São João del Rei e região. Atualizado!{% endblock %}
 {% block og_title %}Horário Rota {{ rota.numero }} - {{ rota.nome }} | usebusao.com{% endblock %}
 {% block og_description %}Veja os horários atualizados da linha {{ rota.numero }} {{ rota.nome }} ({{ empresa.nome }}). Dias úteis, sábados e domingos.{% endblock %}
+{% block og_image %}/og/rota/{{ rota.slug }}.png{% endblock %}
 
 {% block extra_head %}
 {% for obj in (structured_data or []) %}
@@ -20,6 +21,7 @@
 
 {# Atributos do botão de favoritar (repetidos no header mobile e desktop) #}
 {% set fav_attrs %}data-rota-id="{{ rota.id }}" data-rota-slug="{{ rota.slug }}" data-rota-numero="{{ rota.numero }}" data-rota-nome="{{ rota.nome }}" data-rota-origem="{{ rota.origem or '' }}" data-empresa-slug="{{ empresa.slug }}" data-empresa-nome="{{ empresa.nome }}"{% endset %}
+{% set share_attrs %}data-share-titulo="Linha {{ rota.numero }} - {{ rota.nome }}" data-share-texto="Horários da linha {{ rota.numero }} ({{ empresa.nome }}) no usebusão"{% endset %}
 
 {% block navbar %}
 <!-- Header contextual (mobile/tablet) -->
@@ -30,6 +32,7 @@
         <div class="d-none d-md-block flex-grow-1 position-relative">{{ ui.search_box(button=false) }}</div>
         <span class="ms-auto d-flex gap-2">
             <button class="ctx-icon-btn ctx-icon-btn--yellow brutal-press js-fav-btn" {{ fav_attrs }} aria-label="Favoritar"><i class="bi bi-star js-fav-icon"></i></button>
+            <button class="ctx-icon-btn brutal-press js-share-btn" {{ share_attrs }} aria-label="Compartilhar"><i class="bi bi-share-fill"></i></button>
             <button class="ctx-icon-btn ctx-icon-btn--report brutal-press" data-bs-toggle="modal" data-bs-target="#reportModal" aria-label="Reportar erro"><i class="bi bi-flag-fill"></i></button>
         </span>
     </div>
@@ -64,6 +67,9 @@
     <div class="d-none d-lg-flex gap-2">
         <button class="btn btn-brutal-yellow js-fav-btn" {{ fav_attrs }}>
             <i class="bi bi-star js-fav-icon"></i> <span class="js-fav-text">Favoritar</span>
+        </button>
+        <button class="btn btn-brutal-outline js-share-btn" {{ share_attrs }}>
+            <i class="bi bi-share-fill"></i> <span class="js-share-text">Compartilhar</span>
         </button>
         <button class="btn btn-brutal-outline" data-bs-toggle="modal" data-bs-target="#reportModal" style="color: var(--brutal-danger);">
             <i class="bi bi-flag-fill"></i> Reportar
@@ -100,6 +106,39 @@
 <div class="direcao-tabs mb-3 d-md-none" role="tablist">
     <button class="direcao-tab active js-dir-tab" data-dir="dir1"><span class="direcao-tab-dest">← Saída {{ nome_dir1 }}</span></button>
     <button class="direcao-tab js-dir-tab" data-dir="dir2"><span class="direcao-tab-dest">Saída {{ nome_dir2 }} →</span></button>
+</div>
+{% endif %}
+
+{% if mudancas_recentes %}
+<div class="rota-obs-box mb-3" style="background: #FFE3EE;">
+    <div class="fw-bold" style="font-family: var(--font-display); font-size: 0.95rem;">
+        <i class="bi bi-arrow-repeat me-1"></i>Mudou recentemente
+    </div>
+    <ul class="mb-0 mt-1 ps-3 small fw-bold" style="color: var(--brutal-gray-500);">
+        {% for m in mudancas_recentes %}
+        <li>{{ m.data.strftime('%d/%m') }} — {{ m.texto }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if corredor_slug and rota.origem and rota.destino %}
+<a href="/corredor/{{ corredor_slug }}" class="rota-obs-box mb-3 d-block brutal-press"
+   style="background: #EAE3FF; text-decoration: none; color: inherit;">
+    <div class="small fw-bold">
+        <i class="bi bi-arrow-left-right me-1"></i>
+        Ver <strong>todas as linhas</strong> entre {{ rota.origem }} e {{ rota.destino }}, de todas as viações
+        <i class="bi bi-chevron-right ms-1"></i>
+    </div>
+</a>
+{% endif %}
+
+{% if feriado_hoje %}
+<div class="rota-obs-box mb-3" style="background: #FFF4CC;">
+    <div class="small fw-bold">
+        <i class="bi bi-calendar-event-fill me-1"></i>
+        Hoje é feriado ({{ feriado_hoje }}) — vale a grade de <strong>domingo/feriado</strong>.
+    </div>
 </div>
 {% endif %}
 
@@ -304,6 +343,11 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         ligarBotoesFavoritar();
+        // Guarda proposital: este handler monta a grade de horários logo abaixo.
+        // Se o navegador servir um app.js antigo do cache (o service worker faz
+        // stale-while-revalidate), uma função nova ausente lançaria aqui e a
+        // grade inteira sumiria da página. Compartilhar é acessório; a grade não.
+        if (typeof ligarBotoesCompartilhar === 'function') ligarBotoesCompartilhar();
 
         // Registra acesso para "sua linha de sempre".
         // Sob prerender (Speculation Rules), adia até a ativação real da página —

@@ -8,6 +8,7 @@ detalhes de empresa, detalhes de rota com tabela de horários, e listagem geral.
 import itertools
 import re
 import time
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -21,8 +22,17 @@ from app.utils.timeutils import agora_sp, utcnow
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Empresa, EventoEspecial, HorarioEspecial, Rota, VotoDesign
+from ..models import (
+    Empresa,
+    EventoEspecial,
+    Horario,
+    HorarioEspecial,
+    MudancaHorario,
+    Rota,
+    VotoDesign,
+)
 from ..services.conteudo_rota import gerar_conteudo_rota
+from ..services.corredores import agrupar_corredores, montar_corredor, slug_do_corredor
 from ..services.envio_publico import (
     PoliticaEnvio,
     avaliar_envio,
@@ -35,12 +45,15 @@ from ..services.envio_publico import (
     somente_digitos,
 )
 from ..services.estatisticas import get_rotas_populares, registrar_acesso
+from ..services.feriados import dia_efetivo, nome_feriado
+from ..services.mudancas import resumir
 from ..services.quadro_horarios import (
     PERIODOS,
     montar_quadro,
     montar_quadro_evento,
     periodo_do_dia,
 )
+from ..utils.cores import cor_linha
 from ..utils.estatico import estatico_existe, filtrar_estaticos
 from ..utils.notificacoes import notificar_cc
 
@@ -166,19 +179,6 @@ templates.env.globals["cache_v"] = str(int(time.time()))
 templates.env.globals["turnstile_site_key"] = get_settings().turnstile_site_key
 
 
-# Paleta dos badges de número de linha — cores fortes com texto branco (contraste AA),
-# atribuídas por linha (hash estável do número), alternando. Sem marrom.
-LINE_COLORS = ["#D6336C", "#6A4BD1", "#00805B", "#1971C2", "#E03131", "#0B7285"]
-
-
-def cor_linha(numero: str | None) -> str:
-    """Retorna uma cor estável para o badge da linha a partir do número."""
-    if not numero:
-        return LINE_COLORS[0]
-    idx = sum(ord(c) for c in str(numero)) % len(LINE_COLORS)
-    return LINE_COLORS[idx]
-
-
 templates.env.globals["cor_linha"] = cor_linha
 templates.env.globals["estatico_existe"] = estatico_existe
 templates.env.globals["filtrar_estaticos"] = filtrar_estaticos
@@ -233,7 +233,6 @@ async def home(
 
     # Eventos especiais ativos para destaque na home
     from datetime import date as date_cls
-    from datetime import timedelta
 
     hoje = date_cls.today()
     amanha = hoje + timedelta(days=1)
@@ -350,7 +349,15 @@ async def empresa_page(request: Request, slug: str, db: AsyncSession = Depends(g
 
 
 @router.get("/rota/{rota_slug}", response_class=HTMLResponse)
-async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends(get_db)):
+async def rota_page(
+    request: Request,
+    rota_slug: str,
+    db: AsyncSession = Depends(get_db),
+    source: str | None = Query(None),
+    origem: str | None = Query(None),
+    ref: str | None = Query(None),
+    utm_source: str | None = Query(None),
+):
     """Route details page with schedules."""
     # Try to find by slug first
     query = (
@@ -375,10 +382,13 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
     if not rota:
         raise HTTPException(status_code=404, detail="Rota não encontrada")
 
-    # Register access for statistics
+    # Register access for statistics. A origem vem do ?ref= que o botão de
+    # compartilhar coloca no link — sem ler isso aqui, todo acesso vindo de um
+    # link colado no WhatsApp continuaria caindo em "direto/orgânico".
     client_ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")
-    await registrar_acesso(db, rota.id, client_ip, user_agent)
+    tracking_source = source or origem or ref or utm_source
+    await registrar_acesso(db, rota.id, client_ip, user_agent, origem=tracking_source)
 
     # Group schedules by direction and period (new structure)
     horarios_tabela = montar_quadro(rota, rota.horarios)
@@ -418,6 +428,24 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             rel_result = await db.execute(rel_query)
             rotas_relacionadas = rel_result.scalars().all()
 
+    # Mudanças recentes: o scraping detecta todo dia e até aqui isso morria no
+    # admin — quem pega o ônibus descobria perdendo ele.
+    mudancas_recentes = resumir(
+        (
+            await db.execute(
+                select(MudancaHorario)
+                .where(
+                    MudancaHorario.rota_id == rota.id,
+                    MudancaHorario.data >= utcnow() - timedelta(days=60),
+                )
+                .order_by(MudancaHorario.data.desc())
+                .limit(20)
+            )
+        )
+        .scalars()
+        .all()
+    )
+
     observacoes_lista = _parse_observacoes(rota.observacoes)
     legendas = _build_legendas(observacoes_lista, horarios_tabela)
 
@@ -427,7 +455,6 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
 
     # Verificar evento especial ativo para esta rota
     from datetime import date as date_cls
-    from datetime import timedelta
 
     hoje = date_cls.today()
     amanha = hoje + timedelta(days=1)
@@ -463,7 +490,11 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
         )
 
     # Tipo do dia atual (fuso de São Paulo) para o seletor de dia abrir no dia certo.
-    dia_tipo_hoje = periodo_do_dia(agora_sp().weekday())
+    # Em feriado vale a grade de domingo, e a página diz o porquê — sem o aviso,
+    # o usuário vê a aba "Dom/Fer" aberta numa terça e acha que é bug.
+    hoje_sp = agora_sp().date()
+    dia_tipo_hoje = periodo_do_dia(dia_efetivo(hoje_sp))
+    feriado_hoje = nome_feriado(hoje_sp)
 
     return templates.TemplateResponse(
         request,
@@ -482,9 +513,91 @@ async def rota_page(request: Request, rota_slug: str, db: AsyncSession = Depends
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
             "dia_tipo_hoje": dia_tipo_hoje,
+            "feriado_hoje": feriado_hoje,
+            "corredor_slug": slug_do_corredor(rota.origem, rota.destino),
+            "mudancas_recentes": mudancas_recentes,
             "conteudo_rota": conteudo_rota,
             "structured_data": structured_data,
             "page_title": f"Rota {rota.numero} - {rota.nome} - usebusao.com",
+        },
+    )
+
+
+async def _carregar_corredores(db: AsyncSession) -> dict:
+    """Todos os corredores a partir das rotas ativas (com empresa carregada)."""
+    rotas = (
+        (
+            await db.execute(
+                select(Rota).options(selectinload(Rota.empresa)).where(Rota.ativa == True)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return agrupar_corredores(rotas)
+
+
+@router.get("/corredores", response_class=HTMLResponse)
+async def corredores_index(request: Request, db: AsyncSession = Depends(get_db)):
+    """Índice dos trechos: 'de onde para onde', em vez de 'qual linha'."""
+    corredores = await _carregar_corredores(db)
+    lista = sorted(corredores.values(), key=lambda c: (-len(c.rotas), c.ponta_a))
+    return templates.TemplateResponse(
+        request,
+        "corredores.html",
+        {
+            "request": request,
+            "corredores": lista,
+            "page_title": "Trechos de ônibus — São João del-Rei e região",
+        },
+    )
+
+
+@router.get("/corredor/{slug}", response_class=HTMLResponse)
+async def corredor_page(
+    request: Request,
+    slug: str,
+    db: AsyncSession = Depends(get_db),
+    source: str | None = Query(None),
+    origem: str | None = Query(None),
+    ref: str | None = Query(None),
+    utm_source: str | None = Query(None),
+):
+    """Um trecho, todas as linhas e viações que o servem, nos dois sentidos."""
+    corredores = await _carregar_corredores(db)
+    corredor = corredores.get(slug)
+    if not corredor:
+        raise HTTPException(status_code=404, detail="Trecho não encontrado")
+
+    client_ip = request.client.host if request.client else None
+    tracking_source = source or origem or ref or utm_source
+    await registrar_acesso(
+        db,
+        rota_id=None,
+        ip=client_ip,
+        user_agent=request.headers.get("user-agent"),
+        origem=tracking_source,
+    )
+
+    ids = [r.id for r in corredor.rotas]
+    horarios = (await db.execute(select(Horario).where(Horario.rota_id.in_(ids)))).scalars().all()
+    por_rota: dict[int, list] = {}
+    for h in horarios:
+        por_rota.setdefault(h.rota_id, []).append(h)
+
+    agora = agora_sp().replace(tzinfo=None)
+    quadro = montar_corredor(corredor, por_rota, agora)
+    feriado = nome_feriado(agora.date())
+
+    return templates.TemplateResponse(
+        request,
+        "corredor.html",
+        {
+            "request": request,
+            "corredor": corredor,
+            "quadro": quadro,
+            "feriado_hoje": feriado,
+            "page_title": f"Ônibus {corredor.ponta_a} para {corredor.ponta_b} — horários",
         },
     )
 

@@ -1,7 +1,7 @@
 // Subir esta versão a cada mudança visual que precise chegar em quem já usa o
 // site: o `activate` abaixo apaga todo cache com nome diferente, então o
 // dispositivo descarta os assets antigos na próxima visita.
-const CACHE_NAME = 'usebusao-v4';
+const CACHE_NAME = 'usebusao-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/static/css/bootstrap.min.css',
@@ -35,6 +35,25 @@ self.addEventListener('activate', (event) => {
     })
   );
   self.clients.claim();
+});
+
+// Guardar a página de uma linha favoritada, para ela abrir no ponto sem sinal.
+//
+// Antes disso, favoritar não baixava nada: quem favoritava sem nunca abrir a
+// linha caía no fallback da home quando ficava offline — justamente parado no
+// ponto, que é onde a rede da região falha. A grade inteira vem renderizada no
+// HTML pelo servidor, então guardar a página basta; não precisa de API.
+self.addEventListener('message', (event) => {
+  const dados = event.data || {};
+  if (dados.tipo !== 'guardar-rota' || !dados.url) return;
+
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      // Ignora falha de propósito: sem rede na hora de favoritar, o favorito
+      // continua valendo e a página é guardada na próxima visita.
+      cache.add(new Request(dados.url, { cache: 'reload' })).catch(() => {})
+    )
+  );
 });
 
 // Verifica se a requisição é de uma página HTML (navegação)

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_partials.html" as ui %}
+
+{% block title %}Trechos de ônibus — São João del-Rei e região | USEBUSAO.COM{% endblock %}
+{% block meta_description %}De onde para onde: todos os trechos servidos por ônibus na região de São João del-Rei, com as linhas de todas as viações reunidas por trajeto.{% endblock %}
+{% block og_title %}Trechos de ônibus da região | usebusao.com{% endblock %}
+{% block og_description %}Escolha de onde você sai e para onde vai. Reunimos as linhas de todas as viações por trajeto.{% endblock %}
+
+{% block navbar %}
+<header class="rota-ctx-bar">
+    <div class="container rota-ctx-header">
+        <a href="/" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <span class="ctx-title d-md-none">Trechos</span>
+        <div class="d-none d-md-block flex-grow-1 position-relative">{{ ui.search_box(button=false) }}</div>
+    </div>
+</header>
+<div class="rota-desktop-nav">{{ super() }}</div>
+{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb-container d-none d-lg-block">
+    <div class="container">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Trechos</li>
+        </ol>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="mb-1" style="font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; letter-spacing: -1px;">
+        DE ONDE PARA ONDE
+    </h1>
+    <p class="fw-bold mb-0" style="color: var(--brutal-gray-500);">
+        Quando o trecho é servido por mais de uma viação, aqui elas aparecem juntas —
+        na página da linha, cada uma aparece sozinha.
+    </p>
+</div>
+
+<div class="d-flex flex-column gap-2">
+    {% for c in corredores %}
+    <a href="/corredor/{{ c.slug }}" class="linha-row linha-row--popular brutal-press"
+       data-filtro-texto="{{ (c.ponta_a ~ ' ' ~ c.ponta_b)|lower }}">
+        <div class="flex-grow-1" style="min-width: 0;">
+            <div class="fw-bold text-truncate">{{ c.ponta_a }} ↔ {{ c.ponta_b }}</div>
+            <div class="small" style="color: var(--brutal-gray-500);">
+                {{ c.rotas|length }} linha{{ 's' if c.rotas|length != 1 }} ·
+                {{ c.rotas | map(attribute='empresa.nome') | unique | join(', ') }}
+            </div>
+        </div>
+        <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
+    </a>
+    {% endfor %}
+</div>
+{% endblock %}
