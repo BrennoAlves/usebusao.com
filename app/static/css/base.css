@@ -1433,6 +1433,10 @@ button.linha-row { width: 100%; }
     text-transform: uppercase;
 }
 @media (min-width: 768px) { .painel-header-v2 { display: flex; } }
+/* A página de corredor não tem as pill tabs de sentido — os dois painéis
+   aparecem juntos, então o cabeçalho é a ÚNICA coisa que diz qual é qual e
+   precisa existir também no mobile. */
+.painel-header-v2--sempre { display: flex; }
 .painel-header-v2--dir1 { background: var(--brutal-pink); color: #fff; }
 .painel-header-v2--dir2 { background: var(--brutal-yellow); color: var(--brutal-black); }
 .painel-prox-pill {

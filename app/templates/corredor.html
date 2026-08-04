@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% import "_partials.html" as ui %}
+
+{% set titulo_curto = corredor.ponta_a ~ " → " ~ corredor.ponta_b %}
+{% set empresas = corredor.rotas | map(attribute='empresa.nome') | unique | list %}
+
+{% block title %}Ônibus de {{ corredor.ponta_a }} para {{ corredor.ponta_b }} — horários | USEBUSAO.COM{% endblock %}
+{% block meta_description %}Horários de ônibus entre {{ corredor.ponta_a }} e {{ corredor.ponta_b }}, nos dois sentidos, com as linhas de {{ empresas | join(', ') }} num quadro só. Atualizado todo dia.{% endblock %}
+{% block og_title %}Ônibus {{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }} | usebusao.com{% endblock %}
+{% block og_description %}Todas as linhas que ligam {{ corredor.ponta_a }} a {{ corredor.ponta_b }}, de todas as viações, com os horários de hoje.{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question",
+     "name": "Como ir de " ~ corredor.ponta_a ~ " para " ~ corredor.ponta_b ~ " de ônibus?",
+     "acceptedAnswer": {"@type": "Answer", "text":
+        "O trecho é servido por " ~ corredor.rotas|length ~ " linha(s) de " ~ empresas|length ~ " viação(ões): " ~ empresas|join(', ') ~ ". Os horários dos dois sentidos estão nesta página, atualizados diariamente."}},
+    {"@type": "Question",
+     "name": "Quais viações fazem " ~ corredor.ponta_a ~ " x " ~ corredor.ponta_b ~ "?",
+     "acceptedAnswer": {"@type": "Answer", "text": empresas|join(', ')}}
+  ]
+} | tojson }}</script>
+{% endblock %}
+
+{% block navbar %}
+<header class="rota-ctx-bar">
+    <div class="container rota-ctx-header">
+        <a href="/corredores" class="ctx-icon-btn brutal-press" aria-label="Voltar"><i class="bi bi-arrow-left"></i></a>
+        <span class="ctx-title d-md-none">{{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }}</span>
+        <div class="d-none d-md-block flex-grow-1 position-relative">{{ ui.search_box(button=false) }}</div>
+        <span class="ms-auto d-flex gap-2">
+            <button class="ctx-icon-btn brutal-press js-share-btn"
+                    data-share-titulo="Ônibus {{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }}"
+                    data-share-texto="Horários dos dois sentidos no usebusão"
+                    aria-label="Compartilhar"><i class="bi bi-share-fill"></i></button>
+        </span>
+    </div>
+</header>
+<div class="rota-desktop-nav">{{ super() }}</div>
+{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb-container d-none d-lg-block">
+    <div class="container">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a href="/">Início</a></li>
+            <li class="breadcrumb-item"><a href="/corredores">Trechos</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }}</li>
+        </ol>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h1 class="mb-1" style="font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; letter-spacing: -1px;">
+        {{ corredor.ponta_a }} <i class="bi bi-arrow-left-right mx-1" style="font-size: 1.1rem;"></i> {{ corredor.ponta_b }}
+    </h1>
+    <div class="small fw-bold" style="color: var(--brutal-gray-500);">
+        {{ corredor.rotas|length }} linha{{ 's' if corredor.rotas|length != 1 }} ·
+        {{ empresas | join(' · ') }}
+    </div>
+</div>
+
+{% if feriado_hoje %}
+<div class="rota-obs-box mb-3" style="background: #FFF4CC;">
+    <div class="small fw-bold">
+        <i class="bi bi-calendar-event-fill me-1"></i>
+        Hoje é feriado ({{ feriado_hoje }}) — vale a grade de <strong>domingo/feriado</strong>.
+    </div>
+</div>
+{% endif %}
+
+{% macro painel(saidas, de, para, header_cls, icone) %}
+<div class="painel-direcao-v2">
+    <div class="painel-header-v2 painel-header-v2--sempre {{ header_cls }}">
+        <span><i class="bi bi-{{ icone }} me-2"></i>{{ de }} → {{ para }}</span>
+    </div>
+    {% if saidas %}
+    <div class="chips-grid">
+        {% for s in saidas %}
+        <span class="chip-horario {{ 'chip-horario--jasaiu' if s.passou }}"
+              title="Linha {{ s.rota_numero }} · {{ s.empresa }}">
+            {{ s.hora }}
+            <sup class="chip-nota" style="opacity:.75;">{{ s.rota_numero }}</sup>
+        </span>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-3 small fw-bold" style="color: var(--brutal-gray-500);">
+        Sem saídas cadastradas para hoje neste sentido.
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+<h2 class="section-label section-label--yellow mb-3">Saídas de hoje</h2>
+<div class="sentidos-grid mb-2">
+    {{ painel(quadro.ab, corredor.ponta_a, corredor.ponta_b, 'painel-header-v2--dir1', 'geo-alt-fill') }}
+    {{ painel(quadro.ba, corredor.ponta_b, corredor.ponta_a, 'painel-header-v2--dir2', 'geo-alt') }}
+</div>
+<p class="small fw-bold mb-4" style="color: var(--brutal-gray-500);">
+    O número em cima de cada horário é a linha que faz aquela saída. Horário apagado já passou.
+</p>
+
+<h2 class="section-label mb-3">Linhas deste trecho</h2>
+<div class="d-flex flex-column gap-2 mb-4">
+    {% for rota in corredor.rotas | sort(attribute='numero') %}
+    {% call ui.linha_row(rota, sub=rota.empresa.nome if rota.empresa else none) %}
+        <i class="bi bi-chevron-right" style="color: var(--brutal-gray-500);"></i>
+    {% endcall %}
+    {% endfor %}
+</div>
+
+<section class="mb-4">
+    <div class="brutal-box p-4">
+        <div style="font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; margin-bottom: 8px;">
+            <i class="bi bi-info-circle-fill me-2" style="color: var(--brutal-purple);"></i>Sobre este trecho
+        </div>
+        <p class="mb-0 fw-bold" style="color: var(--brutal-gray-500);">
+            O trecho entre {{ corredor.ponta_a }} e {{ corredor.ponta_b }} é atendido por
+            {{ corredor.rotas|length }} linha{{ 's' if corredor.rotas|length != 1 }}
+            {% if empresas|length > 1 %}de viações diferentes ({{ empresas|join(', ') }}){% else %}da {{ empresas[0] }}{% endif %}.
+            Esta página junta os horários de todas elas nos dois sentidos — nas páginas de cada
+            linha você vê a grade completa de dias úteis, sábado e domingo.
+        </p>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof ligarBotoesCompartilhar === 'function') ligarBotoesCompartilhar();
+    });
+</script>
+{% endblock %}

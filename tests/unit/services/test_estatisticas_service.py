@@ -243,3 +243,27 @@ async def test_get_reincidencia_visitantes_via_histograma_sql(db_session, monkey
     assert stats["d2"]["visitantes"] == 1  # só A tem >= 2 dias
     assert stats["d2"]["taxa"] == 50.0
     assert stats["d7"]["visitantes"] == 0
+
+
+def test_should_ignore_user_agent_bloqueia_scanners_e_ferramentas():
+    """Achados no banco de produção: passavam como acesso de gente."""
+    assert (
+        should_ignore_user_agent("Mozilla/5.0 (compatible; CensysInspect/1.1; +https://a.b)")
+        is True
+    )
+    assert should_ignore_user_agent("python-requests/2.31.0") is True
+    assert should_ignore_user_agent("curl/8.4.0") is True
+    assert should_ignore_user_agent("Go-http-client/1.1") is True
+    assert should_ignore_user_agent("Mozilla/5.0 HeadlessChrome/120.0.0.0") is True
+
+
+def test_should_ignore_user_agent_nao_pega_navegador_de_verdade():
+    """Regressão: nenhum termo novo pode casar com UA de celular real."""
+    reais = [
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15",
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
+    ]
+    for ua in reais:
+        assert should_ignore_user_agent(ua) is False, ua

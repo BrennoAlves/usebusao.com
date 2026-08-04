@@ -124,6 +124,16 @@ function favRemover(id) {
     favSalvar(favGetAll().filter(f => f.id !== id));
 }
 
+// Pede ao service worker para guardar a página da linha. Favoritar sem isso
+// não deixava nada disponível offline: a pessoa favoritava em casa e no ponto,
+// sem sinal, caía na home em vez da linha.
+function guardarRotaOffline(slug) {
+    if (!slug || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    try {
+        navigator.serviceWorker.controller.postMessage({ tipo: 'guardar-rota', url: `/rota/${slug}` });
+    } catch (e) {}
+}
+
 function favToggle(rota) {
     const favoritos = favGetAll();
     if (favoritos.some(f => f.id === rota.id)) {
@@ -131,6 +141,7 @@ function favToggle(rota) {
         return false;
     }
     favSalvar(favoritos.concat([rota]));
+    guardarRotaOffline(rota.slug);
     return true;
 }
 
@@ -169,6 +180,42 @@ function ligarBotoesFavoritar() {
 
     pintar(favTem(rota.id), false);
     btns.forEach(btn => btn.addEventListener('click', () => pintar(favToggle(rota), true)));
+}
+
+// Botões .js-share-btn: abrem o menu nativo do sistema (WhatsApp, etc). O link
+// vai com ?ref=share porque essa é a única forma de o painel saber que alguém
+// chegou por compartilhamento — sem isso, tudo cai em "direto/orgânico".
+// Onde não há Web Share API (desktop, na maioria), copia o link.
+function ligarBotoesCompartilhar() {
+    const btns = Array.from(document.querySelectorAll('.js-share-btn'));
+    if (btns.length === 0) return;
+
+    const url = location.origin + location.pathname + '?ref=share';
+
+    function avisar(btn, texto) {
+        const alvo = btn.querySelector('.js-share-text');
+        if (!alvo) return;
+        const antes = alvo.textContent;
+        alvo.textContent = texto;
+        setTimeout(() => { alvo.textContent = antes; }, 1800);
+    }
+
+    btns.forEach(btn => btn.addEventListener('click', async () => {
+        const dados = { title: btn.dataset.shareTitulo || document.title, url: url };
+        if (btn.dataset.shareTexto) dados.text = btn.dataset.shareTexto;
+
+        if (navigator.share) {
+            // Cancelar o menu rejeita a promise (AbortError) — não é erro nosso.
+            try { await navigator.share(dados); } catch (e) {}
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            avisar(btn, 'Link copiado!');
+        } catch (e) {
+            avisar(btn, 'Copie da barra de endereço');
+        }
+    }));
 }
 
 async function buscarProximos(rotaId) {
@@ -585,6 +632,66 @@ document.querySelectorAll('#voto-banner-botoes .voto-btn').forEach(btn => {
         setTimeout(collapseBannerVoto, 1800);
     });
 });
+
+// ------------------------------------------------------- instalar na tela inicial
+//
+// Nunca na primeira visita: quem chegou de uma busca do Google ainda não sabe
+// se o site serve para alguma coisa, e um convite nesse momento é só ruído —
+// pior, no iOS o convite de notificação depois depende de a pessoa ter
+// instalado, então queimar a boa vontade aqui custa caro adiante.
+const VISITAS_KEY = 'usebusao_visitas';
+const INSTALL_DISPENSADO_KEY = 'usebusao_install_dispensado';
+const VISITAS_MINIMAS = 2;
+
+function contarVisita() {
+    try {
+        const n = parseInt(localStorage.getItem(VISITAS_KEY) || '0', 10) + 1;
+        localStorage.setItem(VISITAS_KEY, String(n));
+        return n;
+    } catch (e) { return 0; }
+}
+
+function jaInstalado() {
+    return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+
+function ehIOS() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+(function convidarParaInstalar() {
+    const visitas = contarVisita();
+    if (jaInstalado()) return;
+    try { if (localStorage.getItem(INSTALL_DISPENSADO_KEY)) return; } catch (e) {}
+
+    let prompt = null;
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; mostrar(); });
+    // iOS não dispara beforeinstallprompt: lá o caminho é manual, pelo menu
+    // Compartilhar do Safari, então o convite vira instrução.
+    if (ehIOS()) document.addEventListener('DOMContentLoaded', mostrar);
+
+    function mostrar() {
+        if (visitas < VISITAS_MINIMAS) return;
+        const faixa = document.getElementById('install-banner');
+        if (!faixa || faixa.dataset.aberto) return;
+        faixa.dataset.aberto = '1';
+        faixa.querySelector('.js-install-dica').style.display = prompt ? 'none' : 'block';
+        faixa.querySelector('.js-install-acao').style.display = prompt ? 'inline-flex' : 'none';
+        faixa.style.display = 'block';
+
+        faixa.querySelector('.js-install-acao').addEventListener('click', async () => {
+            if (!prompt) return;
+            prompt.prompt();
+            await prompt.userChoice;
+            prompt = null;
+            faixa.style.display = 'none';
+        });
+        faixa.querySelector('.js-install-nao').addEventListener('click', () => {
+            try { localStorage.setItem(INSTALL_DISPENSADO_KEY, '1'); } catch (e) {}
+            faixa.style.display = 'none';
+        });
+    }
+})();
 
 // Não depende do DOM (só localStorage + cookie) e precisa rodar ANTES de
 // qualquer render de favoritos — por isso é síncrono, não em DOMContentLoaded.

@@ -42,7 +42,9 @@
     <meta property="og:url" content="https://usebusao.com{{ clean_path }}">
     <meta property="og:title" content="{% block og_title %}{{ page_title | default('usebusao.com - O Melhor App de Horários de Ônibus') }}{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Encontre horários de ônibus, rotas e itinerários atualizados de São João del Rei e região. Simples, rápido e gratuito.{% endblock %}">
-    <meta property="og:image" content="https://usebusao.com/static/img/og-image.png">
+    {# Páginas de linha e de corredor sobrescrevem com um card gerado (ver
+       services/og_image.py); o resto do site usa a imagem institucional. #}
+    <meta property="og:image" content="https://usebusao.com{% block og_image %}/static/img/og-image.png{% endblock %}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
 
@@ -51,7 +53,7 @@
     <meta property="twitter:url" content="https://usebusao.com{{ clean_path }}">
     <meta property="twitter:title" content="{% block twitter_title %}{{ page_title | default('usebusao.com - Horários de Ônibus') }}{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Consulte horários de ônibus atualizados, rotas e itinerários.{% endblock %}">
-    <meta property="twitter:image" content="https://usebusao.com/static/img/og-image.png">
+    <meta property="twitter:image" content="https://usebusao.com{{ self.og_image() }}">
 
     <meta name="application-name" content="usebusao.com">
     <meta name="apple-mobile-web-app-title" content="usebusao.com">
@@ -190,6 +192,30 @@
     </nav>
     {% endblock %}
 
+
+    {# Convite para instalar na tela inicial. Só aparece a partir da 2ª visita,
+       controlado em static/js/app.js — na primeira a pessoa ainda nem sabe se o
+       site serve pra ela. No iOS não existe prompt do navegador, então o texto
+       vira instrução do menu Compartilhar. #}
+    <div id="install-banner" style="display: none;">
+        <div class="launch-banner">
+            <div class="container">
+                <div class="launch-banner-inner">
+                    <span class="launch-banner-icon"><i class="bi bi-phone-fill"></i></span>
+                    <span class="launch-banner-text">
+                        Deixe o usebusão <strong>na tela inicial</strong> e abra sem procurar.
+                        <span class="js-install-dica" style="display: none;">
+                            Toque em <i class="bi bi-box-arrow-up"></i> e depois em "Adicionar à Tela de Início".
+                        </span>
+                    </span>
+                    <div class="voto-banner-acoes">
+                        <button type="button" class="voto-btn voto-sim js-install-acao" style="display: none;">Adicionar</button>
+                    </div>
+                    <button type="button" class="launch-banner-close js-install-nao" aria-label="Agora não"><i class="bi bi-x-lg"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Faixa superior: votação do redesign novo (gostou / não gostou) -->
     <div id="banner-voto" class="d-none">

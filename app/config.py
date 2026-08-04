@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     # Estado persistido (sessões admin + rate-limits) — SQLite dedicado
     state_db_path: str = "usebusao_state.db"
 
+    # Feriados municipais. Os nacionais são calculados em services/feriados.py;
+    # os municipais mudam de cidade para cidade e por isso ficam em configuração,
+    # nunca no código. Em feriado o site mostra a grade de domingo.
+    # Formato: ["2026-06-24", "2026-12-08=Padroeira"] — o nome é opcional.
+    feriados_extra: list[str] = []
+
     # Privacy
     ip_hash_salt: str = ""
 
