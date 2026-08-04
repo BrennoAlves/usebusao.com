@@ -75,26 +75,43 @@ def _nacionais(ano: int) -> dict[date, str]:
 
 
 @lru_cache(maxsize=1)
-def _extras() -> dict[date, str]:
+def _extras() -> tuple[dict[date, str], dict[tuple[int, int], str]]:
     """Feriados municipais vindos do ``.env`` (``FERIADOS_EXTRA``).
 
-    Formato de cada item: ``AAAA-MM-DD`` ou ``AAAA-MM-DD=Nome do feriado``.
-    Data inválida é ignorada em silêncio — configuração torta não pode
+    Dois formatos, ambos com nome opcional depois de ``=``:
+
+    * ``MM-DD`` — data fixa que **repete todo ano** (``06-14=Nhá Chica``). É o
+      caso da maioria dos feriados municipais, e evita ter que reconfigurar a
+      lista em janeiro de cada ano.
+    * ``AAAA-MM-DD`` — data única, para o ano indicado só.
+
+    Entrada inválida é ignorada em silêncio: configuração torta não pode
     derrubar o site.
     """
-    fora: dict[date, str] = {}
+    unicos: dict[date, str] = {}
+    anuais: dict[tuple[int, int], str] = {}
     for item in get_settings().feriados_extra:
         texto, _, nome = item.partition("=")
+        texto = texto.strip()
+        rotulo = nome.strip() or "Feriado municipal"
+        partes = texto.split("-")
         try:
-            fora[date.fromisoformat(texto.strip())] = nome.strip() or "Feriado municipal"
+            if len(partes) == 2:
+                mes, dia = int(partes[0]), int(partes[1])
+                # Ano bissexto na validação para 29/02 ser aceito.
+                date(2024, mes, dia)
+                anuais[(mes, dia)] = rotulo
+            else:
+                unicos[date.fromisoformat(texto)] = rotulo
         except ValueError:
             continue
-    return fora
+    return unicos, anuais
 
 
 def nome_feriado(data: date) -> str | None:
     """Nome do feriado nessa data, ou ``None`` se for dia comum."""
-    return _extras().get(data) or _nacionais(data.year).get(data)
+    unicos, anuais = _extras()
+    return unicos.get(data) or anuais.get((data.month, data.day)) or _nacionais(data.year).get(data)
 
 
 def eh_feriado(data: date) -> bool:
@@ -127,6 +144,13 @@ if __name__ == "__main__":
     assert sete_set.weekday() == 0, "premissa do teste: é segunda-feira"
     assert dia_efetivo(sete_set) == 6
     assert nome_feriado(sete_set) == "Independência"
+
+    # Municipais de SJDR (Decreto 12.311/2025), configurados como data anual:
+    # valem em qualquer ano, sem reconfigurar em janeiro.
+    for ano in (2026, 2027, 2031):
+        assert nome_feriado(date(ano, 6, 14)) == "Dia de Nhá Chica", ano
+        assert nome_feriado(date(ano, 8, 15)) == "Assunção de Nossa Senhora", ano
+        assert nome_feriado(date(ano, 12, 8)) == "Aniversário da cidade", ano
 
     # Dia comum continua sendo ele mesmo.
     assert dia_efetivo(date(2026, 9, 8)) == 1

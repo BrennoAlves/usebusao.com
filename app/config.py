@@ -82,8 +82,18 @@ class Settings(BaseSettings):
     # Feriados municipais. Os nacionais são calculados em services/feriados.py;
     # os municipais mudam de cidade para cidade e por isso ficam em configuração,
     # nunca no código. Em feriado o site mostra a grade de domingo.
-    # Formato: ["2026-06-24", "2026-12-08=Padroeira"] — o nome é opcional.
-    feriados_extra: list[str] = []
+    #
+    # Formato: "MM-DD" repete todo ano, "AAAA-MM-DD" vale só naquele ano; o
+    # nome depois do "=" é opcional.
+    #
+    # O padrão são os feriados municipais de São João del-Rei (Decreto
+    # Municipal nº 12.311, de 18/12/2025). Corpus Christi também é feriado
+    # municipal aqui, mas já sai calculado a partir da Páscoa.
+    feriados_extra: list[str] = [
+        "06-14=Dia de Nhá Chica",
+        "08-15=Assunção de Nossa Senhora",
+        "12-08=Aniversário da cidade",
+    ]
 
     # Privacy
     ip_hash_salt: str = ""
