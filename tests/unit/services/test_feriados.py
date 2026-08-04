@@ -138,3 +138,52 @@ def test_rotulo_do_dia_usa_o_dia_real_nao_o_efetivo():
     # A próxima grade de domingo disponível é o próprio feriado de sexta.
     assert saida["hora"] == "09:00"
     assert saida["dia_label"] == "sex", f"rótulo deve ser o dia real, veio {saida['dia_label']}"
+
+
+# --- Municipais configurados (Decreto SJDR 12.311/2025) --------------------
+
+
+@pytest.mark.parametrize("ano", [2026, 2027, 2030, 2031])
+def test_municipais_de_sjdr_valem_em_qualquer_ano(ano):
+    """Configurados como MM-DD: não exigem reconfiguração anual."""
+    assert nome_feriado(date(ano, 6, 14)) == "Dia de Nhá Chica"
+    assert nome_feriado(date(ano, 8, 15)) == "Assunção de Nossa Senhora"
+    assert nome_feriado(date(ano, 12, 8)) == "Aniversário da cidade"
+
+
+def test_calendario_de_2026_bate_com_o_decreto():
+    """Todas as datas que o decreto lista como feriado têm que ser feriado."""
+    do_decreto = [
+        (1, 1),
+        (4, 3),
+        (4, 21),
+        (5, 1),  # nacionais
+        (6, 4),
+        (6, 14),
+        (8, 15),
+        (12, 8),  # municipais
+        (9, 7),
+        (10, 12),
+        (11, 2),
+        (11, 15),
+        (11, 20),
+        (12, 25),
+    ]
+    for mes, dia in do_decreto:
+        assert eh_feriado(date(2026, mes, dia)), f"{dia:02d}/{mes:02d} deveria ser feriado"
+
+
+def test_configuracao_torta_nao_derruba_o_site(monkeypatch):
+    """Entrada inválida no .env é ignorada, não levanta."""
+    from app.services import feriados as mod
+
+    class _S:
+        feriados_extra = ["99-99", "lixo", "2026-13-45", "", "06-14=Nhá Chica"]
+
+    monkeypatch.setattr(mod, "get_settings", lambda: _S())
+    mod._extras.cache_clear()
+    try:
+        assert nome_feriado(date(2026, 6, 14)) == "Nhá Chica"
+        assert nome_feriado(date(2026, 6, 15)) is None
+    finally:
+        mod._extras.cache_clear()
