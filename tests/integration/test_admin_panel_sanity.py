@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import func, select
 
 from app.models import Recado
+from app.utils.timeutils import utcnow
 from tests.factories import make_empresa, make_log_execucao, make_problema, make_recado, make_rota
 
 
@@ -238,3 +241,28 @@ async def test_dashboard_mostra_execucao_com_falha_como_alerta(
     assert "Alertas de Sync" in response.text
     assert response.text.count("PDF fora do ar") == 2
     assert response.text.count("Scraping tranquilo") == 1
+
+
+@pytest.mark.integration
+@pytest.mark.e2e_admin
+@pytest.mark.asyncio
+async def test_dashboard_nao_alerta_falha_antiga(app_client, admin_cookie, integration_db_session):
+    """Falha fora da janela de 7 dias não pode virar alerta atual.
+
+    Sem a janela, os erros de fevereiro/2026 ficaram meses no painel parecendo
+    recém-acontecidos. A falha antiga deve sair só uma vez — na tabela de últimas
+    execuções —, nunca duas (que é o que a presença no alerta somaria).
+    """
+    empresa = await make_empresa(integration_db_session, nome="Viação Antiga", slug="viacao-antiga")
+    await make_log_execucao(
+        integration_db_session,
+        empresa_id=empresa.id,
+        status="error",
+        detalhes="Erro de fevereiro",
+        timestamp=utcnow() - timedelta(days=30),
+    )
+
+    response = await app_client.get("/adoado/", cookies=admin_cookie)
+    assert response.status_code == 200
+    assert response.text.count("Erro de fevereiro") == 1
+    assert "System OK." in response.text

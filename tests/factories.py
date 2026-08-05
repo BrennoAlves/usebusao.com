@@ -243,6 +243,7 @@ async def make_log_execucao(
     detalhes: str = "Execução de teste",
     rotas_atualizadas: int | None = None,
     horarios_atualizados: int | None = None,
+    timestamp: datetime | None = None,
 ) -> LogExecucao:
     log = LogExecucao(
         empresa_id=empresa_id,
@@ -252,6 +253,8 @@ async def make_log_execucao(
         rotas_atualizadas=rotas_atualizadas,
         horarios_atualizados=horarios_atualizados,
     )
+    if timestamp is not None:
+        log.timestamp = timestamp
     db.add(log)
     await db.commit()
     await db.refresh(log)

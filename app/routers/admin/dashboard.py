@@ -108,10 +108,12 @@ async def admin_dashboard(
     )
     ultimos_problemas = (await db.execute(problemas_query)).scalars().all()
 
-    # Alertas: últimas execuções que não deram certo (a tabela abaixo mostra todas)
+    # Alertas: execuções recentes que não deram certo (a tabela abaixo mostra todas).
+    # A janela de 7 dias é essencial: sem ela uma falha antiga fica pendurada no
+    # painel para sempre, parecendo atual, e o alerta perde o sentido.
     alertas_query = (
         select(LogExecucao)
-        .where(LogExecucao.status != "success")
+        .where(LogExecucao.status != "success", LogExecucao.timestamp >= seven_days_ago)
         .order_by(LogExecucao.timestamp.desc())
         .limit(10)
     )

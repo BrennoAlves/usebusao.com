@@ -408,7 +408,7 @@
                                 </span>
                                 <span class="fw-bold small">{{ log.detalhes or log.operacao }}</span>
                             </div>
-                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.timestamp.strftime('%H:%M') }}</small>
+                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.timestamp.strftime('%d/%m %H:%M') }}</small>
                         </div>
                     </div>
                     {% else %}
