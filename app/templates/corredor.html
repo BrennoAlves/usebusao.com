@@ -86,7 +86,7 @@
         <span class="chip-horario {{ 'chip-horario--jasaiu' if s.passou }}"
               title="Linha {{ s.rota_numero }} · {{ s.empresa }}">
             {{ s.hora }}
-            <sup class="chip-nota" style="opacity:.75;">{{ s.rota_numero }}</sup>
+            <sup class="chip-nota" style="opacity:.75;">{{ s.empresa_curta }}</sup>
         </span>
         {% endfor %}
     </div>
@@ -104,7 +104,7 @@
     {{ painel(quadro.ba, corredor.ponta_b, corredor.ponta_a, 'painel-header-v2--dir2', 'geo-alt') }}
 </div>
 <p class="small fw-bold mb-4" style="color: var(--brutal-gray-500);">
-    O número em cima de cada horário é a linha que faz aquela saída. Horário apagado já passou.
+    Embaixo de cada horário está a viação que faz aquela saída. Horário apagado já passou.
 </p>
 
 <h2 class="section-label mb-3">Linhas deste trecho</h2>

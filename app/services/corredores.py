@@ -27,6 +27,9 @@ from .quadro_horarios import formatar_hora, nome_curto_sentido
 # Conectores que ficam minúsculos no meio de um nome próprio (title case pt-BR).
 _MINUSCULAS = {"de", "da", "do", "das", "dos", "del", "e", "di", "du"}
 
+# Palavras que aparecem no nome de qualquer viação e não distinguem nenhuma.
+_GENERICAS = {"viacao", "transporte", "transportes", "turismo", "ltda", "me", "eireli"}
+
 
 def _chave(nome: str | None) -> str:
     """Forma canônica de uma ponta, para comparar grafias diferentes.
@@ -55,6 +58,20 @@ def titulo(nome: str | None) -> str:
         else:
             saida.append(wl[:1].upper() + wl[1:])
     return " ".join(saida)
+
+
+def nome_curto_empresa(nome: str | None) -> str:
+    """Rótulo curto da viação: ``Viação Presidente`` → ``Presidente``.
+
+    Aqui ninguém chama ônibus por número de linha — a referência de todo mundo
+    é a viação. Como esse nome vai num rótulo de ~60px colado no chip de
+    horário, as palavras genéricas ("Viação", "Transporte") saem e fica só o
+    que identifica de fato. Se não sobrar nada, devolve o nome inteiro.
+    """
+    if not nome:
+        return ""
+    restantes = [w for w in nome.split() if _chave(w) not in _GENERICAS]
+    return " ".join(restantes) if restantes else nome.strip()
 
 
 @dataclass
@@ -160,6 +177,7 @@ def montar_corredor(corredor: Corredor, horarios_por_rota: dict[int, list], agor
                     "rota_numero": rota.numero,
                     "rota_slug": rota.slug,
                     "empresa": rota.empresa.nome if rota.empresa else "",
+                    "empresa_curta": nome_curto_empresa(rota.empresa.nome if rota.empresa else ""),
                     "passou": hora < agora_hhmm,
                     "nota": h.nota,
                 }
@@ -190,11 +208,18 @@ if __name__ == "__main__":
 
     # A mesma cidade escrita de três jeitos tem que cair no mesmo corredor.
     rotas = [
-        _rota(1, "3517", "SÃO JOÃO DEL REI", "TIRADENTES", "Presidente"),
-        _rota(2, "101", "São João Del Rei", "Tiradentes", "Edilson"),
-        _rota(3, "100", "Tiradentes", "São João Del Rei", "Edilson"),
-        _rota(4, "999", "TIJUCO", "BENGO", "DKN"),
+        _rota(1, "3517", "SÃO JOÃO DEL REI", "TIRADENTES", "Viação Presidente"),
+        _rota(2, "101", "São João Del Rei", "Tiradentes", "Viacao Edilson"),
+        _rota(3, "100", "Tiradentes", "São João Del Rei", "Viacao Edilson"),
+        _rota(4, "999", "TIJUCO", "BENGO", "DKN Transporte"),
     ]
+
+    # O rótulo do chip é a viação, então o encurtamento é o que o passageiro lê.
+    assert nome_curto_empresa("Viação Presidente") == "Presidente"
+    assert nome_curto_empresa("Viacao Del Rei") == "Del Rei"
+    assert nome_curto_empresa("DKN Transporte") == "DKN"
+    assert nome_curto_empresa("Viação") == "Viação", "sem sobra, mantém o nome inteiro"
+    assert nome_curto_empresa(None) == ""
     grupos = agrupar_corredores(rotas)
     assert len(grupos) == 2, grupos.keys()
     corr = grupos["sao-joao-del-rei-para-tiradentes"]
@@ -219,7 +244,7 @@ if __name__ == "__main__":
     assert [s["hora"] for s in quadro["ab"]] == ["07:00", "08:30"], quadro["ab"]
     assert [s["hora"] for s in quadro["ba"]] == ["09:00", "10:00"], quadro["ba"]
     # As duas empresas aparecem misturadas no mesmo sentido — o ponto da página.
-    assert {s["empresa"] for s in quadro["ab"]} == {"Presidente", "Edilson"}
+    assert {s["empresa_curta"] for s in quadro["ab"]} == {"Presidente", "Edilson"}
     assert quadro["ab"][0]["passou"] is True and quadro["ab"][1]["passou"] is False
 
     print("corredores: OK")
