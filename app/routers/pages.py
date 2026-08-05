@@ -18,7 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.utils.timeutils import agora_sp, utcnow
+from app.utils.timeutils import agora_sp, formatar_local, utcnow
 
 from ..config import get_settings
 from ..database import get_db
@@ -182,6 +182,9 @@ templates.env.globals["turnstile_site_key"] = get_settings().turnstile_site_key
 templates.env.globals["cor_linha"] = cor_linha
 templates.env.globals["estatico_existe"] = estatico_existe
 templates.env.globals["filtrar_estaticos"] = filtrar_estaticos
+
+# Datas do banco são UTC naive; exibir sem passar por aqui adianta tudo em 3h.
+templates.env.filters["hora_local"] = formatar_local
 
 
 @router.get("/", response_class=HTMLResponse)

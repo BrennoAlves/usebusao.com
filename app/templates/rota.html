@@ -258,7 +258,7 @@
 {% endif %}
 
 <p class="small mb-4" style="color: var(--brutal-gray-500);">
-    <i class="bi bi-clock-history me-1"></i>Última atualização: {{ rota.updated_at.strftime('%d/%m/%Y às %H:%M') }}
+    <i class="bi bi-clock-history me-1"></i>Última atualização: {{ rota.updated_at | hora_local('%d/%m/%Y às %H:%M') }}
 </p>
 
 <!-- Sobre a linha + FAQ: no fim da página, recolhido e discreto (o conteúdo

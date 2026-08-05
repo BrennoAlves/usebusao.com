@@ -28,12 +28,16 @@ ADMIN_PREFIX = "/adoado"
 import time as _time
 
 from ...utils.estatico import estatico_existe, filtrar_estaticos
+from ...utils.timeutils import formatar_local
 
 app_path = Path(__file__).parent.parent.parent
 templates = Jinja2Templates(directory=app_path / "templates")
 templates.env.globals["cache_v"] = str(int(_time.time()))
 templates.env.globals["estatico_existe"] = estatico_existe
 templates.env.globals["filtrar_estaticos"] = filtrar_estaticos
+
+# Datas do banco são UTC naive; exibir sem passar por aqui adianta tudo em 3h.
+templates.env.filters["hora_local"] = formatar_local
 
 # Sessões e rate-limits ficam num SQLite leve (state_store) para sobreviver a
 # restart sem depender de Redis. Ver app/utils/state_store.py.

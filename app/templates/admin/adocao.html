@@ -85,7 +85,7 @@
                 <td>{{ animal.cidade }}</td>
                 {% if filtro == 'removidos' %}
                 <td><span class="badge" style="background: var(--brutal-purple); color: #fff; border: 1px solid #000;">{{ animal.motivo_remocao or '-' }}</span></td>
-                <td><small>{{ animal.removido_em.strftime('%d/%m/%Y %H:%M') if animal.removido_em else '-' }}</small></td>
+                <td><small>{{ animal.removido_em | hora_local('%d/%m/%Y %H:%M') or '-' }}</small></td>
                 {% else %}
                 <td>{{ animal.nome_responsavel }}</td>
                 <td>
@@ -96,7 +96,7 @@
                 </td>
                 {% endif %}
                 <td>
-                    <small>{{ animal.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                    <small>{{ animal.created_at | hora_local('%d/%m/%Y %H:%M') }}</small>
                     <br>
                     <small class="text-muted">IP: {{ animal.ip_origem or '?' }}</small>
                 </td>

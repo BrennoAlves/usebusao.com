@@ -96,7 +96,7 @@
                 {% for log in logs %}
                 <tr>
                     <td class="text-center fw-bold align-middle">{{ log.id }}</td>
-                    <td class="align-middle font-monospace">{{ log.timestamp.strftime('%d/%m %H:%M') }}</td>
+                    <td class="align-middle font-monospace">{{ log.timestamp | hora_local('%d/%m %H:%M') }}</td>
                     <td class="align-middle fw-bold">{{ log.empresa.nome if log.empresa else 'Sistema' }}</td>
                     <td class="align-middle"><span class="badge bg-light text-dark border border-dark rounded-0">{{ log.operacao }}</span></td>
                     <td class="align-middle">

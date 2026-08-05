@@ -378,7 +378,7 @@
                             </span>
                         </div>
                         <p class="mb-1 small text-muted fst-italic">"{{ prob.texto }}"</p>
-                        <small class="text-muted fw-bold" style="font-size: 0.75rem;">{{ prob.data_criacao.strftime('%d/%m %H:%M') }}</small>
+                        <small class="text-muted fw-bold" style="font-size: 0.75rem;">{{ prob.data_criacao | hora_local('%d/%m %H:%M') }}</small>
                     </div>
                     {% else %}
                     <div class="p-4 text-center text-muted">
@@ -408,7 +408,7 @@
                                 </span>
                                 <span class="fw-bold small">{{ log.detalhes or log.operacao }}</span>
                             </div>
-                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.timestamp.strftime('%d/%m %H:%M') }}</small>
+                            <small class="text-muted font-monospace" style="font-size: 0.75rem;">{{ log.timestamp | hora_local('%d/%m %H:%M') }}</small>
                         </div>
                     </div>
                     {% else %}
@@ -440,7 +440,7 @@
                 <tbody>
                     {% for log in logs %}
                     <tr>
-                        <td class="font-monospace">{{ log.timestamp.strftime('%d/%m %H:%M') }}</td>
+                        <td class="font-monospace">{{ log.timestamp | hora_local('%d/%m %H:%M') }}</td>
                         <td>
                             <span class="badge rounded-0 border border-dark {% if log.status == 'success' %}bg-success{% elif log.status == 'error' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
                                 {{ log.status|upper }}

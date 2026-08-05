@@ -44,8 +44,8 @@
                         <tr class="{% if problema.resolvido %}bg-light text-muted{% endif %}">
                             <td class="text-center fw-bold align-middle">{{ problema.id }}</td>
                             <td class="align-middle">
-                                <span class="fw-bold font-monospace">{{ problema.data_criacao.strftime('%d/%m/%Y') }}</span><br>
-                                <small class="text-muted">{{ problema.data_criacao.strftime('%H:%M') }}</small>
+                                <span class="fw-bold font-monospace">{{ problema.data_criacao | hora_local('%d/%m/%Y') }}</span><br>
+                                <small class="text-muted">{{ problema.data_criacao | hora_local('%H:%M') }}</small>
                             </td>
                             <td class="align-middle">
                                 {% if problema.rota %}

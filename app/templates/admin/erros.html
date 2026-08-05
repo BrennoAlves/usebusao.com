@@ -61,8 +61,8 @@
                         <span class="badge {% if erro.ocorrencias > 1 %}bg-danger{% else %}bg-secondary{% endif %} border-2 border-dark rounded-0 fs-6">{{ erro.ocorrencias }}</span>
                     </td>
                     <td class="align-middle">
-                        <span class="fw-bold font-monospace d-block">{{ erro.ultima_em.strftime('%d/%m/%Y') }}</span>
-                        <small class="text-muted font-monospace">{{ erro.ultima_em.strftime('%H:%M') }}</small>
+                        <span class="fw-bold font-monospace d-block">{{ erro.ultima_em | hora_local('%d/%m/%Y') }}</span>
+                        <small class="text-muted font-monospace">{{ erro.ultima_em | hora_local('%H:%M') }}</small>
                     </td>
                     <td class="align-middle text-end">
                         {% if erro.resolvido %}

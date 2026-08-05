@@ -266,3 +266,34 @@ async def test_dashboard_nao_alerta_falha_antiga(app_client, admin_cookie, integ
     assert response.status_code == 200
     assert response.text.count("Erro de fevereiro") == 1
     assert "System OK." in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.e2e_admin
+@pytest.mark.asyncio
+async def test_logs_exibem_hora_local_e_nao_utc(app_client, admin_cookie, integration_db_session):
+    """A página deve mostrar a hora da cidade, não o UTC cru do banco.
+
+    Garante que o filtro `hora_local` está de fato registrado no ambiente Jinja
+    do admin — sem ele a página renderiza 3h adiantada, que foi o defeito.
+    """
+    # Ontem às 19:01 UTC: dentro da janela da página e longe da virada do dia,
+    # então o esperado é a mesma data com 16:01 (São Paulo não usa mais horário
+    # de verão desde 2019, o deslocamento é fixo em 3h).
+    gravado = (utcnow() - timedelta(days=1)).replace(hour=19, minute=1, second=13, microsecond=0)
+    hora_local = (gravado - timedelta(hours=3)).strftime("%d/%m %H:%M")
+    hora_utc = gravado.strftime("%d/%m %H:%M")
+
+    empresa = await make_empresa(integration_db_session, nome="Viação Fuso", slug="viacao-fuso")
+    await make_log_execucao(
+        integration_db_session,
+        empresa_id=empresa.id,
+        status="success",
+        detalhes="Execução com hora conhecida",
+        timestamp=gravado,
+    )
+
+    response = await app_client.get("/adoado/logs?days=7", cookies=admin_cookie)
+    assert response.status_code == 200
+    assert hora_local in response.text
+    assert hora_utc not in response.text

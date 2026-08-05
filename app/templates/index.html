@@ -148,7 +148,7 @@
             <div class="d-flex justify-content-between align-items-center small fw-bold" style="color: var(--brutal-gray-500);">
                 <span>{{ empresa.rotas_count }} rotas</span>
                 {% if empresa.ultima_atualizacao %}
-                <span><i class="bi bi-clock me-1"></i>{{ empresa.ultima_atualizacao.strftime('%d/%m') }}</span>
+                <span><i class="bi bi-clock me-1"></i>{{ empresa.ultima_atualizacao | hora_local('%d/%m') }}</span>
                 {% endif %}
             </div>
         </a>

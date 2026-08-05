@@ -68,8 +68,8 @@
                         {% endif %}
                     </td>
                     <td class="align-middle">
-                        <span class="fw-bold font-monospace d-block">{{ recado.created_at.strftime('%d/%m/%Y') }}</span>
-                        <small class="text-muted font-monospace">{{ recado.created_at.strftime('%H:%M') }}</small>
+                        <span class="fw-bold font-monospace d-block">{{ recado.created_at | hora_local('%d/%m/%Y') }}</span>
+                        <small class="text-muted font-monospace">{{ recado.created_at | hora_local('%H:%M') }}</small>
                     </td>
                     <td class="align-middle text-end">
                         <div class="d-flex gap-2 justify-content-end align-items-center" id="actions-{{ recado.id }}">

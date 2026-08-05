@@ -75,7 +75,7 @@
                 {% for m in mudancas %}
                 <tr>
                     <td class="text-center fw-bold">{{ m.id }}</td>
-                    <td class="font-monospace">{{ m.data.strftime('%d/%m %H:%M') }}</td>
+                    <td class="font-monospace">{{ m.data | hora_local('%d/%m %H:%M') }}</td>
                     <td>{{ m.rota.empresa.nome if m.rota and m.rota.empresa else '-' }}</td>
                     <td>
                         {% if m.rota %}
