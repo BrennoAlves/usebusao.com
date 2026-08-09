@@ -116,7 +116,7 @@
     </div>
     <ul class="mb-0 mt-1 ps-3 small fw-bold" style="color: var(--brutal-gray-500);">
         {% for m in mudancas_recentes %}
-        <li>{{ m.data.strftime('%d/%m') }} — {{ m.texto }}</li>
+        <li>{{ m.data | hora_local('%d/%m') }} — {{ m.texto }}</li>
         {% endfor %}
     </ul>
 </div>
