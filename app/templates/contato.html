@@ -43,6 +43,7 @@
                         <div class="mb-3">
                             <label for="nome" class="form-label fw-bold">Seu Nome</label>
                             <input type="text" class="form-control" id="nome" name="nome" required
+                                   maxlength="100"
                                    value="{{ form_data.nome if form_data else '' }}"
                                    placeholder="Como você quer ser chamado?">
                         </div>
@@ -53,6 +54,7 @@
                                 <span class="text-muted fw-normal">(recomendado, sem ele não conseguimos responder)</span>
                             </label>
                             <input type="email" class="form-control" id="contact_email" name="email"
+                                   maxlength="255"
                                    value="{{ form_data.email if form_data else '' }}"
                                    placeholder="seu@email.com"
                                    autocomplete="off"
@@ -63,6 +65,7 @@
                         <div class="mb-4">
                             <label for="mensagem" class="form-label fw-bold">Sua Mensagem</label>
                             <textarea class="form-control" id="mensagem" name="mensagem" rows="5" required
+                                      maxlength="2000"
                                       placeholder="Escreva aqui seu recado, sugestão ou dúvida...">{{ form_data.mensagem if form_data else '' }}</textarea>
                         </div>
 
@@ -79,17 +82,9 @@
                             </div>
                         </div>
 
-                        <!-- Human Check -->
-                        <div class="brutal-box p-3 mb-4 bg-light">
-                            <label class="form-check-label fw-bold d-flex align-items-center gap-3" style="cursor: pointer;">
-                                <input class="form-check-input p-2 border-3 border-dark" type="checkbox" name="is_human" value="true" required style="width: 2rem; height: 2rem;">
-                                <span class="fs-5">Sou humano, juro de dedinho</span>
-                            </label>
-                            <div class="form-text mt-2 text-muted small">
-                                Robôs não têm dedinhos, então tá valendo.
-                            </div>
-                        </div>
-
+                        {# A checkbox "sou humano" saiu: em seis meses não pegou um bot
+                           sequer (o Turnstile pegou todos) e era mais um passo entre a
+                           pessoa e o envio. #}
                         {% if turnstile_site_key %}
                         <!-- Cloudflare Turnstile (anti-bot verificado no servidor) -->
                         <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"

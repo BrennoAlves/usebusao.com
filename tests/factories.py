@@ -270,6 +270,7 @@ async def make_mudanca_horario(
     dia_semana: int | None = 0,
     hora_anterior: str | None = None,
     hora_nova: str | None = "08:00",
+    data: datetime | None = None,
 ) -> MudancaHorario:
     mudanca = MudancaHorario(
         rota_id=rota_id,
@@ -279,6 +280,8 @@ async def make_mudanca_horario(
         hora_anterior=hora_anterior,
         hora_nova=hora_nova,
     )
+    if data is not None:
+        mudanca.data = data
     db.add(mudanca)
     await db.commit()
     await db.refresh(mudanca)

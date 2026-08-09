@@ -49,14 +49,22 @@ class PoliticaEnvio:
     """A política anti-spam de um formulário, como dado inspecionável.
 
     ``camadas`` liga cada verificação: ``"honeypot"``, ``"token"``,
-    ``"turnstile"``, ``"humano"``. O rate-limit por IP roda sempre (é o que
-    protege o banco de flood), e ``escopo`` é a chave dele no ``state_store``.
+    ``"token_janela"``, ``"turnstile"``, ``"humano"``. O rate-limit por IP roda
+    sempre (é o que protege o banco de flood), e ``escopo`` é a chave dele no
+    ``state_store``.
+
+    ``"token"`` recusa assinatura forjada; ``"token_janela"`` é separado porque
+    cobra *tempo* de preenchimento, e tempo é o indício que mais acusa gente
+    real — quem escreve devagar, com foto anexa, estoura a janela sem ser bot.
+    Formulário que não pode perder mensagem liga um e deixa o outro.
 
     ``sinal_forte`` é o veredito para o que só um bot produz (honeypot
     preenchido, token forjado): ``"descartado"`` finge sucesso, ``"bloqueado"``
-    responde erro. ``sinal_fraco`` decide o que fazer com indício fraco — que um
-    usuário legítimo também produz (aba aberta demais, checkbox não marcado):
-    ``"suspeito"`` salva marcando, ``"bloqueado"`` recusa.
+    responde erro, ``"suspeito"`` **não interrompe** — segue o fluxo marcando,
+    para o caso em que perder mensagem custa mais que guardar spam.
+    ``sinal_fraco`` decide o que fazer com indício fraco — que um usuário
+    legítimo também produz: ``"suspeito"`` salva marcando, ``"bloqueado"``
+    recusa.
     """
 
     escopo: str
@@ -137,7 +145,9 @@ def classificar_token(token: str | None) -> str:
 # ---------------------------------------------------------------------------
 
 
-async def verificar_turnstile(token: str | None, ip: str | None) -> bool:
+async def verificar_turnstile(
+    token: str | None, ip: str | None, *, falha_aberto: bool = False
+) -> bool:
     """Valida o token do Cloudflare Turnstile pela API (server-side).
 
     Diferente de um desafio computado no cliente (forjável — qualquer valor que o
@@ -148,6 +158,13 @@ async def verificar_turnstile(token: str | None, ip: str | None) -> bool:
     ``True``) e loga um aviso: é o que faz dev e testes rodarem sem falar com a
     Cloudflare. Em produção o secret é obrigatório — sem ele esta camada não
     protege nada.
+
+    Falha ao *contatar* a Cloudflare é decidida por ``falha_aberto``, que quem
+    chama tira da política: formulário que só marca falha **aberto** (não dá para
+    condenar o visitante por problema nosso quando ninguém está lá para tentar de
+    novo); formulário que bloqueia falha **fechado**, mantendo a porta trancada
+    enquanto o autor está na tela e pode reenviar. Token ausente ou recusado pela
+    Cloudflare continua ``False`` nos dois casos.
     """
     secret = get_settings().turnstile_secret_key
     if not secret:
@@ -165,15 +182,15 @@ async def verificar_turnstile(token: str | None, ip: str | None) -> bool:
             )
         return bool(resp.json().get("success"))
     except Exception as exc:
-        # Falha de rede/parse ao falar com a Cloudflare: cai em "não verificado".
-        # Registra porque, se persistir, TODO formulário protegido para de
-        # funcionar em silêncio.
+        # Falha de rede/parse ao falar com a Cloudflare. Registra sempre: se
+        # persistir, esta camada parou de proteger (ou de deixar passar) em
+        # silêncio.
         await registrar_erro(
             "turnstile",
             "Falha ao contatar a API de verificação do Turnstile",
             detalhes=f"{type(exc).__name__}: {exc}",
         )
-        return False
+        return falha_aberto
 
 
 # ---------------------------------------------------------------------------
@@ -215,17 +232,27 @@ async def avaliar_envio(
     A ordem é fixa: sinais fortes → rate-limit → sinais fracos. O rate-limit vem
     antes do Turnstile de propósito — quem já estourou o limite não deve custar
     uma ida à Cloudflare.
+
+    Com ``sinal_forte="suspeito"`` nada interrompe: os sinais fortes viram
+    motivo e o envio segue para ser salvo marcado.
     """
     camadas = politica.camadas
+    # Política que só marca não tem por que parar em nenhum ponto.
+    forte_interrompe = politica.sinal_forte != "suspeito"
+    motivos: list[str] = []
 
     if "honeypot" in camadas and honeypot:
-        return Resultado(politica.sinal_forte, ("honeypot",))
+        if forte_interrompe:
+            return Resultado(politica.sinal_forte, ("honeypot",))
+        motivos.append("honeypot")
 
     status_token = "ok"
     if "token" in camadas:
         status_token = classificar_token(token)
         if status_token == "invalido":
-            return Resultado(politica.sinal_forte, ("token_invalido",))
+            if forte_interrompe:
+                return Resultado(politica.sinal_forte, ("token_invalido",))
+            motivos.append("token_invalido")
 
     if not dentro_do_limite(politica, ip):
         return Resultado("limitado", ("limite",))
@@ -233,14 +260,17 @@ async def avaliar_envio(
     # Sinais fracos: um usuário legítimo também os produz. Quem bloqueia para no
     # primeiro; quem marca suspeito coleta todos, para você triar no painel.
     bloqueia = politica.sinal_fraco == "bloqueado"
-    motivos: list[str] = []
 
-    if status_token == "expirado":
+    if status_token == "expirado" and "token_janela" in camadas:
         motivos.append("token_expirado")
         if bloqueia:
             return Resultado("bloqueado", tuple(motivos))
 
-    if "turnstile" in camadas and not await verificar_turnstile(turnstile, ip):
+    # Quem bloqueia mantém a Cloudflare como porta fechada; quem só marca não
+    # pode transformar indisponibilidade nossa em suspeita sobre o visitante.
+    if "turnstile" in camadas and not await verificar_turnstile(
+        turnstile, ip, falha_aberto=not bloqueia
+    ):
         motivos.append("turnstile")
         if bloqueia:
             return Resultado("bloqueado", tuple(motivos))

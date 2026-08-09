@@ -23,14 +23,15 @@ from app.services.envio_publico import (
     registrar_tentativa,
     sanitizar_texto,
     somente_digitos,
+    verificar_turnstile,
 )
 
-# Espelha a política do contato: descarta sinal forte em silêncio, marca o fraco.
+# Todas as camadas ligadas: descarta sinal forte em silêncio, marca o fraco.
 POL_CONTATO = PoliticaEnvio(
     escopo="teste-contato",
     limite=2,
     janela=600,
-    camadas=frozenset({"honeypot", "token", "humano"}),
+    camadas=frozenset({"honeypot", "token", "token_janela", "humano"}),
     sinal_forte="descartado",
     sinal_fraco="suspeito",
     imagem_formatos=("jpg", "png", "webp"),
@@ -42,11 +43,22 @@ POL_ADOCAO = PoliticaEnvio(
     escopo="teste-adocao",
     limite=1,
     janela=600,
-    camadas=frozenset({"honeypot", "token", "humano"}),
+    camadas=frozenset({"honeypot", "token", "token_janela", "humano"}),
     sinal_forte="bloqueado",
     sinal_fraco="bloqueado",
     imagem_formatos=("jpg", "png", "webp", "avif"),
     imagem_max_bytes=100,
+)
+
+# Espelha a política do contato de verdade: nada interrompe, tudo só marca, e a
+# janela do token fica de fora.
+POL_SO_MARCA = PoliticaEnvio(
+    escopo="teste-so-marca",
+    limite=5,
+    janela=600,
+    camadas=frozenset({"honeypot", "token"}),
+    sinal_forte="suspeito",
+    sinal_fraco="suspeito",
 )
 
 JPEG = b"\xff\xd8\xff" + b"\x00" * 20
@@ -138,6 +150,54 @@ async def test_sinais_fracos_se_acumulam_quando_a_politica_so_marca():
     r = await avaliar_envio(POL_CONTATO, "1.1.1.6", token=_token(7200), humano=None)
     assert r.veredito == "aceito"
     assert r.motivos == ("token_expirado", "humano")
+
+
+@pytest.mark.asyncio
+async def test_sinal_forte_so_marca_quando_a_politica_nao_pode_perder_mensagem():
+    """`sinal_forte="suspeito"` não interrompe: o envio segue, marcado.
+
+    É o contato. Descartar por honeypot ou token forjado apagava mensagem real
+    em silêncio — bastava a ADMIN_API_KEY girar com o formulário aberto.
+    """
+    r = await avaliar_envio(POL_SO_MARCA, "1.1.2.1", honeypot="x", token="lixo")
+    assert r.veredito == "aceito"
+    assert r.motivos == ("honeypot", "token_invalido")
+
+
+@pytest.mark.asyncio
+async def test_cloudflare_inacessivel_falha_aberto_ou_fechado_conforme_a_politica(monkeypatch):
+    """Indisponibilidade da Cloudflare não pode ter o mesmo peso nos dois formulários.
+
+    Quem só marca (contato) não tem ninguém na tela para reenviar, então falha
+    aberto. Quem bloqueia (adoção) mantém a porta fechada — o autor está no
+    formulário e recebe um erro honesto.
+    """
+    from types import SimpleNamespace
+
+    # Secret configurado: sem ele a verificação é pulada e nem chega na rede.
+    monkeypatch.setattr(
+        "app.services.envio_publico.get_settings",
+        lambda: SimpleNamespace(turnstile_secret_key="secret-de-teste"),
+    )
+
+    async def _sem_registro(*_args, **_kwargs):
+        return None
+
+    async def _explode(*_args, **_kwargs):
+        raise RuntimeError("cloudflare fora do ar")
+
+    monkeypatch.setattr("app.services.envio_publico.registrar_erro", _sem_registro)
+    monkeypatch.setattr("httpx.AsyncClient.post", _explode)
+
+    assert await verificar_turnstile("token-qualquer", "1.1.3.1", falha_aberto=True) is True
+    assert await verificar_turnstile("token-qualquer", "1.1.3.2", falha_aberto=False) is False
+
+
+@pytest.mark.asyncio
+async def test_politica_sem_token_janela_ignora_formulario_velho():
+    """Sem a camada da janela, token antigo com assinatura boa passa limpo."""
+    r = await avaliar_envio(POL_SO_MARCA, "1.1.2.2", token=_token(7200))
+    assert r == type(r)("aceito", ())
 
 
 @pytest.mark.asyncio
