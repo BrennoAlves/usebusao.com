@@ -748,18 +748,26 @@ _UPLOADS_ALVO_BYTES = _UPLOADS_TETO_BYTES // 2
 _IMAGEM_MAX_DIMENSION = 1600  # Max largura/altura em pixels
 _IMAGEM_JPEG_QUALITY = 82
 
-# A política do contato: NÃO perder mensagem de usuário. Só o que um navegador
-# real nunca produz (honeypot preenchido, token forjado) é descartado, e em
-# silêncio, para o bot não aprender que falhou. Indício fraco — aba aberta tempo
-# demais, Turnstile não validado, checkbox não marcado — salva marcado como
-# suspeito para triagem no painel. O rate-limit é folgado de propósito: existe
-# para conter flood, não para barrar quem tem várias coisas a dizer.
+# A política do contato: NÃO perder mensagem de usuário. Aqui nenhum sinal
+# descarta nem bloqueia — todos só marcam, e o recado é sempre salvo e sempre
+# notificado. Vale para o honeypot e para o token forjado também: girar a
+# ADMIN_API_KEY invalida os tokens em aberto, e quem estivesse com o formulário
+# carregado perdia a mensagem em silêncio.
+#
+# As camadas ligadas são as que o histórico mostrou servirem para alguma coisa.
+# Nos 11 spams guardados nos backups (jul–ago/2026), o Turnstile pegou 11 de 11
+# e nenhuma das 4 mensagens reais foi marcada; a janela do token nunca acusou
+# sozinha e a checkbox "sou humano" nunca acusou nada — as duas só sabiam errar
+# contra quem escreve devagar. Por isso "token_janela" e "humano" ficam de fora.
+#
+# O rate-limit é folgado de propósito: existe para conter flood, não para barrar
+# quem tem várias coisas a dizer.
 POLITICA_CONTATO = PoliticaEnvio(
     escopo="contact",
     limite=5,
     janela=600,  # 10 minutos
-    camadas=frozenset({"honeypot", "token", "turnstile", "humano"}),
-    sinal_forte="descartado",
+    camadas=frozenset({"honeypot", "token", "turnstile"}),
+    sinal_forte="suspeito",
     sinal_fraco="suspeito",
     imagem_formatos=("jpg", "png", "webp"),
     imagem_max_bytes=5 * 1024 * 1024,
@@ -768,11 +776,11 @@ POLITICA_CONTATO = PoliticaEnvio(
 # Lido pelos testes de integração do formulário de contato.
 CONTACT_MAX_ATTEMPTS = POLITICA_CONTATO.limite
 
-# Texto que descreve cada indício fraco no campo motivo_suspeita do recado.
+# Texto que descreve cada indício no campo motivo_suspeita do recado.
 _SUSPEITA_CONTATO = {
-    "token_expirado": "formulário aberto por muito tempo",
+    "honeypot": "campo escondido preenchido",
+    "token_invalido": "formulário sem token válido",
     "turnstile": "verificação anti-robô não validou",
-    "humano": "sem confirmação humana",
 }
 
 
@@ -863,27 +871,13 @@ async def contato_post(
     imagem: UploadFile | None = File(None),
     # Campos de segurança
     honeypot_field: str | None = Form(None),
-    is_human: str | None = Form(None),
     form_ts: str | None = Form(None, alias="fts"),
     cf_turnstile_response: str | None = Form(None, alias="cf-turnstile-response"),
     db: AsyncSession = Depends(get_db),
 ):
     """Adapter HTTP do contato: monta a política, chama o portão, traduz o veredito."""
-    form_data = {"nome": nome, "email": email, "mensagem": mensagem, "is_human": "true"}
+    form_data = {"nome": nome, "email": email, "mensagem": mensagem}
     client_ip = request.client.host if request.client else "unknown"
-
-    def _fake_sucesso():
-        """Sinal inequívoco de bot: finge sucesso para não revelar a detecção."""
-        return templates.TemplateResponse(
-            request,
-            "contato.html",
-            {
-                "request": request,
-                "page_title": "Fale Conosco - usebusao.com",
-                "sucesso": True,
-                "mensagem_feedback": "Mensagem enviada com sucesso!",
-            },
-        )
 
     def _erro(msg: str):
         """Erro real e retornável — para casos que um usuário legítimo pode causar."""
@@ -905,16 +899,26 @@ async def contato_post(
         honeypot=honeypot_field,
         token=form_ts,
         turnstile=cf_turnstile_response,
-        humano=is_human,
     )
-    if veredito.veredito == "descartado":
-        return _fake_sucesso()
     if veredito.veredito == "limitado":
         return _erro("Você já enviou algumas mensagens agora há pouco. Aguarde alguns minutos.")
 
+    # Corta no tamanho que as colunas prometem. Sem isso o SQLite aceita
+    # qualquer coisa em silêncio (VARCHAR não é imposto), o painel renderiza a
+    # mensagem inteira e a mesma linha estouraria em PostgreSQL. Só corta — não
+    # tira tags como a adoção faz, porque aqui o texto é a mensagem em si e
+    # "linha 3 <-> linha 4" viraria outra coisa; escapar é do Jinja.
+    nome = nome[:100]
+    email = email[:255] if email else email
+    mensagem = mensagem[:2000]
+
     # 6. Processar imagem (se enviada)
+    # Anexo de envio com sinal forte não vai para o disco: o texto é salvo do
+    # mesmo jeito, mas guardar imagem do que só um bot produz enche a pasta, e a
+    # rotação apaga da mais antiga para a mais nova — as de gente real primeiro.
+    anexo_aceito = not ({"honeypot", "token_invalido"} & set(veredito.motivos))
     imagem_path_salvo: str | None = None
-    if imagem and imagem.filename:
+    if imagem and imagem.filename and anexo_aceito:
         dados_imagem = await imagem.read()
 
         ext, recusa = checar_imagem(dados_imagem, POLITICA_CONTATO)
@@ -943,7 +947,7 @@ async def contato_post(
         _rotacionar_uploads(_UPLOADS_DIR)
 
     # 7. Salvar recado (sempre — mensagem de usuário nunca é descartada aqui)
-    motivos_suspeita = [_SUSPEITA_CONTATO[m] for m in veredito.motivos]
+    motivos_suspeita = [_SUSPEITA_CONTATO.get(m, m) for m in veredito.motivos]
     suspeito = bool(motivos_suspeita)
     novo_recado = Recado(
         nome=nome,
@@ -961,19 +965,29 @@ async def contato_post(
 
     registrar_tentativa(POLITICA_CONTATO, client_ip)
 
-    # Notifica na cc só mensagens limpas — evita encher seu telefone de spam.
-    # As marcadas como suspeitas ficam para triagem no painel de recados.
-    if not suspeito:
-        remetente = f"{nome} ({email})" if email else nome
-        carta = (
+    # Notifica sempre. O suspeito vai como uma linha só, sem o corpo: você fica
+    # sabendo que chegou algo sem receber golpe de cripto no telefone, e se for
+    # falso positivo a mensagem está a um clique no painel — em vez de existir
+    # só no banco, esperando alguém lembrar de abrir a página de recados.
+    # ponytail: se o volume de spam crescer a ponto de incomodar, o passo
+    # seguinte é agrupar os suspeitos num resumo diário, não voltar a silenciar.
+    remetente = f"{nome} ({email})" if email else nome
+    imagem_url = None
+    if imagem_path_salvo:
+        imagem_url = f"{get_settings().site_base_url}/static/{imagem_path_salvo}"
+
+    if suspeito:
+        await notificar_cc(
+            f"Recado marcado como suspeito de {remetente} "
+            f"({'; '.join(motivos_suspeita)}). Está no painel de recados."
+        )
+    else:
+        await notificar_cc(
             "Oi, chegou uma mensagem de contato no usebusao.\n\n"
             f"De: {remetente}\n\n"
-            f"Mensagem:\n{mensagem}"
+            f"Mensagem:\n{mensagem}",
+            imagem_url=imagem_url,
         )
-        imagem_url = None
-        if imagem_path_salvo:
-            imagem_url = f"{get_settings().site_base_url}/static/{imagem_path_salvo}"
-        await notificar_cc(carta, imagem_url=imagem_url)
 
     return templates.TemplateResponse(
         request,
@@ -1003,7 +1017,7 @@ POLITICA_ADOCAO = PoliticaEnvio(
     escopo="adocao",
     limite=1,
     janela=600,  # 10 minutos
-    camadas=frozenset({"honeypot", "token", "turnstile", "humano"}),
+    camadas=frozenset({"honeypot", "token", "token_janela", "turnstile", "humano"}),
     sinal_forte="bloqueado",
     sinal_fraco="bloqueado",
     imagem_formatos=("jpg", "png", "webp", "avif"),

@@ -9,11 +9,13 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Recado
+from app.utils.timeutils import utcnow
 from tests.factories import (
     make_empresa,
     make_evento,
     make_horario,
     make_horario_especial,
+    make_mudanca_horario,
     make_rota,
 )
 
@@ -198,8 +200,49 @@ async def test_rota_exibe_quadro_de_horario_especial(app_client, integration_db_
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_contato_honeypot_nao_persiste_recado(app_client, integration_db_session):
-    """Se honeypot vier preenchido, app responde sucesso sem gravar recado."""
+async def test_mudanca_recente_exibe_data_no_fuso_da_cidade(app_client, integration_db_session):
+    """A data da mudança é UTC naive no banco; a página anuncia o dia local.
+
+    Disparo manual do scraping depois das 21h local já virou o dia em UTC —
+    sem conversão a página anunciava a mudança com a data de amanhã.
+    """
+    empresa = await make_empresa(integration_db_session, nome="Empresa Fuso", slug="empresa-fuso")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="150",
+        nome="Linha Fuso",
+        slug="150-linha-fuso",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(6, 0))
+
+    # 01:30 UTC de dez dias atrás: local é o dia anterior às 22:30, e a janela
+    # da página (60 dias) ainda pega. Data longe de hoje para não colidir com a
+    # "última atualização" renderizada no rodapé da mesma página.
+    gravado = (utcnow() - timedelta(days=10)).replace(hour=1, minute=30, second=0, microsecond=0)
+    await make_mudanca_horario(
+        integration_db_session,
+        rota_id=rota.id,
+        hora_nova="08:00",
+        data=gravado,
+    )
+
+    response = await app_client.get(f"/rota/{rota.id}", follow_redirects=True)
+    assert response.status_code == 200
+    assert "Nova saída às 08:00" in response.text
+    assert (gravado - timedelta(hours=3)).strftime("%d/%m") in response.text
+    assert gravado.strftime("%d/%m") not in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_honeypot_salva_marcado_em_vez_de_sumir(app_client, integration_db_session):
+    """Nem o honeypot descarta: no contato todo sinal só marca.
+
+    Descartar dependia de o campo escondido ser prova de bot — e extensão de
+    navegador ou gerenciador de senha preenche campo escondido. A um recado por
+    mês, guardar spam custa menos que apagar mensagem de gente.
+    """
     response = await app_client.post(
         "/contato",
         data={
@@ -207,43 +250,140 @@ async def test_contato_honeypot_nao_persiste_recado(app_client, integration_db_s
             "email": "bot@example.com",
             "mensagem": "Spam",
             "honeypot_field": "preenchido",
-            "is_human": "true",
         },
     )
     assert response.status_code == 200
-    assert "Mensagem enviada com sucesso!" in response.text
+    assert "Mensagem enviada" in response.text
 
-    total = (await integration_db_session.execute(select(func.count(Recado.id)))).scalar_one()
-    assert total == 0
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
+    assert recado.suspeito is True
+    assert "campo escondido" in (recado.motivo_suspeita or "")
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_contato_sem_checkbox_humano_salva_como_suspeito(app_client, integration_db_session):
-    """Sem confirmação humana NÃO se perde a mensagem: salva e marca suspeito."""
+async def test_contato_com_sinal_forte_guarda_o_texto_mas_nao_o_anexo(
+    app_client, integration_db_session
+):
+    """Sinal forte não perde a mensagem, mas o anexo não vai para o disco.
+
+    A rotação da pasta apaga da imagem mais antiga para a mais nova. Deixar bot
+    gravar 5MB por envio empurraria para fora justamente as fotos que usuários
+    reais anexaram semanas antes.
+    """
+    jpeg = b"\xff\xd8\xff" + b"\x00" * 200
+
     response = await app_client.post(
         "/contato",
         data={
-            "nome": "Usuário",
-            "email": "u@example.com",
-            "mensagem": "Mensagem válida",
+            "nome": "Bot",
+            "email": "bot@example.com",
+            "mensagem": "Spam com foto",
+            "honeypot_field": "preenchido",
+        },
+        files={"imagem": ("spam.jpg", jpeg, "image/jpeg")},
+    )
+    assert response.status_code == 200
+
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
+    assert recado.mensagem == "Spam com foto"  # o texto fica
+    assert recado.imagem_path is None  # o anexo, não
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_corta_campos_no_tamanho_das_colunas(app_client, integration_db_session):
+    """Nome e mensagem entram no tamanho que a coluna promete.
+
+    O SQLite não impõe VARCHAR: sem o corte, um envio de 100KB entra inteiro e
+    só estoura o dia em que o banco for PostgreSQL.
+    """
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "N" * 5000,
+            "email": "e@example.com",
+            "mensagem": "M" * 100_000,
             "honeypot_field": "",
             **_make_antispam_fields(),
         },
     )
     assert response.status_code == 200
-    # Sucesso real: a mensagem foi salva (nada de bloqueio).
-    assert "Mensagem enviada" in response.text
 
     recado = (await integration_db_session.execute(select(Recado))).scalar_one()
-    assert recado.suspeito is True
-    assert "confirmação humana" in (recado.motivo_suspeita or "")
+    assert len(recado.nome) == 100
+    assert len(recado.mensagem) == 2000
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_contato_token_expirado_salva_como_suspeito(app_client, integration_db_session):
-    """Token expirado (usuário lento) não perde a mensagem: salva marcada."""
+async def test_contato_sem_token_nenhum_salva_marcado(app_client, integration_db_session):
+    """Envio sem `fts` — o caso de quem estava com o formulário aberto quando a
+    ADMIN_API_KEY girou. Antes sumia em silêncio com falso sucesso."""
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "Usuário",
+            "email": "u@example.com",
+            "mensagem": "Token do formulário morreu antes do envio",
+            "honeypot_field": "",
+        },
+    )
+    assert response.status_code == 200
+    assert "Mensagem enviada" in response.text
+
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
+    assert recado.mensagem == "Token do formulário morreu antes do envio"
+    assert recado.suspeito is True
+    assert "token válido" in (recado.motivo_suspeita or "")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_suspeito_tambem_notifica(app_client, integration_db_session, monkeypatch):
+    """Marcar não pode virar silenciar.
+
+    Suspeito que não notifica é bloqueio com passos extras: a mensagem existe no
+    banco e só aparece se alguém lembrar de abrir o painel. Vai como uma linha
+    curta, sem o corpo — dá para triar sem levar spam no telefone.
+    """
+    enviadas: list[str] = []
+
+    async def _fake_notificar(mensagem, projeto="usebusao", imagem_url=None):
+        enviadas.append(mensagem)
+
+    monkeypatch.setattr("app.routers.pages.notificar_cc", _fake_notificar)
+
+    response = await app_client.post(
+        "/contato",
+        data={
+            "nome": "Talvez Bot",
+            "email": "duvida@example.com",
+            "mensagem": "GANHE 1500 POR DIA https://exemplo.invalido/x",
+            "honeypot_field": "preenchido",
+        },
+    )
+    assert response.status_code == 200
+
+    recado = (await integration_db_session.execute(select(Recado))).scalar_one()
+    assert recado.suspeito is True
+
+    assert len(enviadas) == 1
+    assert "suspeito" in enviadas[0]
+    assert "Talvez Bot" in enviadas[0]
+    # O corpo do spam não vai junto.
+    assert "GANHE 1500" not in enviadas[0]
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_contato_token_expirado_nao_marca_mais(app_client, integration_db_session):
+    """Quem demora a escrever passa limpo.
+
+    A janela do token nunca acusou um spam sozinha nos 11 guardados nos backups,
+    e é o que mais ameaça mensagem real: escrever devagar, com foto anexa, e
+    estourar os 30 minutos. Deixou de marcar.
+    """
     import hmac as _hmac
     import time as _time
 
@@ -260,16 +400,16 @@ async def test_contato_token_expirado_salva_como_suspeito(app_client, integratio
             "email": "lento@example.com",
             "mensagem": "Deixei a aba aberta muito tempo antes de enviar",
             "honeypot_field": "",
-            "is_human": "true",
             "fts": f"{ts}.{sig}",
         },
     )
     assert response.status_code == 200
-    assert "Mensagem enviada" in response.text  # não se perde
+    assert "Mensagem enviada" in response.text
 
     recado = (await integration_db_session.execute(select(Recado))).scalar_one()
-    assert recado.suspeito is True
     assert recado.mensagem == "Deixei a aba aberta muito tempo antes de enviar"
+    assert recado.suspeito is False
+    assert recado.motivo_suspeita is None
 
 
 @pytest.mark.integration
