@@ -217,42 +217,6 @@
         </div>
     </div>
 
-    <!-- Faixa superior: votação do redesign novo (gostou / não gostou) -->
-    <div id="banner-voto" class="d-none">
-        <div class="launch-banner">
-            <div class="container">
-                <div class="launch-banner-inner">
-                    <span class="launch-banner-icon"><i class="bi bi-palette-fill"></i></span>
-                    <span class="launch-banner-text">
-                        <span class="voto-tag">Novidade</span>
-                        O site tá com <strong>cara nova</strong>. Curtiu do novo visual?
-                    </span>
-                    <div class="voto-banner-acoes" id="voto-banner-botoes">
-                        <button type="button" class="voto-btn voto-sim" data-voto="1"><span class="voto-emoji">☻</span> Gostei</button>
-                        <button type="button" class="voto-btn voto-nao" data-voto="0"><span class="voto-emoji">☹</span> Nem tanto</button>
-                    </div>
-                    <span class="voto-banner-obrigado" id="voto-banner-obrigado" style="display: none;">
-                        Valeu pelo voto! <span style="font-family: var(--font-body);">♥</span>
-                    </span>
-                    <button type="button" class="launch-banner-close" aria-label="Fechar" onclick="dismissBannerVoto()"><i class="bi bi-x-lg"></i></button>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- Revelação do banner: inline e síncrona de propósito (mesma razão do gate
-         .anim), para o banner não aparecer depois do primeiro paint empurrando a
-         página. Só na home e só para quem ainda não votou nem dispensou — fora da
-         home ele roubava a primeira dobra (na página de rota empurrava o
-         "PRÓXIMO SAI ÀS" para fora da tela no mobile). O resto (voto, confete,
-         recolher) está em static/js/app.js. -->
-    <script>
-        if (window.location.pathname === '/' &&
-            !localStorage.getItem('usebusao_voto_design') &&
-            !localStorage.getItem('usebusao_voto_banner_dismiss')) {
-            document.getElementById('banner-voto').classList.remove('d-none');
-        }
-    </script>
-
     <!-- Breadcrumb -->
     {% block breadcrumb %}{% endblock %}
 

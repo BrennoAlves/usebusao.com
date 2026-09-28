@@ -736,18 +736,8 @@ button.linha-row { width: 100%; }
 }
 .launch-banner-close:active { transform: translate(2px, 2px); }
 
-/* Colapso do banner ao fechar (item 12 do catálogo de motion) */
-#banner-voto { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.25s var(--ease-out), opacity 0.25s ease; }
-#banner-voto > * { overflow: hidden; min-height: 0; }
-#banner-voto.banner-collapsing { grid-template-rows: 0fr; opacity: 0; }
-
-/* ---- Votação do redesign (banner) ---- */
-.voto-tag {
-    display: inline-block; font-family: var(--font-display); font-weight: 700;
-    text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.5px;
-    background: var(--brutal-black); color: var(--brutal-yellow);
-    border-radius: 4px; padding: 1px 6px; margin-right: 4px; vertical-align: middle;
-}
+/* ---- Botões das faixas (hoje, a de instalar na tela inicial) ----
+   Nasceram na votação do redesign, que saiu do ar; o nome ficou. */
 .voto-banner-acoes { display: flex; gap: 8px; flex-shrink: 0; }
 .voto-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -757,16 +747,9 @@ button.linha-row { width: 100%; }
     box-shadow: 2px 2px 0 0 var(--brutal-black);
     transition: transform var(--dur-press) var(--ease-snap), box-shadow var(--dur-press) var(--ease-snap);
 }
-/* Glifos retrô monocromáticos (☻ / ☹) — sempre em tinta, nunca emoji colorido */
-.voto-btn .voto-emoji {
-    font-size: 1.15rem; line-height: 1; color: var(--brutal-black);
-    font-family: var(--font-body); font-variant-emoji: text;
-}
 .voto-sim { background: var(--brutal-cyan); color: #fff; }
-.voto-nao { background: #fff; color: var(--brutal-black); }
 .voto-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--brutal-black); }
 .voto-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
-.voto-banner-obrigado { flex-shrink: 0; font-weight: 700; font-size: 0.9rem; color: var(--brutal-black); }
 
 @media (max-width: 575.98px) {
     /* Faixa quebra em duas linhas: ícone+texto+fechar em cima, botões embaixo */
@@ -775,24 +758,8 @@ button.linha-row { width: 100%; }
     .launch-banner-text { order: 2; flex: 1 1 0; min-width: 0; font-size: 0.82rem; }
     .launch-banner-close { order: 3; }
     .voto-banner-acoes { order: 4; flex: 1 1 100%; }
-    .voto-banner-obrigado { order: 4; flex: 1 1 100%; }
     .voto-banner-acoes .voto-btn { flex: 1; padding: 7px 10px; font-size: 0.82rem; }
 }
-
-/* Confete neobrutalista caindo pela tela (quadradinhos e bolinhas com contorno de tinta) */
-#voto-fx { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
-.confete {
-    position: absolute; top: -12vh; width: 12px; height: 12px;
-    border: 1.5px solid var(--brutal-black); will-change: transform, opacity;
-    animation: confete-cai 1.5s var(--ease-out) forwards;
-}
-@keyframes confete-cai {
-    0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
-    10%  { opacity: 1; }
-    100% { transform: translateY(112vh) rotate(720deg); opacity: 0.9; }
-}
-/* O tratamento de reduced-motion do confete foi para o bloco único no fim do
-   arquivo — havia dois @media (prefers-reduced-motion) separados. */
 
 .banner-bus-ascii {
     animation: busSlideIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
@@ -1780,8 +1747,6 @@ button.linha-row { width: 100%; }
     ::view-transition-image-pair(*),
     ::view-transition-old(root),
     ::view-transition-new(root) { animation: none !important; }
-    /* Reforço: o votoConfete() do app.js já nem cria os confetes neste modo. */
-    .confete { opacity: 0; }
 }
 
 /* ---- Mobile ---- */

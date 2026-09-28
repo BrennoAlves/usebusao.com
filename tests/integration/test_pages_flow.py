@@ -631,3 +631,21 @@ async def test_mudanca_recente_diz_de_onde_sai(app_client, integration_db_sessio
 
     response = await app_client.get(f"/rota/{rota.id}", follow_redirects=True)
     assert "A saída das 06:00 de Colinas del Rei deixou de existir aos sábados." in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_votacao_do_redesign_saiu_do_ar(app_client):
+    """A faixa "Curtiu do novo visual?" saiu da home, e o endpoint do voto junto.
+
+    O resultado da votação continua no dashboard do admin; o banner de
+    instalar o app (que reusa os botões) continua na página.
+    """
+    home = await app_client.get("/")
+    assert home.status_code == 200
+    assert 'id="banner-voto"' not in home.text
+    assert "novo visual" not in home.text
+    assert 'id="install-banner"' in home.text
+
+    voto = await app_client.post("/api/voto-design", json={"gostou": True})
+    assert voto.status_code in (404, 405)

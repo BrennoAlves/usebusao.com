@@ -29,7 +29,6 @@ from ..models import (
     HorarioEspecial,
     MudancaHorario,
     Rota,
-    VotoDesign,
 )
 from ..services.conteudo_rota import gerar_conteudo_rota
 from ..services.corredores import agrupar_corredores, montar_corredor, slug_do_corredor
@@ -1285,40 +1284,3 @@ async def remover_adote_selfservice(
     await db.commit()
 
     return JSONResponse({"success": True})
-
-
-@router.post("/api/voto-design")
-async def votar_design(request: Request, db: AsyncSession = Depends(get_db)):
-    """Registra o voto do visitante sobre o novo design (gostou / não gostou).
-
-    Um voto por IP (revotar apenas atualiza a escolha) — evita spam por refresh.
-    Retorna os totais agregados.
-    """
-    body = await request.json()
-    gostou = bool(body.get("gostou"))
-    client_ip = request.client.host if request.client else None
-
-    existente = None
-    if client_ip:
-        existente = (
-            await db.execute(select(VotoDesign).where(VotoDesign.ip_origem == client_ip))
-        ).scalar_one_or_none()
-
-    if existente is not None:
-        existente.gostou = gostou
-    else:
-        db.add(VotoDesign(gostou=gostou, ip_origem=client_ip))
-    await db.commit()
-
-    positivos = (
-        await db.execute(
-            select(func.count(VotoDesign.id)).where(VotoDesign.gostou == True)  # noqa: E712
-        )
-    ).scalar() or 0
-    negativos = (
-        await db.execute(
-            select(func.count(VotoDesign.id)).where(VotoDesign.gostou == False)  # noqa: E712
-        )
-    ).scalar() or 0
-
-    return JSONResponse({"success": True, "gostou": positivos, "nao_gostou": negativos})
