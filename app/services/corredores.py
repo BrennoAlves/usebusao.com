@@ -16,11 +16,10 @@ Funções puras: recebem rotas e horários já carregados, não tocam o banco.
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from ..utils.texto import chave_canonica
 from .feriados import dia_efetivo
 from .quadro_horarios import formatar_hora, nome_curto_sentido
 
@@ -29,18 +28,6 @@ _MINUSCULAS = {"de", "da", "do", "das", "dos", "del", "e", "di", "du"}
 
 # Palavras que aparecem no nome de qualquer viação e não distinguem nenhuma.
 _GENERICAS = {"viacao", "transporte", "transportes", "turismo", "ltda", "me", "eireli"}
-
-
-def _chave(nome: str | None) -> str:
-    """Forma canônica de uma ponta, para comparar grafias diferentes.
-
-    ``SÃO JOÃO DEL REI``, ``São João Del Rei`` e ``sao joao del rei`` colapsam
-    todos na mesma chave.
-    """
-    if not nome:
-        return ""
-    texto = unicodedata.normalize("NFKD", nome.strip()).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", texto.lower()).strip("-")
 
 
 def titulo(nome: str | None) -> str:
@@ -70,7 +57,7 @@ def nome_curto_empresa(nome: str | None) -> str:
     """
     if not nome:
         return ""
-    restantes = [w for w in nome.split() if _chave(w) not in _GENERICAS]
+    restantes = [w for w in nome.split() if chave_canonica(w) not in _GENERICAS]
     return " ".join(restantes) if restantes else nome.strip()
 
 
@@ -101,7 +88,7 @@ def slug_do_corredor(origem: str | None, destino: str | None) -> str | None:
     Usado pela página da linha para linkar de volta ao trecho — o mesmo
     critério de ``agrupar_corredores``, para os dois nunca discordarem.
     """
-    ka, kb = _chave(origem), _chave(destino)
+    ka, kb = chave_canonica(origem), chave_canonica(destino)
     if not ka or not kb or ka == kb:
         return None
     return _slug_corredor(ka, kb)
@@ -115,7 +102,7 @@ def agrupar_corredores(rotas) -> dict[str, Corredor]:
     """
     corredores: dict[str, Corredor] = {}
     for rota in rotas:
-        ka, kb = _chave(rota.origem), _chave(rota.destino)
+        ka, kb = chave_canonica(rota.origem), chave_canonica(rota.destino)
         if not ka or not kb or ka == kb:
             continue
 
@@ -145,13 +132,13 @@ def _sentido_da_saida(rota, observacao: str | None, chave_a: str) -> str:
     não soube a cidade e gravou um nome genérico, cai para a origem da rota.
     """
     de_onde = nome_curto_sentido(observacao) if observacao else ""
-    chave_saida = _chave(de_onde)
+    chave_saida = chave_canonica(de_onde)
     if chave_saida in (chave_a,):
         return "ab"
     if chave_saida:
         return "ba"
     # Sem sentido legível: assume que a primeira direção sai da origem da rota.
-    return "ab" if _chave(rota.origem) == chave_a else "ba"
+    return "ab" if chave_canonica(rota.origem) == chave_a else "ba"
 
 
 def montar_corredor(corredor: Corredor, horarios_por_rota: dict[int, list], agora: datetime):

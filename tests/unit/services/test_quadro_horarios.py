@@ -139,6 +139,16 @@ def test_quadro_de_evento_achata_tudo_numa_lista():
     assert [e["hora"] for e in quadro["dir2"]["todos"]] == ["08:00"]
 
 
+def test_quadro_de_evento_nao_diz_que_so_roda_na_segunda():
+    """Regressão: o dia_semana=0 de todo evento virava "só seg" em cada saída."""
+    horarios = [_h(0, "07:00", IDA), _h(0, "08:00", VOLTA)]
+    quadro = montar_quadro_evento(_rota(), horarios)
+
+    for direcao in ("dir1", "dir2"):
+        for entrada in quadro[direcao]["todos"]:
+            assert "dias" not in entrada and "dias_rotulo" not in entrada, entrada
+
+
 # --- agrupar / expandir ----------------------------------------------------
 
 

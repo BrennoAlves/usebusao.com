@@ -266,7 +266,9 @@ def montar_quadro_evento(rota, horarios) -> dict:
     painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Consequência:
     ``montar_quadro`` joga tudo em "uteis" e os outros períodos vêm vazios — o
     achatamento abaixo depende disso, mas continua correto se algum registro
-    legado tiver outro dia.
+    legado tiver outro dia. Pelo mesmo motivo toda entrada chega marcada como
+    "só seg" (``dias=[0]``), o que num evento não quer dizer nada: a marca sai
+    no achatamento.
     """
     base = montar_quadro(rota, horarios)
     resultado = {
@@ -283,7 +285,9 @@ def montar_quadro_evento(rota, horarios) -> dict:
                 if chave in vistos:
                     continue
                 vistos.add(chave)
-                resultado[direcao]["todos"].append(entrada)
+                resultado[direcao]["todos"].append(
+                    {k: v for k, v in entrada.items() if k not in ("dias", "dias_rotulo")}
+                )
 
     return resultado
 

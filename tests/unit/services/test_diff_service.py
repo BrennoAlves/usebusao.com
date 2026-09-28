@@ -96,6 +96,19 @@ class TestParearPorDia:
         assert unp_rem == ["18:00"]
         assert unp_add == ["22:00"]
 
+    def test_hora_repetida_so_pareia_uma_copia(self):
+        """Regressão: com duas remoções 06:20, parear uma sumia com as duas (set)."""
+        paired, unp_rem, unp_add = _parear_por_dia(["06:20", "06:20"], ["06:30"])
+        assert paired == [("06:20", "06:30")]
+        assert unp_rem == ["06:20"]
+        assert unp_add == []
+
+    def test_adicao_repetida_so_pareia_uma_copia(self):
+        paired, unp_rem, unp_add = _parear_por_dia(["06:20"], ["06:30", "06:30"])
+        assert paired == [("06:20", "06:30")]
+        assert unp_rem == []
+        assert unp_add == ["06:30"]
+
     def test_empty_removals(self):
         paired, unp_rem, unp_add = _parear_por_dia([], ["08:00"])
         assert paired == []
@@ -551,3 +564,154 @@ async def test_grade_regravada_mesmo_sem_mudanca_registravel(db_session):
 
     assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
     assert await _grade(db_session, rota.id) == [(1, "09:00", "Saída de A")]
+
+
+# ── Várias saídas na mesma hora ──
+#
+# Regressão: a chave (dia, sentido, hora) indexava um dict, e a 103 tem três
+# 06:20 saindo do Tijuco, cada uma com a sua nota. Só uma sobrevivia de cada
+# lado: saída a mais ou a menos passava em branco e a ordem das linhas
+# inventava "Nota alterada".
+
+TIJUCO = "Saída do TIJUCO"
+
+
+async def _rota_com_0620(db, slug, notas):
+    empresa = await make_empresa(db, nome=f"Empresa {slug}", slug=slug)
+    rota = await make_rota(db, empresa_id=empresa.id, numero="103", nome="Tijuco")
+    for nota in notas:
+        await make_horario(
+            db, rota_id=rota.id, dia_semana=0, hora=time(6, 20), observacao=TIJUCO, nota=nota
+        )
+    return rota
+
+
+async def _mudancas(db, rota_id):
+    return (
+        (await db.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota_id)))
+        .scalars()
+        .all()
+    )
+
+
+def _0620(*notas):
+    return [{"dia_semana": 0, "hora": "06:20", "observacao": TIJUCO, "nota": n} for n in notas]
+
+
+@pytest.mark.asyncio
+async def test_mesma_grade_em_outra_ordem_nao_e_mudanca(db_session):
+    rota = await _rota_com_0620(db_session, "tres-0620-a", ["DKN", "EL", None])
+
+    stats = await compare_and_update_horarios(db_session, rota.id, _0620(None, "DKN", "EL"))
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
+    assert await _mudancas(db_session, rota.id) == []
+
+
+@pytest.mark.asyncio
+async def test_uma_das_tres_saidas_removida(db_session):
+    rota = await _rota_com_0620(db_session, "tres-0620-b", ["DKN", "EL", None])
+
+    stats = await compare_and_update_horarios(db_session, rota.id, _0620("DKN", None))
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 1, "alteracoes": 0}
+    (m,) = await _mudancas(db_session, rota.id)
+    assert (m.tipo, m.hora_anterior) == (MudancaHorario.TIPO_REMOCAO, "06:20")
+    assert sorted(n for _, _, _, n in await _grade_com_nota(db_session, rota.id)) == ["", "DKN"]
+
+
+@pytest.mark.asyncio
+async def test_saida_nova_na_mesma_hora_e_adicao(db_session):
+    rota = await _rota_com_0620(db_session, "tres-0620-c", [None])
+
+    stats = await compare_and_update_horarios(db_session, rota.id, _0620(None, "EL"))
+    await db_session.commit()
+
+    assert stats == {"adicoes": 1, "remocoes": 0, "alteracoes": 0}
+    (m,) = await _mudancas(db_session, rota.id)
+    assert (m.tipo, m.hora_nova) == (MudancaHorario.TIPO_ADICAO, "06:20")
+
+
+@pytest.mark.asyncio
+async def test_notas_trocadas_na_mesma_quantidade_sao_pareadas(db_session):
+    rota = await _rota_com_0620(db_session, "tres-0620-d", ["DKN", "EL", None])
+
+    stats = await compare_and_update_horarios(db_session, rota.id, _0620("VF", "DKN", None))
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 1}
+    (m,) = await _mudancas(db_session, rota.id)
+    assert m.tipo == MudancaHorario.TIPO_ALTERACAO
+    assert "Nota alterada de 'EL' para 'VF'" in m.detalhes
+
+
+@pytest.mark.asyncio
+async def test_saida_a_mais_vira_hora_mudada_com_a_adicao_vizinha(db_session):
+    """A saída que sobrou das três entra no pareamento de hora mudada."""
+    rota = await _rota_com_0620(db_session, "tres-0620-e", ["DKN", "EL", None])
+
+    novos = _0620("DKN", None)
+    novos.append({"dia_semana": 0, "hora": "06:30", "observacao": TIJUCO, "nota": "EL"})
+    stats = await compare_and_update_horarios(db_session, rota.id, novos)
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 1}
+    (m,) = await _mudancas(db_session, rota.id)
+    assert (m.tipo, m.hora_anterior, m.hora_nova) == (
+        MudancaHorario.TIPO_ALTERACAO_HORARIO,
+        "06:20",
+        "06:30",
+    )
+
+
+async def _grade_com_nota(db, rota_id):
+    linhas = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars()
+    return sorted(
+        (h.dia_semana, h.hora.strftime("%H:%M"), h.observacao, h.nota or "") for h in linhas
+    )
+
+
+# ── Os dois rótulos renomeados de uma vez ──
+
+
+@pytest.mark.asyncio
+async def test_renomeacao_dos_dois_sentidos_nao_cruza(db_session):
+    """Regressão: com a mesma hora nos dois lados, o pareamento trocava os sentidos.
+
+    "Saída da Cidade" virava "Saída de Y" na hora que existia nas duas pontas,
+    e o histórico dizia que a saída tinha mudado de lado.
+    """
+    empresa = await make_empresa(db_session, nome="Dois Rótulos", slug="dois-rotulos")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="530", nome="Dois rótulos")
+    antigos = [("Saída da Cidade", "06:00"), ("Saída da Cidade", "07:00")]
+    antigos += [("Saída do Trevo", "06:00"), ("Saída do Trevo", "08:00")]
+    for sentido, hora in antigos:
+        await make_horario(
+            db_session,
+            rota_id=rota.id,
+            dia_semana=0,
+            hora=time.fromisoformat(hora),
+            observacao=sentido,
+        )
+
+    novos = [("Saída de Y", "06:00"), ("Saída de Y", "08:00")]
+    novos += [("Saída de X", "06:00"), ("Saída de X", "07:00")]
+    stats = await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [{"dia_semana": 0, "hora": h, "observacao": s} for s, h in novos],
+    )
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 4}
+    renomeadas = {(m.hora_anterior, m.detalhes) for m in await _mudancas(db_session, rota.id)}
+    cidade_x = "Observação alterada de 'Saída da Cidade' para 'Saída de X'"
+    trevo_y = "Observação alterada de 'Saída do Trevo' para 'Saída de Y'"
+    assert renomeadas == {
+        ("06:00", cidade_x),
+        ("07:00", cidade_x),
+        ("06:00", trevo_y),
+        ("08:00", trevo_y),
+    }

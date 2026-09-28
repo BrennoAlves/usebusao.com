@@ -21,7 +21,12 @@ from ...models import Empresa, Horario, Rota
 from ...services.diff import compare_and_update_horarios as diff_compare
 from ...services.excel_service import compute_diff, export_to_xlsx, import_from_xlsx
 from ...services.gemini_service import GeminiService
-from ...services.quadro_horarios import agrupar_por_periodo, expandir_por_periodo, formatar_hora
+from ...services.quadro_horarios import (
+    DIAS_CURTO,
+    agrupar_por_periodo,
+    expandir_por_periodo,
+    formatar_hora,
+)
 from .dependencias import ADMIN_PREFIX, get_admin_session, require_api_auth, templates
 
 settings = get_settings()
@@ -106,6 +111,7 @@ async def admin_horarios_page(
             "empresas_json": empresas_json,
             "horarios_json": horarios_json,
             "rota_info_json": rota_info_json,
+            "dias_curto_json": json.dumps(list(DIAS_CURTO), ensure_ascii=False),
             "initial_empresa_id": empresa_id,
             "initial_rota_id": rota_id,
             "gemini_enabled": settings.gemini_enabled and bool(settings.gemini_api_key),

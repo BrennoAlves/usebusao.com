@@ -6,9 +6,9 @@ separando variantes (Mococa, Iago, Direto) em rotas distintas.
 """
 
 import re
-import unicodedata
 
 from ..custom_types import HorarioScrapedData, RotaScrapedData
+from ..utils.texto import chave_canonica
 from .playwright_base import PlaywrightBaseScraper
 
 
@@ -304,12 +304,6 @@ class EdilsonScraper(PlaywrightBaseScraper):
         return horarios
 
 
-def _chave_lugar(nome: str) -> str:
-    """``"São João del-Rei"`` e ``"São João Del Rei"`` viram a mesma chave."""
-    texto = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", texto.lower()).strip("-")
-
-
 def _tabela_da_rota(table, origem: str | None) -> bool:
     """Diz se a tabela é da rota da aba, pela seção "Saída de X" que a envolve.
 
@@ -327,4 +321,4 @@ def _tabela_da_rota(table, origem: str | None) -> bool:
     )
     if not m:
         return True
-    return _chave_lugar(m.group(1)) == _chave_lugar(origem)
+    return chave_canonica(m.group(1)) == chave_canonica(origem)

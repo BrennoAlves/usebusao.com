@@ -10,6 +10,11 @@ costuma existir nas duas pontas da linha: sem ele, as duas saídas caíam na
 mesma chave e a mudança num lado só passava em branco — a saída removida
 continuava no ar.
 
+A mesma chave pode ter várias saídas (a 103 tem três 06:20 saindo do Tijuco,
+cada uma com a sua nota), então cada chave guarda uma lista: saída a mais ou
+a menos vira adição ou remoção, e nota diferente na mesma quantidade vira
+"Nota alterada".
+
 Usa pareamento inteligente: quando um horário é removido e outro
 é adicionado no mesmo dia e sentido (dentro de 60min), registra como
 "alteração de horário" em vez de remoção + adição separadas.
@@ -17,7 +22,8 @@ Agrupa mudanças idênticas entre dias (ex: "Seg a Sex").
 """
 
 from collections import Counter, defaultdict
-from datetime import datetime, time, timedelta
+from collections.abc import Iterable
+from datetime import datetime, timedelta
 from typing import Final
 
 from sqlalchemy import delete, select
@@ -31,6 +37,7 @@ from ..constants import get_dia_nome
 from ..custom_types import DiffStats, HorarioScrapedData
 from ..models import Horario, MudancaHorario, Rota
 from ..utils.cache import cache_5m
+from .quadro_horarios import formatar_hora
 
 # Threshold em minutos para parear remoção + adição como alteração de horário
 _PAIRING_THRESHOLD_MIN: Final[int] = 60
@@ -93,6 +100,10 @@ def _parear_por_dia(
 ) -> tuple[list[tuple[str, str]], list[str], list[str]]:
     """Parea remoções com adições por proximidade temporal num mesmo dia.
 
+    A mesma hora pode aparecer mais de uma vez (várias saídas no mesmo
+    horário); o controle é por posição, para que parear uma cópia não leve as
+    outras junto.
+
     Returns:
         (paired, unpaired_removals, unpaired_additions)
         paired: lista de (hora_anterior, hora_nova)
@@ -105,9 +116,10 @@ def _parear_por_dia(
     add_sorted = sorted(additions, key=_hora_to_minutes)
 
     paired: list[tuple[str, str]] = []
+    used_removals: set[int] = set()
     used_additions: set[int] = set()
 
-    for rem_hora in rem_sorted:
+    for r, rem_hora in enumerate(rem_sorted):
         rem_min = _hora_to_minutes(rem_hora)
         best_idx = -1
         best_diff = _PAIRING_THRESHOLD_MIN + 1
@@ -122,12 +134,11 @@ def _parear_por_dia(
 
         if best_idx >= 0 and best_diff <= _PAIRING_THRESHOLD_MIN:
             paired.append((rem_hora, add_sorted[best_idx]))
+            used_removals.add(r)
             used_additions.add(best_idx)
 
-    paired_removals = {p[0] for p in paired}
-    paired_additions = {p[1] for p in paired}
-    unpaired_rem = [h for h in rem_sorted if h not in paired_removals]
-    unpaired_add = [h for h in add_sorted if h not in paired_additions]
+    unpaired_rem = [h for r, h in enumerate(rem_sorted) if r not in used_removals]
+    unpaired_add = [h for i, h in enumerate(add_sorted) if i not in used_additions]
 
     return paired, unpaired_rem, unpaired_add
 
@@ -175,10 +186,50 @@ async def _update_horarios(
 
 # (dia_semana, sentido, "HH:MM") — ver docstring do módulo.
 Chave = tuple[int, str | None, str]
+# Uma saída no diff: (chave, nota, linha do banco ou dict raspado).
+Saida = tuple[Chave, str | None, object]
 
 
-def _hora_str(hora: time | str) -> str:
-    return hora.strftime("%H:%M") if isinstance(hora, time) else str(hora)[:5]
+def _saidas_por_chave(saidas: Iterable[Saida]) -> dict[Chave, list[Saida]]:
+    """Agrupa as saídas por chave, em lista — a mesma chave pode ter várias.
+
+    Saída idêntica (mesma chave e mesma nota) conta uma vez: a tela também a
+    mostra uma vez só, então linha duplicada no banco não é saída a mais.
+    """
+    grupos: dict[Chave, list[Saida]] = defaultdict(list)
+    vistas: set[tuple[Chave, str | None]] = set()
+    for saida in saidas:
+        chave, nota, _ = saida
+        if (chave, nota) in vistas:
+            continue
+        vistas.add((chave, nota))
+        grupos[chave].append(saida)
+    return grupos
+
+
+def _casar_por_nota(
+    antigas: list[Saida], novas: list[Saida]
+) -> tuple[list[tuple[Saida, Saida]], list[Saida], list[Saida]]:
+    """Casa as saídas antigas com as novas: nota igual com nota igual, o resto em ordem.
+
+    Devolve ``(pares, sobra_antiga, sobra_nova)``. Par de notas diferentes é
+    "Nota alterada"; sobra é saída a menos (remoção) ou a mais (adição).
+    """
+    restantes = list(novas)
+    pares: list[tuple[Saida, Saida]] = []
+    sobra_antiga: list[Saida] = []
+    for antiga in antigas:
+        igual = next((n for n in restantes if n[1] == antiga[1]), None)
+        if igual is None:
+            sobra_antiga.append(antiga)
+        else:
+            pares.append((antiga, igual))
+            restantes = [n for n in restantes if n is not igual]
+    sobra_antiga.sort(key=lambda s: s[1] or "")
+    restantes.sort(key=lambda s: s[1] or "")
+    n = min(len(sobra_antiga), len(restantes))
+    pares += list(zip(sobra_antiga[:n], restantes[:n], strict=True))
+    return pares, sobra_antiga[n:], restantes[n:]
 
 
 def _sentidos_por_dias(
@@ -187,11 +238,12 @@ def _sentidos_por_dias(
     """Junta num registro só os sentidos em que a mesma mudança caiu nos mesmos dias.
 
     A mesma hora costuma mudar nas duas pontas de uma vez; sem isso o
-    "Mudou recentemente" mostraria a frase repetida.
+    "Mudou recentemente" mostraria a frase repetida. Um dia pode aparecer
+    repetido (duas saídas na mesma hora); na frase ele conta uma vez.
     """
     por_dias: dict[tuple[int, ...], list[str]] = defaultdict(list)
     for sentido, dias in por_sentido.items():
-        por_dias[tuple(sorted(dias))].append(sentido or "")
+        por_dias[tuple(sorted(set(dias)))].append(sentido or "")
     return [(list(dias), sorted(s for s in sentidos if s)) for dias, sentidos in por_dias.items()]
 
 
@@ -202,24 +254,54 @@ def _descrever_quando(dias: list[int], sentidos: list[str]) -> str:
 
 
 def _achar_renomeacoes(
-    removidas: list[Chave], adicionadas: list[Chave], antigos: set, novos: set
-) -> list[tuple[Chave, Chave]]:
+    removidas: list[Saida], adicionadas: list[Saida], antigos: set, novos: set
+) -> list[tuple[Saida, Saida]]:
     """Pares (removida, adicionada) que são só o rótulo do sentido trocando de nome.
 
     Só vale quando o rótulo antigo sumiu da grade e o novo não existia — como
     "Saída da Cidade" virando "Saída de TIJUCO" quando o scraper aprende a
     origem. Se os dois rótulos continuam existindo, a hora mudou de lado de
     verdade e é remoção num sentido + adição no outro.
+
+    Quando os dois rótulos mudam de uma vez, a mesma hora costuma existir nas
+    duas pontas; parear hora a hora cruzava os sentidos. Por isso primeiro se
+    decide qual rótulo novo é cada antigo — pelo número de (dia, hora) em
+    comum, um para um, maior contagem primeiro — e só então se pareia, dentro
+    de cada par de rótulos.
     """
-    pares = []
-    livres = [a for a in adicionadas if a[1] not in antigos]
-    for rem in removidas:
-        if rem[1] in novos:
-            continue
-        alvo = next((a for a in livres if a[0] == rem[0] and a[2] == rem[2]), None)
-        if alvo:
-            pares.append((rem, alvo))
-            livres.remove(alvo)
+
+    def por_rotulo(saidas: list[Saida], rotulos: set) -> dict:
+        grupos: dict = defaultdict(lambda: defaultdict(list))
+        for saida in saidas:
+            (dia, rotulo, hora), _, _ = saida
+            if rotulo in rotulos:
+                grupos[rotulo][(dia, hora)].append(saida)
+        return grupos
+
+    rem = por_rotulo(removidas, {s[0][1] for s in removidas} - novos)
+    add = por_rotulo(adicionadas, {s[0][1] for s in adicionadas} - antigos)
+
+    candidatos = []
+    for antigo, horas_antigas in rem.items():
+        for novo, horas_novas in add.items():
+            comum = sum(
+                min(len(horas_antigas[dh]), len(horas_novas[dh]))
+                for dh in horas_antigas.keys() & horas_novas.keys()
+            )
+            if comum:
+                candidatos.append((comum, antigo, novo))
+    candidatos.sort(key=lambda c: (-c[0], str(c[1]), str(c[2])))
+
+    mapa: dict = {}
+    for _, antigo, novo in candidatos:
+        if antigo not in mapa and novo not in mapa.values():
+            mapa[antigo] = novo
+
+    pares: list[tuple[Saida, Saida]] = []
+    for antigo, novo in mapa.items():
+        for dh in sorted(rem[antigo].keys() & add[novo].keys()):
+            casados, _, _ = _casar_por_nota(rem[antigo][dh], add[novo][dh])
+            pares += casados
     return pares
 
 
@@ -233,34 +315,45 @@ async def compare_and_update_horarios(
     result = await db.execute(query)
     existing = result.scalars().all()
 
-    existing_map: dict[Chave, Horario] = {
-        (h.dia_semana, h.observacao, _hora_str(h.hora)): h for h in existing
-    }
-    new_map: dict[Chave, HorarioScrapedData] = {
-        (h["dia_semana"], h.get("observacao"), h["hora"]): h for h in new_horarios
-    }
+    antigas = _saidas_por_chave(
+        ((h.dia_semana, h.observacao, formatar_hora(h.hora)), h.nota or None, h) for h in existing
+    )
+    novas = _saidas_por_chave(
+        ((h["dia_semana"], h.get("observacao"), h["hora"]), h.get("nota") or None, h)
+        for h in new_horarios
+    )
 
     stats: DiffStats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
 
-    removidas = [k for k in existing_map if k not in new_map]
-    adicionadas = [k for k in new_map if k not in existing_map]
+    # Mesma chave dos dois lados: casa por nota; o que sobra é saída a menos
+    # ou a mais naquela hora.
+    mesmas: list[tuple[Saida, Saida]] = []
+    removidas: list[Saida] = []
+    adicionadas: list[Saida] = []
+    for chave in sorted(antigas.keys() | novas.keys(), key=str):
+        pares, sobra_antiga, sobra_nova = _casar_por_nota(
+            antigas.get(chave, []), novas.get(chave, [])
+        )
+        mesmas += pares
+        removidas += sobra_antiga
+        adicionadas += sobra_nova
 
     renomeacoes = _achar_renomeacoes(
         removidas,
         adicionadas,
-        antigos={k[1] for k in existing_map},
-        novos={k[1] for k in new_map},
+        antigos={k[1] for k in antigas},
+        novos={k[1] for k in novas},
     )
-    for rem, add in renomeacoes:
-        removidas.remove(rem)
-        adicionadas.remove(add)
+    renomeadas = {id(s) for par in renomeacoes for s in par}
+    removidas = [s for s in removidas if id(s) not in renomeadas]
+    adicionadas = [s for s in adicionadas if id(s) not in renomeadas]
 
     # Pareamento de hora mudada: só dentro do mesmo dia e do mesmo sentido.
     rem_por_grupo: dict[tuple[int, str | None], list[str]] = defaultdict(list)
     add_por_grupo: dict[tuple[int, str | None], list[str]] = defaultdict(list)
-    for dia, sentido, hora in removidas:
+    for (dia, sentido, hora), _, _ in removidas:
         rem_por_grupo[(dia, sentido)].append(hora)
-    for dia, sentido, hora in adicionadas:
+    for (dia, sentido, hora), _, _ in adicionadas:
         add_por_grupo[(dia, sentido)].append(hora)
 
     # (hora_anterior, hora_nova) / hora → sentido → dias
@@ -270,7 +363,7 @@ async def compare_and_update_horarios(
     removal_groups: dict[str, dict[str | None, list[int]]] = defaultdict(lambda: defaultdict(list))
     addition_groups: dict[str, dict[str | None, list[int]]] = defaultdict(lambda: defaultdict(list))
 
-    for dia, sentido in rem_por_grupo.keys() | add_por_grupo.keys():
+    for dia, sentido in sorted(rem_por_grupo.keys() | add_por_grupo.keys(), key=str):
         paired, unp_rem, unp_add = _parear_por_dia(
             rem_por_grupo.get((dia, sentido), []),
             add_por_grupo.get((dia, sentido), []),
@@ -329,25 +422,25 @@ async def compare_and_update_horarios(
             logger.info(f"Addition: {hora} {quando}")
 
     # Mesma saída com rótulo de sentido renomeado e/ou nota diferente.
-    pares_iguais = [(k, k) for k in existing_map.keys() & new_map.keys()]
-    for chave_antiga, chave_nova in sorted(renomeacoes + pares_iguais, key=str):
-        existing_h = existing_map[chave_antiga]
-        new_h = new_map[chave_nova]
+    def ordem(par: tuple[Saida, Saida]) -> tuple:
+        (chave_antiga, nota_antiga, _), (chave_nova, nota_nova, _) = par
+        return (str(chave_antiga), str(chave_nova), nota_antiga or "", nota_nova or "")
 
-        obs_changed = existing_h.observacao != new_h.get("observacao")
-        nota_changed = existing_h.nota != new_h.get("nota")
+    for (chave_antiga, nota_antiga, _), (chave_nova, nota_nova, _) in sorted(
+        renomeacoes + mesmas, key=ordem
+    ):
+        obs_changed = chave_antiga[1] != chave_nova[1]
+        nota_changed = nota_antiga != nota_nova
 
         if obs_changed or nota_changed:
             stats["alteracoes"] += 1
             detalhes_parts = []
             if obs_changed:
                 detalhes_parts.append(
-                    f"Observação alterada de '{existing_h.observacao}' para '{new_h.get('observacao')}'"
+                    f"Observação alterada de '{chave_antiga[1]}' para '{chave_nova[1]}'"
                 )
             if nota_changed:
-                detalhes_parts.append(
-                    f"Nota alterada de '{existing_h.nota}' para '{new_h.get('nota')}'"
-                )
+                detalhes_parts.append(f"Nota alterada de '{nota_antiga}' para '{nota_nova}'")
             await _record_change(
                 db,
                 rota_id=rota_id,
@@ -363,7 +456,7 @@ async def compare_and_update_horarios(
     # olha o conteúdo inteiro, não os contadores acima: se o registro de
     # mudanças deixar passar algum caso, o dado publicado continua certo.
     conteudo_antigo = Counter(
-        (h.dia_semana, h.observacao, _hora_str(h.hora), h.nota) for h in existing
+        (h.dia_semana, h.observacao, formatar_hora(h.hora), h.nota) for h in existing
     )
     conteudo_novo = Counter(
         (h["dia_semana"], h.get("observacao"), h["hora"], h.get("nota")) for h in new_horarios

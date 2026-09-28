@@ -12,7 +12,7 @@ costura entre eles varia.
 
 from __future__ import annotations
 
-from .quadro_horarios import PERIODOS, nome_curto_sentido
+from .quadro_horarios import PERIODOS, nome_curto_sentido, rotulo_dias
 
 # Conectores que ficam minúsculos no meio de um nome próprio (title case pt-BR).
 _MINUSCULAS = {"de", "da", "do", "das", "dos", "del", "e", "di", "du"}
@@ -80,8 +80,27 @@ def _fmt(m: int) -> str:
 
 
 def _combinar_periodo(dir1: list[dict], dir2: list[dict]) -> dict | None:
-    """Junta os dois sentidos de um mesmo período para stats agregadas do dia."""
-    return _stats_periodo((dir1 or []) + (dir2 or []))
+    """Junta os dois sentidos de um mesmo período para stats agregadas do dia.
+
+    Só entram as saídas que rodam o período inteiro: a de dia útil marcada com
+    ``dias`` (só seg e sex, só ter) não é "o primeiro ônibus de segunda a
+    sexta" — ela tem frase própria (``_frase_parciais``).
+    """
+    return _stats_periodo([e for e in (dir1 or []) + (dir2 or []) if not e.get("dias")])
+
+
+def _parciais(dir1: list[dict], dir2: list[dict]) -> list[dict]:
+    """As saídas de dia útil que não rodam os cinco dias, dos dois sentidos."""
+    return [e for e in (dir1 or []) + (dir2 or []) if e.get("dias") and e.get("hora")]
+
+
+def _frase_parciais(parciais: list[dict]) -> str:
+    """Frase das saídas parciais: ``Algumas saídas não rodam ...: 05:30 só ter, 09:30 só seg e sex.``"""
+    itens = sorted({(e["hora"], rotulo_dias(e["dias"])) for e in parciais})
+    lista = ", ".join(f"{hora} só {dias}" for hora, dias in itens)
+    if len(itens) == 1:
+        return f"Uma das saídas não roda todos os dias úteis: {lista}."
+    return f"Algumas saídas não rodam todos os dias úteis: {lista}."
 
 
 PERIODO_LABEL = {
@@ -129,11 +148,13 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
         if st:
             por_periodo[p] = st
 
-    if not por_periodo:
+    parciais = _parciais(dir1.get("uteis", []), dir2.get("uteis", []))
+
+    if not por_periodo and not parciais:
         return {"paragrafos": [], "faq": []}
 
-    dias_operando = [p for p in PERIODOS if p in por_periodo]
-    total_geral = sum(st["total"] for st in por_periodo.values())
+    dias_operando = [p for p in PERIODOS if p in por_periodo or (p == "uteis" and parciais)]
+    total_geral = sum(st["total"] for st in por_periodo.values()) + len(parciais)
 
     paragrafos: list[str] = []
     faq: list[dict] = []
@@ -156,10 +177,10 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
     # --- Parágrafo 2: detalhe por período (primeiro/último/intervalo) ---
     frases_periodo = []
     for p in dias_operando:
-        st = por_periodo[p]
-        if st["total"] == 1:
-            frase = f"{PERIODO_LEAD[p]}, há um único horário, às {st['primeiro']}."
-        else:
+        st = por_periodo.get(p)
+        if st and st["total"] == 1:
+            frases_periodo.append(f"{PERIODO_LEAD[p]}, há um único horário, às {st['primeiro']}.")
+        elif st:
             frase = (
                 f"{PERIODO_LEAD[p]}, o primeiro ônibus sai às {st['primeiro']} "
                 f"e o último às {st['ultimo']}, somando {st['total']} horários"
@@ -168,8 +189,9 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
                 frase += (
                     f", com intervalo médio de cerca de {st['intervalo']} minutos entre as saídas"
                 )
-            frase += "."
-        frases_periodo.append(frase)
+            frases_periodo.append(frase + ".")
+        if p == "uteis" and parciais:
+            frases_periodo.append(_frase_parciais(parciais))
     if frases_periodo:
         paragrafos.append(" ".join(frases_periodo))
 
@@ -188,22 +210,25 @@ def gerar_conteudo_rota(rota, horarios_tabela: dict) -> dict:
         paragrafos.append(_pick(variantes, seed + 1))
 
     # --- FAQ (alimenta também o JSON-LD FAQPage) ---
-    ref = "uteis" if "uteis" in por_periodo else dias_operando[0]
-    st_ref = por_periodo[ref]
-    faq.append(
-        {
-            "pergunta": f"Qual o primeiro horário da linha {numero} em {PERIODO_CURTO[ref]}?",
-            "resposta": f"O primeiro ônibus da linha {numero} ({nome}) sai às "
-            f"{st_ref['primeiro']} em {PERIODO_CURTO[ref]}.",
-        }
-    )
-    faq.append(
-        {
-            "pergunta": f"Qual o último horário da linha {numero} em {PERIODO_CURTO[ref]}?",
-            "resposta": f"O último ônibus da linha {numero} sai às {st_ref['ultimo']} "
-            f"em {PERIODO_CURTO[ref]}.",
-        }
-    )
+    # Primeiro/último só de um período com saída que roda o período inteiro;
+    # sem nenhum, as duas perguntas ficam de fora.
+    ref = next((p for p in PERIODOS if p in por_periodo), None)
+    if ref is not None:
+        st_ref = por_periodo[ref]
+        faq.append(
+            {
+                "pergunta": f"Qual o primeiro horário da linha {numero} em {PERIODO_CURTO[ref]}?",
+                "resposta": f"O primeiro ônibus da linha {numero} ({nome}) sai às "
+                f"{st_ref['primeiro']} em {PERIODO_CURTO[ref]}.",
+            }
+        )
+        faq.append(
+            {
+                "pergunta": f"Qual o último horário da linha {numero} em {PERIODO_CURTO[ref]}?",
+                "resposta": f"O último ônibus da linha {numero} sai às {st_ref['ultimo']} "
+                f"em {PERIODO_CURTO[ref]}.",
+            }
+        )
     faq.append(
         {
             "pergunta": f"A linha {numero} funciona aos domingos e feriados?",
@@ -282,6 +307,14 @@ if __name__ == "__main__":
             f["pergunta"] + f["resposta"] for f in _o["faq"]
         )
         assert "—" not in _texto and "–" not in _texto, f"travessão no texto (id={i})"
+    # Saída que só roda alguns dias úteis fica fora do primeiro/último e ganha frase própria;
+    # sem nenhuma saída de semana cheia a rota continua com conteúdo.
+    _parcial = {"dir1": {"nome": "Saída A", "uteis": [{"hora": "05:30", "dias": [1]}]}}
+    _op = gerar_conteudo_rota(_Rota(), _parcial)
+    _tp = " ".join(_op["paragrafos"])
+    assert "Uma das saídas não roda todos os dias úteis: 05:30 só ter." in _tp, _tp
+    assert not any("primeiro horário" in f["pergunta"] for f in _op["faq"])
+    assert "—" not in _tp and "–" not in _tp
     print("conteudo_rota: OK")
     for p in out["paragrafos"]:
         print("-", p)

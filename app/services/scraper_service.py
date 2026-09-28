@@ -71,6 +71,12 @@ _RAW_OBS_INDICATORS = [
 ]
 
 
+# Trava de `_desativar_rotas_fora_da_fonte`: mais sumidas que isso numa
+# execução é página quebrada, não linha extinta.
+_MAX_SUMIDAS_POR_EXECUCAO = 2
+_FRACAO_MAX_SUMIDAS = 0.2
+
+
 def _looks_raw(text: str) -> bool:
     """Indica se a observação parece texto bruto de PDF, ainda não tratado."""
     return any(ind in text for ind in _RAW_OBS_INDICATORS)
@@ -311,10 +317,13 @@ async def _desativar_rotas_fora_da_fonte(
     —, então sem isto ela ficava no ar para sempre com a grade velha (a 3704
     da Presidente ficou meses assim, com o PDF dando 404). Os horários ficam
     preservados e o admin é avisado; se a linha voltar à listagem com
-    horários, o scraping a reativa sozinho.
+    horários, o scraping a reativa sozinho. Para isso o hash do PDF é zerado:
+    a linha costuma voltar com o mesmo PDF, e o atalho "hash igual, nada
+    mudou" pularia a reativação.
 
-    Listagem que trouxe menos da metade das rotas ativas é tratada como
-    página quebrada, não como extinção em massa, e não desativa nada.
+    Sumiço de mais de ``max(2, 20% das ativas)`` linhas numa execução só é
+    tratado como página quebrada, não como extinção em massa, e não desativa
+    nada — viação que extingue linha tira uma ou duas, não um terço da grade.
     """
     ativas = (
         (await db.execute(select(Rota).where(Rota.empresa_id == empresa.id, Rota.ativa.is_(True))))
@@ -324,9 +333,10 @@ async def _desativar_rotas_fora_da_fonte(
     sumidas = [r for r in ativas if r.numero not in listadas and not r.horarios_fixos]
     if not sumidas:
         return 0
-    if len(listadas) < len(ativas) * 0.5:
+    limite = max(_MAX_SUMIDAS_POR_EXECUCAO, len(ativas) * _FRACAO_MAX_SUMIDAS)
+    if len(sumidas) > limite:
         logger.warning(
-            f"{empresa.slug}: a fonte listou {len(listadas)} linha(s) com {len(ativas)} ativas "
+            f"{empresa.slug}: {len(sumidas)} de {len(ativas)} linhas ativas sumiram da fonte "
             f"— listagem suspeita, nenhuma rota desativada"
         )
         return 0
@@ -334,6 +344,7 @@ async def _desativar_rotas_fora_da_fonte(
     for rota in sumidas:
         logger.warning(f"Rota {rota.numero} ({empresa.slug}) sumiu da fonte — desativando")
         rota.ativa = False
+        rota.content_hash = None
         db.add(
             ProblemaRota(
                 rota_id=rota.id,
