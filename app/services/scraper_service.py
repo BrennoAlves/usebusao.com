@@ -75,6 +75,8 @@ _RAW_OBS_INDICATORS = [
 # execução é página quebrada, não linha extinta.
 _MAX_SUMIDAS_POR_EXECUCAO = 2
 _FRACAO_MAX_SUMIDAS = 0.2
+# Começo do aviso da trava — é por ele que o aviso não se repete a cada execução.
+_AVISO_SUMICO_EM_MASSA = "[AUTOMÁTICO] Linha sumiu da lista do site da viação"
 
 
 def _looks_raw(text: str) -> bool:
@@ -321,9 +323,11 @@ async def _desativar_rotas_fora_da_fonte(
     a linha costuma voltar com o mesmo PDF, e o atalho "hash igual, nada
     mudou" pularia a reativação.
 
-    Sumiço de mais de ``max(2, 20% das ativas)`` linhas numa execução só é
-    tratado como página quebrada, não como extinção em massa, e não desativa
-    nada — viação que extingue linha tira uma ou duas, não um terço da grade.
+    Sumiço de mais de ``max(2, 20% das ativas)`` linhas numa execução só pode
+    ser página quebrada, então nada é desativado — mas pode ser extinção de
+    verdade (linhas passando para outra viação), e aí ficariam no ar para
+    sempre. Cada linha sumida ganha um aviso no painel, um só enquanto
+    estiver pendente, para o admin decidir.
     """
     ativas = (
         (await db.execute(select(Rota).where(Rota.empresa_id == empresa.id, Rota.ativa.is_(True))))
@@ -339,6 +343,29 @@ async def _desativar_rotas_fora_da_fonte(
             f"{empresa.slug}: {len(sumidas)} de {len(ativas)} linhas ativas sumiram da fonte "
             f"— listagem suspeita, nenhuma rota desativada"
         )
+        ja_avisadas = set(
+            (
+                await db.execute(
+                    select(ProblemaRota.rota_id).where(
+                        ProblemaRota.rota_id.in_([r.id for r in sumidas]),
+                        ProblemaRota.resolvido.is_(False),
+                        ProblemaRota.texto.startswith(_AVISO_SUMICO_EM_MASSA, autoescape=True),
+                    )
+                )
+            ).scalars()
+        )
+        for rota in sumidas:
+            if rota.id not in ja_avisadas:
+                db.add(
+                    ProblemaRota(
+                        rota_id=rota.id,
+                        texto=f"{_AVISO_SUMICO_EM_MASSA} junto com outras {len(sumidas) - 1} "
+                        f"de {len(ativas)} linhas ativas. Como pode ser a página da viação "
+                        "quebrada, nada foi desativado — confira se as linhas foram extintas "
+                        "e desative à mão.",
+                        ip_origem="sistema",
+                    )
+                )
         return 0
 
     for rota in sumidas:

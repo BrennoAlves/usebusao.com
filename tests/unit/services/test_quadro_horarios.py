@@ -306,3 +306,15 @@ def test_horario_sem_observacao_ganha_sentido_placeholder():
     saida = proximas_saidas([_h(QUARTA, "08:00")], _quarta("07:00"))[0]
 
     assert saida["direcao"] == "—"
+
+
+def test_quadro_de_evento_so_tem_hora_e_nota():
+    """A lista do evento não passa pelos baldes de período: nada de dias por entrada."""
+    horarios = [_h(0, "09:00", IDA), _h(0, "07:00", IDA, "EL"), _h(5, "08:00", IDA)]
+    quadro = montar_quadro_evento(_rota(), horarios)
+
+    assert quadro["dir1"]["todos"] == [
+        {"hora": "07:00", "nota": "EL"},
+        {"hora": "08:00", "nota": None},
+        {"hora": "09:00", "nota": None},
+    ]

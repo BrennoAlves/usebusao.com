@@ -580,3 +580,33 @@ async def test_sem_listagem_nada_e_desativado(db_session):
     )
 
     assert await _ativas(db_session, empresa.id) == ["1", "2"]
+
+
+@pytest.mark.asyncio
+async def test_sumico_em_massa_avisa_o_admin_sem_desativar(db_session):
+    """Regressão: a trava só logava. Linhas extintas de verdade ficavam no ar para sempre.
+
+    Sem desativar (pode ser página quebrada), cada linha sumida ganha um aviso
+    no painel. Um só por linha, mesmo com a trava disparando execução após
+    execução.
+    """
+    from app.models import ProblemaRota
+
+    empresa = await make_empresa(db_session, nome="Empresa Massa", slug="empresa-massa")
+    for numero in ("1", "2", "3", "4", "5"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    for _ in range(2):
+        await scrape_empresas(
+            db_session,
+            [empresa],
+            obter_scraper=_scraper_fixo(FakeScraper(_payload_listando("1", "2"))),
+            processar_observacoes=fake_processar_observacoes(),
+            hoje=HOJE,
+        )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2", "3", "4", "5"]
+    problemas = (await db_session.execute(select(ProblemaRota))).scalars().all()
+    rotas = {r.id: r.numero for r in (await db_session.execute(select(Rota))).scalars()}
+    assert sorted(rotas[p.rota_id] for p in problemas) == ["3", "4", "5"]
+    assert all("nada foi desativado" in p.texto for p in problemas)

@@ -203,7 +203,7 @@ No editor de horários do admin, o usuário pode enviar instruções em linguage
 **Responsabilidade**: Importar e exportar horários em formato Excel.
 
 ```python
-from app.services.excel_service import export_to_xlsx, import_from_xlsx, compute_diff
+from app.services.excel_service import export_to_xlsx, import_from_xlsx
 
 # Exportar
 xlsx_bytes = export_to_xlsx(horarios_grouped)
@@ -211,8 +211,10 @@ xlsx_bytes = export_to_xlsx(horarios_grouped)
 # Importar (lança ValueError se formato inválido ou excede max_rows)
 proposed = import_from_xlsx(file_bytes, max_rows=500)
 
-# Diff entre atual e proposto
-diff = compute_diff(current=horarios_grouped, proposed=proposed)
+# Prévia do que a importação vai mudar: o mesmo cálculo do diff que grava
+from app.services.diff import contar_mudancas
+from app.services.quadro_horarios import expandir_por_periodo
+diff = contar_mudancas(horarios_do_banco, expandir_por_periodo(proposed))
 # {"adicoes": 2, "remocoes": 1, "alteracoes": 0}
 ```
 

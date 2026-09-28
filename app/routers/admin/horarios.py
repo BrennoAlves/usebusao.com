@@ -19,7 +19,8 @@ from ...config import get_settings
 from ...database import get_db
 from ...models import Empresa, Horario, Rota
 from ...services.diff import compare_and_update_horarios as diff_compare
-from ...services.excel_service import compute_diff, export_to_xlsx, import_from_xlsx
+from ...services.diff import contar_mudancas
+from ...services.excel_service import export_to_xlsx, import_from_xlsx
 from ...services.gemini_service import GeminiService
 from ...services.quadro_horarios import (
     DIAS_CURTO,
@@ -250,10 +251,9 @@ async def api_import_horarios_preview(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    # Mesmo cálculo da confirmação: a prévia não pode prometer outra coisa.
     horarios = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars().all()
-    current = _group_horarios(list(horarios))
-
-    diff = compute_diff(current, proposed)
+    diff = contar_mudancas(horarios, expandir_por_periodo(proposed))
 
     return {"proposed": proposed, "diff": diff}
 

@@ -21,7 +21,14 @@ from app.services.quadro_horarios import DIAS_CURTO, rotulo_dias
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node indisponível")
 
 _TEMPLATE = Path(__file__).resolve().parents[2] / "app" / "templates" / "admin" / "horarios.html"
-_FUNCOES = ("diasParciais", "rotuloDias", "diasHtml", "chaveSaida", "normalizeGeminiSchedule")
+_FUNCOES = (
+    "diasParciais",
+    "rotuloDias",
+    "diasHtml",
+    "chaveSaida",
+    "minutosDaHora",
+    "normalizeGeminiSchedule",
+)
 
 
 def _funcao(fonte: str, nome: str) -> str:
@@ -88,3 +95,42 @@ def test_tabela_mostra_a_restricao_de_dias():
     assert _js('diasHtml({hora: "09:30"})') == ""
     fonte = _TEMPLATE.read_text(encoding="utf-8")
     assert "diasHtml(item)" in _funcao(fonte, "renderEditableTable")
+
+
+def test_hora_mudada_pelo_gemini_leva_os_dias_junto():
+    """Regressão: "mude o 09:30 para 09:45" fazia a saída de seg e sex virar diária.
+
+    A saída atual que sumiu da sugestão empresta os dias à nova de mesmo
+    sentido e nota, a até 60 minutos — o mesmo critério do diff para
+    "horário alterado".
+    """
+    atual = {"hora": "09:30", "observacao": "A", "nota": "", "dias": [0, 4]}
+    (movida,) = _gemini([{"hora": "09:45", "observacao": "A", "nota": ""}], [atual])
+    assert movida["dias"] == [0, 4]
+
+
+def test_saida_nova_longe_nao_herda_os_dias():
+    atual = {"hora": "09:30", "observacao": "A", "nota": "", "dias": [0, 4]}
+    (nova,) = _gemini([{"hora": "22:00", "observacao": "A", "nota": ""}], [atual])
+    assert "dias" not in nova
+
+
+def test_saida_acrescentada_ao_lado_da_parcial_nao_herda():
+    """Se a parcial continua na sugestão, a nova do lado é outra saída."""
+    atual = {"hora": "09:30", "observacao": "A", "nota": "", "dias": [0, 4]}
+    sugestao = [
+        {"hora": "09:30", "observacao": "A", "nota": ""},
+        {"hora": "09:45", "observacao": "A", "nota": ""},
+    ]
+    mantida, nova = _gemini(sugestao, [atual])
+    assert mantida["dias"] == [0, 4]
+    assert "dias" not in nova
+
+
+def test_saida_diaria_que_ja_existia_nao_herda_de_parcial_apagada():
+    atuais = [
+        {"hora": "09:30", "observacao": "A", "nota": ""},
+        {"hora": "09:45", "observacao": "A", "nota": "", "dias": [0, 4]},
+    ]
+    (diaria,) = _gemini([{"hora": "09:30", "observacao": "A", "nota": ""}], atuais)
+    assert "dias" not in diaria

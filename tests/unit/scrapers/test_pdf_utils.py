@@ -690,6 +690,34 @@ class TestParseQuadro:
         assert len(vizinhas) == len(horas)
         assert max(vizinhas) < len(palavras) / 2
 
+    def test_nota_so_olha_a_linha_do_horario(self, monkeypatch):
+        """Regressão de desempenho: a busca da nota varria o PDF inteiro por horário."""
+        import app.scrapers.pdf_utils as pdf_utils
+        from app.scrapers.delrei import extrair_info_do_pdf
+
+        original = pdf_utils._encontrar_nota_adjacente
+        vizinhas: list[int] = []
+
+        def espiao(palavra_hora, palavras, *args):
+            vizinhas.append(len(palavras))
+            return original(palavra_hora, palavras, *args)
+
+        monkeypatch.setattr(pdf_utils, "_encontrar_nota_adjacente", espiao)
+        pdf = pdf_com_texto(QUADRO_DOIS_LADOS)
+        palavras, _, _ = pdf_utils._palavras_do_pdf(pdf)
+
+        rota: RotaScrapedData = {"numero": "100", "nome": "Linha 100"}
+        horarios = parse_quadro(
+            pdf,
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+
+        assert vizinhas and max(vizinhas) < len(palavras) / 2
+        assert {h["hora"] for h in horarios if h.get("nota") == "EL"} == {"05:30"}
+
     def test_pdf_sem_cabecalho_de_dia(self):
         """PDF de comunicado (sem colunas de dia) não devolve horário nenhum."""
         itens = [(60, 760, "COMUNICADO IMPORTANTE"), (60, 735, "08:00")]

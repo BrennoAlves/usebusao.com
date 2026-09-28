@@ -375,7 +375,7 @@ def _divisao_pelas_faixas(linha_rotulos: list[dict], retangulos: list[dict]) -> 
 
 
 def _ajustar_ao_vao(
-    estimativa: float, palavras: list[dict], abaixo_de: float, horas: list[dict] | None = None
+    estimativa: float, palavras: list[dict], abaixo_de: float, horas: list[dict]
 ) -> float:
     """Leva a estimativa para o vão livre mais próximo entre as colunas do quadro.
 
@@ -385,11 +385,8 @@ def _ajustar_ao_vao(
     entre um horário e a nota dele e não conta — parar ali separava a nota do
     horário.
 
-    ``horas`` são os horários do quadro (``_horas_do_quadro``), para não
-    recalcular o filtro de prosa; sem eles, o cálculo é feito aqui.
+    ``horas`` são os horários do quadro (``_horas_do_quadro``).
     """
-    if horas is None:
-        horas = _horas_do_quadro(palavras)
     horas = [w for w in horas if w["top"] > abaixo_de]
     if not horas:
         return estimativa
@@ -418,7 +415,7 @@ def _ajustar_ao_vao(
 
 
 def _divisao_pelos_rotulos(
-    linha_rotulos: list[dict], palavras: list[dict], horas: list[dict] | None = None
+    linha_rotulos: list[dict], palavras: list[dict], horas: list[dict]
 ) -> float:
     """Meio caminho entre o centro de cada rótulo, ajustado ao vão do quadro.
 
@@ -457,13 +454,17 @@ def calcular_divisao_x(
     de 30 a 125pt. Tudo que fica entre o valor errado e o certo (a coluna de
     domingo, as notas dela) caía do outro lado.
 
-    ``horas`` são os horários do quadro já filtrados (``_horas_do_quadro``).
+    ``horas`` são os horários do quadro já filtrados (``_horas_do_quadro``);
+    ``parse_quadro`` passa os que já calculou, e quem chama sem eles (testes,
+    scripts) tem o cálculo feito aqui.
     """
     linha_rotulos = _linha_dos_rotulos(palavras)
     if linha_rotulos:
         pelas_faixas = _divisao_pelas_faixas(linha_rotulos, retangulos or [])
         if pelas_faixas is not None:
             return pelas_faixas
+        if horas is None:
+            horas = _horas_do_quadro(palavras)
         return _divisao_pelos_rotulos(linha_rotulos, palavras, horas)
 
     # Estratégia 3: Pares de headers iguais (ex: 2x "seg_sex" = um de cada lado)
@@ -1024,19 +1025,18 @@ def _extrair_horarios(
     *,
     saida_esquerda: str,
     saida_direita: str,
-    horas: list[dict] | None = None,
+    horas: list[dict],
 ) -> list[HorarioScrapedData]:
     """Transforma cada HH:MM do quadro em horários por dia da semana.
 
-    ``horas`` são os horários do quadro já filtrados (``_horas_do_quadro``);
-    sem eles, o filtro é calculado aqui.
+    ``horas`` são os horários do quadro já filtrados (``_horas_do_quadro``).
     """
-    do_quadro = horas if horas is not None else _horas_do_quadro(palavras)
+    na_faixa = _faixas_de_altura(palavras)
     # Abaixo do último horário começa a legenda — nota nenhuma vem de lá.
-    max_schedule_y = max(p["top"] for p in do_quadro) if do_quadro else float("inf")
+    max_schedule_y = max(p["top"] for p in horas) if horas else float("inf")
 
     horarios: list[HorarioScrapedData] = []
-    for p in do_quadro:
+    for p in horas:
         hora = p["text"]
         if not _hora_valida(hora):
             continue
@@ -1046,7 +1046,13 @@ def _extrair_horarios(
             continue
 
         obs = saida_esquerda if coluna["lado"] == "esquerdo" else saida_direita
-        nota = _encontrar_nota_adjacente(p, palavras, divisao_x, coluna["lado"], max_schedule_y)
+        nota = _encontrar_nota_adjacente(
+            p,
+            na_faixa(p["top"], PDF_NOTE_Y_TOLERANCE),
+            divisao_x,
+            coluna["lado"],
+            max_schedule_y,
+        )
 
         for dia in dias_do_tipo(coluna["tipo"]):
             horario: HorarioScrapedData = {"dia_semana": dia, "hora": hora, "observacao": obs}
@@ -1100,17 +1106,31 @@ def _horas_do_quadro(palavras: list[dict]) -> list[dict]:
     extração. Cada horário só é comparado com as palavras da própria faixa de
     altura, achadas por busca binária — antes cada um varria o PDF inteiro.
     """
+    na_faixa = _faixas_de_altura(palavras)
+    return [
+        w
+        for w in palavras
+        if _RE_HORA.match(w["text"])
+        and not _horario_em_prosa(w, na_faixa(w["top"], _MESMA_LINHA_DE_PROSA))
+    ]
+
+
+def _faixas_de_altura(palavras: list[dict]) -> Callable[[float, float], list[dict]]:
+    """Ordena as palavras por altura uma vez e devolve a busca por faixa.
+
+    ``na_faixa(top, tolerancia)`` dá as palavras com ``top`` a até
+    ``tolerancia`` pontos — a linha de um horário — por busca binária, em vez
+    de varrer o PDF inteiro para cada horário.
+    """
     por_altura = sorted(palavras, key=lambda w: w["top"])
     tops = [w["top"] for w in por_altura]
-    horas = []
-    for w in palavras:
-        if not _RE_HORA.match(w["text"]):
-            continue
-        ini = bisect_left(tops, w["top"] - _MESMA_LINHA_DE_PROSA)
-        fim = bisect_right(tops, w["top"] + _MESMA_LINHA_DE_PROSA)
-        if not _horario_em_prosa(w, por_altura[ini:fim]):
-            horas.append(w)
-    return horas
+
+    def na_faixa(top: float, tolerancia: float) -> list[dict]:
+        return por_altura[
+            bisect_left(tops, top - tolerancia) : bisect_right(tops, top + tolerancia)
+        ]
+
+    return na_faixa
 
 
 def _horario_em_prosa(palavra_hora: dict, palavras: list[dict]) -> bool:

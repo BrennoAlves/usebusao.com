@@ -8,7 +8,13 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import Horario, MudancaHorario
-from app.services.diff import _formatar_dias, _parear_por_dia, compare_and_update_horarios
+from app.services.diff import (
+    _formatar_dias,
+    _parear_por_dia,
+    compare_and_update_horarios,
+    contar_mudancas,
+)
+from app.services.mudancas import descrever
 from tests.factories import make_empresa, make_horario, make_rota
 
 # ── Helper functions (pure unit tests, no DB) ──
@@ -618,8 +624,68 @@ async def test_uma_das_tres_saidas_removida(db_session):
 
     assert stats == {"adicoes": 0, "remocoes": 1, "alteracoes": 0}
     (m,) = await _mudancas(db_session, rota.id)
-    assert (m.tipo, m.hora_anterior) == (MudancaHorario.TIPO_REMOCAO, "06:20")
+    # Outras 06:20 continuam: o registro é para o admin, não vira "deixou de existir".
+    assert (m.tipo, m.hora_anterior) == (MudancaHorario.TIPO_ALTERACAO, "06:20")
+    assert "'EL'" in m.detalhes and "continuam" in m.detalhes
+    assert descrever(m) is None
     assert sorted(n for _, _, _, n in await _grade_com_nota(db_session, rota.id)) == ["", "DKN"]
+
+
+@pytest.mark.asyncio
+async def test_remocao_parcial_na_hora_repetida_nao_diz_que_a_hora_acabou(db_session):
+    """Regressão: duas das três 06:20 saíam e o site dizia que a 06:20 deixou de existir."""
+    empresa = await make_empresa(db_session, nome="Empresa 0620 uteis", slug="tres-0620-uteis")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="103", nome="Tijuco")
+    for dia in range(5):
+        for nota in ("GIAROLA", "TIJ.S.", None):
+            await make_horario(
+                db_session,
+                rota_id=rota.id,
+                dia_semana=dia,
+                hora=time(6, 20),
+                observacao=TIJUCO,
+                nota=nota,
+            )
+
+    novos = [{"dia_semana": d, "hora": "06:20", "observacao": TIJUCO} for d in range(5)]
+    stats = await compare_and_update_horarios(db_session, rota.id, novos)
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 10, "alteracoes": 0}
+    mudancas = await _mudancas(db_session, rota.id)
+    assert mudancas and all(descrever(m) is None for m in mudancas)
+    assert any("'GIAROLA'" in m.detalhes and "'TIJ.S.'" in m.detalhes for m in mudancas)
+
+
+@pytest.mark.asyncio
+async def test_hora_que_acabou_de_vez_continua_publica(db_session):
+    rota = await _rota_com_0620(db_session, "tres-0620-f", ["DKN", "EL"])
+
+    stats = await compare_and_update_horarios(db_session, rota.id, [])
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 2, "alteracoes": 0}
+    (m,) = await _mudancas(db_session, rota.id)
+    assert descrever(m) == "A saída das 06:20 deixou de existir às segundas."
+
+
+def test_contagem_bate_com_a_gravacao():
+    """A prévia do admin usa ``contar_mudancas``; tem que dar o mesmo que o diff grava.
+
+    Regressão: a prévia da importação contava sentido trocado na mesma hora
+    como uma alteração, e a gravação registrava remoção + adição.
+    """
+    from types import SimpleNamespace
+
+    antigos = [
+        SimpleNamespace(dia_semana=0, hora=time(9, 30), observacao="Saída de A", nota=None),
+        SimpleNamespace(dia_semana=0, hora=time(10, 0), observacao="Saída de B", nota=None),
+    ]
+    novos = [
+        {"dia_semana": 0, "hora": "09:30", "observacao": "Saída de B"},
+        {"dia_semana": 0, "hora": "10:00", "observacao": "Saída de B"},
+    ]
+    assert contar_mudancas(antigos, novos) == {"adicoes": 1, "remocoes": 1, "alteracoes": 0}
 
 
 @pytest.mark.asyncio

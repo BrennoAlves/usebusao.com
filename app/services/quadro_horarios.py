@@ -224,6 +224,16 @@ def _entrada_publica(h) -> dict:
     return {"hora": formatar_hora(h.hora), "nota": getattr(h, "nota", None)}
 
 
+def _separar_por_direcao(horarios, direcoes: list[str]) -> dict[str, list]:
+    """Horário do segundo sentido vai para ``dir2``; todo o resto, para ``dir1``."""
+    por_direcao: dict[str, list] = {"dir1": [], "dir2": []}
+    for h in horarios:
+        obs = (h.observacao or "").strip()
+        alvo = "dir2" if len(direcoes) > 1 and obs == direcoes[1] else "dir1"
+        por_direcao[alvo].append(h)
+    return por_direcao
+
+
 def montar_quadro(rota, horarios) -> dict:
     """Monta a grade da página da rota: dois sentidos × três períodos.
 
@@ -240,12 +250,7 @@ def montar_quadro(rota, horarios) -> dict:
     que garante que uma rota de sentido único apareça inteira.
     """
     direcoes, nome1, nome2 = _descobrir_sentidos(rota, horarios)
-
-    por_direcao: dict[str, list] = {"dir1": [], "dir2": []}
-    for h in horarios:
-        obs = (h.observacao or "").strip()
-        alvo = "dir2" if len(direcoes) > 1 and obs == direcoes[1] else "dir1"
-        por_direcao[alvo].append(h)
+    por_direcao = _separar_por_direcao(horarios, direcoes)
 
     quadro = {
         "direcoes": direcoes,
@@ -262,34 +267,31 @@ def montar_quadro(rota, horarios) -> dict:
 def montar_quadro_evento(rota, horarios) -> dict:
     """Grade de um evento especial: uma lista única por sentido, sem dia da semana.
 
-    Um evento (Carnaval, Natal) tem a mesma grade em todos os seus dias, então o
-    painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Consequência:
-    ``montar_quadro`` joga tudo em "uteis" e os outros períodos vêm vazios — o
-    achatamento abaixo depende disso, mas continua correto se algum registro
-    legado tiver outro dia. Pelo mesmo motivo toda entrada chega marcada como
-    "só seg" (``dias=[0]``), o que num evento não quer dizer nada: a marca sai
-    no achatamento.
+    Um evento (Carnaval, Natal) tem a mesma grade em todos os seus dias, e o
+    painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Por isso a
+    lista é montada direto, sem os baldes de período de ``montar_quadro``:
+    lá, o ``dia_semana=0`` faria cada saída parecer "só seg". Registro legado
+    com outro dia entra na mesma lista.
     """
-    base = montar_quadro(rota, horarios)
-    resultado = {
-        "direcoes": base["direcoes"],
-        "dir1": {"nome": base["dir1"]["nome"], "todos": []},
-        "dir2": {"nome": base["dir2"]["nome"], "todos": []},
-    }
+    direcoes, nome1, nome2 = _descobrir_sentidos(rota, horarios)
+    por_direcao = _separar_por_direcao(horarios, direcoes)
 
-    for direcao in ("dir1", "dir2"):
+    def lista_unica(horarios_do_sentido) -> list[dict]:
+        entradas: list[dict] = []
         vistos: set[tuple] = set()
-        for periodo in PERIODOS:
-            for entrada in base[direcao][periodo]:
-                chave = (entrada["hora"], entrada.get("nota") or "")
-                if chave in vistos:
-                    continue
+        for h in sorted(horarios_do_sentido, key=lambda x: formatar_hora(x.hora)):
+            entrada = _entrada_publica(h)
+            chave = (entrada["hora"], entrada["nota"] or "")
+            if chave not in vistos:
                 vistos.add(chave)
-                resultado[direcao]["todos"].append(
-                    {k: v for k, v in entrada.items() if k not in ("dias", "dias_rotulo")}
-                )
+                entradas.append(entrada)
+        return entradas
 
-    return resultado
+    return {
+        "direcoes": direcoes,
+        "dir1": {"nome": nome1, "todos": lista_unica(por_direcao["dir1"])},
+        "dir2": {"nome": nome2, "todos": lista_unica(por_direcao["dir2"])},
+    }
 
 
 # ---------------------------------------------------------------------------

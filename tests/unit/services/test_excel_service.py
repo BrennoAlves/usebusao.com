@@ -10,7 +10,9 @@ import io
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from app.services.excel_service import compute_diff, export_to_xlsx, import_from_xlsx
+from app.services import excel_service
+from app.services.excel_service import export_to_xlsx, import_from_xlsx
+from app.utils.texto import chave_canonica
 
 
 def _grupos(uteis=(), sabado=(), domingo=()):
@@ -61,6 +63,10 @@ def test_ida_e_volta_preserva_os_dias():
         ("Terça", [1]),
         ("segunda, quarta e sexta-feira", [0, 2, 4]),
         ("seg, ter, qua, qui, sex", None),
+        ("seg a qua", [0, 1, 2]),
+        ("ter até qui", [1, 2, 3]),
+        ("segunda a sexta-feira", None),
+        ("seg, qua a sex", [0, 2, 3, 4]),
         ("", None),
         (None, None),
     ],
@@ -83,18 +89,12 @@ def test_dia_invalido_na_coluna_dias_e_recusado(texto):
         import_from_xlsx(_planilha([("09:30", "Saída de A", "", texto)]))
 
 
-def test_diff_da_previa_conta_mudanca_de_dias():
-    atual = _grupos(uteis=[_saida("09:30", dias=[0, 4])])
-    proposto = _grupos(uteis=[_saida("09:30")])
-    assert compute_diff(atual, proposto) == {"adicoes": 0, "remocoes": 0, "alteracoes": 1}
+def test_dias_usam_a_chave_canonica_do_projeto():
+    """A normalização de "Terça"/"sexta-feira" é a mesma de ``utils.texto``."""
+    assert excel_service.chave_canonica is chave_canonica
 
 
-def test_diff_da_previa_separa_os_sentidos_da_mesma_hora():
-    atual = _grupos(uteis=[_saida("09:30", "Saída de A"), _saida("09:30", "Saída de B")])
-    proposto = _grupos(uteis=[_saida("09:30", "Saída de A")])
-    assert compute_diff(atual, proposto) == {"adicoes": 0, "remocoes": 1, "alteracoes": 0}
-
-
-def test_diff_da_previa_sem_mudanca():
-    grupos = _grupos(uteis=[_saida("09:30", dias=[0, 4]), _saida("10:00")])
-    assert compute_diff(grupos, grupos) == {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
+@pytest.mark.parametrize("texto", ["a sex", "seg a", "sex a seg"])
+def test_intervalo_incompleto_ou_invertido_e_recusado(texto):
+    with pytest.raises(ValueError, match="Dias"):
+        import_from_xlsx(_planilha([("09:30", "Saída de A", "", texto)]))

@@ -516,6 +516,7 @@ async def rota_page(
             "horarios_especiais_tabela": horarios_especiais_tabela,
             "max_linhas_especial": max_linhas_especial,
             "dia_tipo_hoje": dia_tipo_hoje,
+            "dia_semana_hoje": hoje_sp.weekday(),
             "feriado_hoje": feriado_hoje,
             "corredor_slug": slug_do_corredor(rota.origem, rota.destino),
             "mudancas_recentes": mudancas_recentes,

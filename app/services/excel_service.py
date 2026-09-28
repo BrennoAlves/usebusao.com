@@ -2,12 +2,11 @@
 
 import io
 import re
-import unicodedata
-from collections import defaultdict
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
+from ..utils.texto import chave_canonica
 from .quadro_horarios import DIAS_CURTO, PERIODOS
 
 _SHEET_NAMES = {
@@ -23,11 +22,13 @@ _HEADERS = ["Hora", "Observacao", "Nota"]
 # valendo.
 _HEADER_DIAS = "Dias"
 _DIAS_UTEIS = (0, 1, 2, 3, 4)
-# "seg" → 0 ... "sex" → 4, sem acento, para ler "Terça" e "sexta-feira".
-_DIA_DO_PREFIXO = {
-    unicodedata.normalize("NFKD", DIAS_CURTO[d]).encode("ascii", "ignore").decode(): d
-    for d in _DIAS_UTEIS
-}
+# "seg" → 0 ... "sex" → 4, na grafia de ``chave_canonica`` ("Terça" → "terca").
+_DIA_DO_PREFIXO = {chave_canonica(DIAS_CURTO[d]): d for d in _DIAS_UTEIS}
+# Palavras entre os dias: "seg e sex" é lista, "seg a qua" é intervalo, e o
+# "-feira" de "sexta-feira" não acrescenta nada.
+_LISTA = {"e"}
+_INTERVALO = {"a", "ate", "ao"}
+_SUFIXOS = {"feira", "feiras"}
 
 
 def _dias_parciais(dias) -> list[int] | None:
@@ -43,21 +44,43 @@ def _formatar_dias(dias) -> str:
 
 
 def _ler_dias(texto, sheet_name: str, row_idx: int) -> list[int] | None:
-    """``"seg, sex"``, ``"seg e sex"`` ou ``"segunda, quarta e sexta-feira"`` → dias."""
+    """Lê a coluna Dias: ``"seg, sex"``, ``"seg e sex"``, ``"seg a qua"``, ``"Terça"``...
+
+    Dia avulso, lista e intervalo, por extenso ou abreviado. Intervalo sem uma
+    das pontas, ou de trás para a frente ("sex a seg"), é recusado.
+    """
     if texto is None or not str(texto).strip():
         return None
-    normalizado = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
-    dias = set()
-    for palavra in re.split(r"[,;/]|\s+e\s+|\s+", normalizado.lower()):
-        if not palavra:
+
+    def invalido() -> ValueError:
+        return ValueError(
+            f"Dias invalidos na aba '{sheet_name}', linha {row_idx}: '{texto}'. "
+            f"Use seg, ter, qua, qui e sex, separados por virgula ou em intervalo (seg a qua)."
+        )
+
+    dias: set[int] = set()
+    anterior: int | None = None
+    em_intervalo = False
+    for palavra in chave_canonica(str(texto)).split("-"):
+        if palavra in _LISTA or palavra in _SUFIXOS:
+            continue
+        if palavra in _INTERVALO:
+            if anterior is None or em_intervalo:
+                raise invalido()
+            em_intervalo = True
             continue
         dia = _DIA_DO_PREFIXO.get(palavra[:3])
         if dia is None:
-            raise ValueError(
-                f"Dias invalidos na aba '{sheet_name}', linha {row_idx}: '{texto}'. "
-                f"Use seg, ter, qua, qui e sex separados por virgula."
-            )
+            raise invalido()
+        if em_intervalo:
+            if dia < anterior:
+                raise invalido()
+            dias.update(range(anterior, dia + 1))
+            em_intervalo = False
         dias.add(dia)
+        anterior = dia
+    if em_intervalo:
+        raise invalido()
     return _dias_parciais(dias)
 
 
@@ -173,46 +196,3 @@ def import_from_xlsx(file_bytes: bytes, max_rows: int = 500) -> dict:
             result[day_key].append(item)
 
     return result
-
-
-def _assinatura(item: dict) -> tuple:
-    """O que distingue duas saídas na mesma hora: sentido, nota e dias."""
-    return (
-        item.get("observacao") or "",
-        item.get("nota") or "",
-        tuple(_dias_parciais(item.get("dias")) or ()),
-    )
-
-
-def compute_diff(current: dict, proposed: dict) -> dict:
-    """Compara horários atuais com os propostos e retorna resumo de diferenças.
-
-    A comparação é por hora, em lista: a mesma hora pode sair dos dois
-    sentidos. Saída igual em sentido, nota e dias não conta; na mesma hora, o
-    que mudou em algum deles é alteração, e o que sobra de um lado é adição
-    ou remoção.
-    """
-    stats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
-
-    for day_key in PERIODOS:
-        atuais: dict[str, list[tuple]] = defaultdict(list)
-        propostos: dict[str, list[tuple]] = defaultdict(list)
-        for item in current.get(day_key, []):
-            atuais[item["hora"]].append(_assinatura(item))
-        for item in proposed.get(day_key, []):
-            propostos[item["hora"]].append(_assinatura(item))
-
-        for hora in atuais.keys() | propostos.keys():
-            restantes = list(propostos.get(hora, []))
-            sobra = []
-            for assinatura in atuais.get(hora, []):
-                if assinatura in restantes:
-                    restantes.remove(assinatura)
-                else:
-                    sobra.append(assinatura)
-            alteradas = min(len(sobra), len(restantes))
-            stats["alteracoes"] += alteradas
-            stats["remocoes"] += len(sobra) - alteradas
-            stats["adicoes"] += len(restantes) - alteradas
-
-    return stats

@@ -411,6 +411,11 @@ function chaveSaida(item) {
     return [item.hora, item.observacao || '', item.nota || ''].map(v => String(v).trim()).join('|');
 }
 
+function minutosDaHora(hora) {
+    const [h, m] = String(hora).split(':').map(Number);
+    return h * 60 + m;
+}
+
 // ============== STATE ==============
 const state = {
     empresaId: null,
@@ -915,32 +920,64 @@ function setGeminiActionsVisible(visible) {
 }
 
 // Normaliza a sugestão do Gemini. Nos dias úteis, "dias" (saída parcial) é
-// preservado; se o Gemini devolver a saída sem ele, ela herda os dias da saída
-// atual de mesma hora, sentido e nota — senão viraria diária ao salvar.
+// preservado. Se o Gemini devolver a saída sem ele, ela herda os dias da saída
+// atual de mesma hora, sentido e nota; e, se a hora mudou ("mude o 09:30 para
+// 09:45"), da saída parcial de mesmo sentido e nota que sumiu da sugestão, a
+// até 60 minutos — o mesmo critério do diff para "horário alterado". Sem isso
+// a saída viraria diária ao salvar.
 function normalizeGeminiSchedule(schedule, current) {
     const normalizeItems = (items, atuais) => {
         if (!Array.isArray(items)) return [];
-        const diasAtuais = new Map();
-        (atuais || []).forEach(atual => {
-            const dias = diasParciais(atual);
-            if (dias) diasAtuais.set(chaveSaida(atual), dias);
-        });
-        return items
-            .map(item => {
-                const saida = {
+        const sugeridas = items
+            .map(item => ({
+                saida: {
                     hora: String(item?.hora || '').trim(),
                     observacao: String(item?.observacao || '').trim(),
                     nota: String(item?.nota || '').trim(),
-                };
-                if (atuais) {
-                    const dias = Array.isArray(item?.dias)
-                        ? diasParciais(item)
-                        : diasAtuais.get(chaveSaida(saida));
-                    if (dias) saida.dias = dias;
+                },
+                // undefined = o Gemini não disse; null = disse que roda todos os dias.
+                dias: Array.isArray(item?.dias) ? diasParciais(item) : undefined,
+            }))
+            .filter(({ saida }) => /^\d{2}:\d{2}$/.test(saida.hora));
+
+        if (atuais) {
+            const chavesAtuais = new Set(atuais.map(chaveSaida));
+            const chavesSugeridas = new Set(sugeridas.map(({ saida }) => chaveSaida(saida)));
+            const parciais = atuais.filter(a => diasParciais(a));
+            const diasExatos = new Map(parciais.map(a => [chaveSaida(a), diasParciais(a)]));
+            const sumidas = parciais.filter(a => !chavesSugeridas.has(chaveSaida(a)));
+            const mesmoSentidoENota = (a, s) =>
+                String(a.observacao || '').trim() === s.observacao &&
+                String(a.nota || '').trim() === s.nota;
+
+            sugeridas.forEach(sugerida => {
+                const { saida } = sugerida;
+                if (sugerida.dias !== undefined) return;
+                const chave = chaveSaida(saida);
+                if (chavesAtuais.has(chave)) {
+                    sugerida.dias = diasExatos.get(chave);
+                    return;
                 }
-                return saida;
-            })
-            .filter(item => /^\d{2}:\d{2}$/.test(item.hora))
+                let origem = null;
+                let menor = 61;
+                sumidas.forEach(a => {
+                    if (!mesmoSentidoENota(a, saida)) return;
+                    const distancia = Math.abs(minutosDaHora(a.hora) - minutosDaHora(saida.hora));
+                    if (distancia < menor) {
+                        menor = distancia;
+                        origem = a;
+                    }
+                });
+                if (origem) {
+                    sugerida.dias = diasParciais(origem);
+                    sumidas.splice(sumidas.indexOf(origem), 1);
+                }
+            });
+            sugeridas.forEach(({ saida, dias }) => { if (dias) saida.dias = dias; });
+        }
+
+        return sugeridas
+            .map(({ saida }) => saida)
             .sort((a, b) => a.hora.localeCompare(b.hora));
     };
 
