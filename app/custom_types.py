@@ -32,6 +32,9 @@ class ScrapeResult(TypedDict):
     horarios: dict[str, list[HorarioScrapedData]]
     hashes: dict[str, str]
     errors: list[str]
+    # Número de toda linha que a fonte publica hoje, com ou sem horário lido.
+    # Ausente quando a página de listagem falhou — aí nada pode ser inferido.
+    listadas: NotRequired[list[str]]
     started_at: NotRequired[str]
     finished_at: NotRequired[str]
 

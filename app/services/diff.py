@@ -4,13 +4,19 @@ Serviço de diff de horários.
 Compara horários novos (scraping) com os existentes no banco
 e aplica as mudanças, registrando cada alteração para histórico.
 
+Um horário é identificado por dia, sentido e hora. O sentido
+(``observacao``, "Saída de X") faz parte da identidade porque a mesma hora
+costuma existir nas duas pontas da linha: sem ele, as duas saídas caíam na
+mesma chave e a mudança num lado só passava em branco — a saída removida
+continuava no ar.
+
 Usa pareamento inteligente: quando um horário é removido e outro
-é adicionado no mesmo dia (dentro de 60min), registra como
+é adicionado no mesmo dia e sentido (dentro de 60min), registra como
 "alteração de horário" em vez de remoção + adição separadas.
 Agrupa mudanças idênticas entre dias (ex: "Seg a Sex").
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, time, timedelta
 from typing import Final
 
@@ -134,6 +140,7 @@ async def _record_change(
     hora_anterior: str | None = None,
     hora_nova: str | None = None,
     detalhes: str | None = None,
+    dias: list[int] | None = None,
 ) -> None:
     """Persiste um registro de mudança de horário no banco."""
     mudanca = MudancaHorario(
@@ -141,6 +148,7 @@ async def _record_change(
         data=utcnow(),
         tipo=tipo,
         dia_semana=dia_semana,
+        dias=",".join(str(d) for d in sorted(dias)) if dias else None,
         hora_anterior=hora_anterior,
         hora_nova=hora_nova,
         detalhes=detalhes,
@@ -165,113 +173,166 @@ async def _update_horarios(
         db.add(horario)
 
 
+# (dia_semana, sentido, "HH:MM") — ver docstring do módulo.
+Chave = tuple[int, str | None, str]
+
+
+def _hora_str(hora: time | str) -> str:
+    return hora.strftime("%H:%M") if isinstance(hora, time) else str(hora)[:5]
+
+
+def _sentidos_por_dias(
+    por_sentido: dict[str | None, list[int]],
+) -> list[tuple[list[int], list[str]]]:
+    """Junta num registro só os sentidos em que a mesma mudança caiu nos mesmos dias.
+
+    A mesma hora costuma mudar nas duas pontas de uma vez; sem isso o
+    "Mudou recentemente" mostraria a frase repetida.
+    """
+    por_dias: dict[tuple[int, ...], list[str]] = defaultdict(list)
+    for sentido, dias in por_sentido.items():
+        por_dias[tuple(sorted(dias))].append(sentido or "")
+    return [(list(dias), sorted(s for s in sentidos if s)) for dias, sentidos in por_dias.items()]
+
+
+def _descrever_quando(dias: list[int], sentidos: list[str]) -> str:
+    """``(Seg a Sex)`` ou ``(Seg a Sex — Saída de X, Saída de Y)``."""
+    dias_str = _formatar_dias(dias)
+    return f"({dias_str} — {', '.join(sentidos)})" if sentidos else f"({dias_str})"
+
+
+def _achar_renomeacoes(
+    removidas: list[Chave], adicionadas: list[Chave], antigos: set, novos: set
+) -> list[tuple[Chave, Chave]]:
+    """Pares (removida, adicionada) que são só o rótulo do sentido trocando de nome.
+
+    Só vale quando o rótulo antigo sumiu da grade e o novo não existia — como
+    "Saída da Cidade" virando "Saída de TIJUCO" quando o scraper aprende a
+    origem. Se os dois rótulos continuam existindo, a hora mudou de lado de
+    verdade e é remoção num sentido + adição no outro.
+    """
+    pares = []
+    livres = [a for a in adicionadas if a[1] not in antigos]
+    for rem in removidas:
+        if rem[1] in novos:
+            continue
+        alvo = next((a for a in livres if a[0] == rem[0] and a[2] == rem[2]), None)
+        if alvo:
+            pares.append((rem, alvo))
+            livres.remove(alvo)
+    return pares
+
+
 async def compare_and_update_horarios(
     db: AsyncSession, rota_id: int, new_horarios: list[HorarioScrapedData]
 ) -> DiffStats:
-    """Compara horários novos com os existentes e registra as mudanças."""
+    """Compara horários novos com os existentes, registra as mudanças e grava a grade nova."""
     logger = get_context_logger(rota_id=rota_id, operation="diff")
 
     query = select(Horario).where(Horario.rota_id == rota_id)
     result = await db.execute(query)
     existing = result.scalars().all()
 
-    existing_map: dict[tuple[int, str], Horario] = {}
-    for h in existing:
-        hora_str = h.hora.strftime("%H:%M") if isinstance(h.hora, time) else str(h.hora)
-        key = (h.dia_semana, hora_str)
-        existing_map[key] = h
-
-    new_map: dict[tuple[int, str], HorarioScrapedData] = {}
-    for new_item in new_horarios:
-        key = (new_item["dia_semana"], new_item["hora"])
-        new_map[key] = new_item
+    existing_map: dict[Chave, Horario] = {
+        (h.dia_semana, h.observacao, _hora_str(h.hora)): h for h in existing
+    }
+    new_map: dict[Chave, HorarioScrapedData] = {
+        (h["dia_semana"], h.get("observacao"), h["hora"]): h for h in new_horarios
+    }
 
     stats: DiffStats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
 
-    removals_by_day: dict[int, list[str]] = defaultdict(list)
-    additions_by_day: dict[int, list[str]] = defaultdict(list)
+    removidas = [k for k in existing_map if k not in new_map]
+    adicionadas = [k for k in new_map if k not in existing_map]
 
-    for key in existing_map:
-        if key not in new_map:
-            removals_by_day[key[0]].append(key[1])
+    renomeacoes = _achar_renomeacoes(
+        removidas,
+        adicionadas,
+        antigos={k[1] for k in existing_map},
+        novos={k[1] for k in new_map},
+    )
+    for rem, add in renomeacoes:
+        removidas.remove(rem)
+        adicionadas.remove(add)
 
-    for key in new_map:
-        if key not in existing_map:
-            additions_by_day[key[0]].append(key[1])
+    # Pareamento de hora mudada: só dentro do mesmo dia e do mesmo sentido.
+    rem_por_grupo: dict[tuple[int, str | None], list[str]] = defaultdict(list)
+    add_por_grupo: dict[tuple[int, str | None], list[str]] = defaultdict(list)
+    for dia, sentido, hora in removidas:
+        rem_por_grupo[(dia, sentido)].append(hora)
+    for dia, sentido, hora in adicionadas:
+        add_por_grupo[(dia, sentido)].append(hora)
 
-    all_days = set(removals_by_day.keys()) | set(additions_by_day.keys())
+    # (hora_anterior, hora_nova) / hora → sentido → dias
+    change_groups: dict[tuple[str, str], dict[str | None, list[int]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    removal_groups: dict[str, dict[str | None, list[int]]] = defaultdict(lambda: defaultdict(list))
+    addition_groups: dict[str, dict[str | None, list[int]]] = defaultdict(lambda: defaultdict(list))
 
-    time_changes: dict[int, list[tuple[str, str]]] = defaultdict(list)
-    pure_removals: dict[int, list[str]] = defaultdict(list)
-    pure_additions: dict[int, list[str]] = defaultdict(list)
-
-    for dia in all_days:
+    for dia, sentido in rem_por_grupo.keys() | add_por_grupo.keys():
         paired, unp_rem, unp_add = _parear_por_dia(
-            removals_by_day.get(dia, []),
-            additions_by_day.get(dia, []),
+            rem_por_grupo.get((dia, sentido), []),
+            add_por_grupo.get((dia, sentido), []),
         )
-        time_changes[dia] = paired
-        pure_removals[dia] = unp_rem
-        pure_additions[dia] = unp_add
+        for old_h, new_h in paired:
+            change_groups[(old_h, new_h)][sentido].append(dia)
+        for hora in unp_rem:
+            removal_groups[hora][sentido].append(dia)
+        for hora in unp_add:
+            addition_groups[hora][sentido].append(dia)
 
-    change_groups: dict[tuple[str, str], list[int]] = defaultdict(list)
-    for dia, pairs in time_changes.items():
-        for old_h, new_h in pairs:
-            change_groups[(old_h, new_h)].append(dia)
+    for (old_hora, new_hora), por_sentido in change_groups.items():
+        stats["alteracoes"] += sum(len(d) for d in por_sentido.values())
+        for dias, sentidos in _sentidos_por_dias(por_sentido):
+            quando = _descrever_quando(dias, sentidos)
+            await _record_change(
+                db,
+                rota_id=rota_id,
+                tipo=MudancaHorario.TIPO_ALTERACAO_HORARIO,
+                dia_semana=dias[0] if len(dias) == 1 else None,
+                dias=dias,
+                hora_anterior=old_hora,
+                hora_nova=new_hora,
+                detalhes=f"Horário alterado: {old_hora} → {new_hora} {quando}",
+            )
+            logger.info(f"Time change: {old_hora} → {new_hora} {quando}")
 
-    removal_groups: dict[str, list[int]] = defaultdict(list)
-    for dia, horas in pure_removals.items():
-        for hora in horas:
-            removal_groups[hora].append(dia)
+    for hora, por_sentido in removal_groups.items():
+        stats["remocoes"] += sum(len(d) for d in por_sentido.values())
+        for dias, sentidos in _sentidos_por_dias(por_sentido):
+            quando = _descrever_quando(dias, sentidos)
+            await _record_change(
+                db,
+                rota_id=rota_id,
+                tipo=MudancaHorario.TIPO_REMOCAO,
+                dia_semana=dias[0] if len(dias) == 1 else None,
+                dias=dias,
+                hora_anterior=hora,
+                detalhes=f"Horário removido: {hora} {quando}",
+            )
+            logger.info(f"Removal: {hora} {quando}")
 
-    addition_groups: dict[str, list[int]] = defaultdict(list)
-    for dia, horas in pure_additions.items():
-        for hora in horas:
-            addition_groups[hora].append(dia)
+    for hora, por_sentido in addition_groups.items():
+        stats["adicoes"] += sum(len(d) for d in por_sentido.values())
+        for dias, sentidos in _sentidos_por_dias(por_sentido):
+            quando = _descrever_quando(dias, sentidos)
+            await _record_change(
+                db,
+                rota_id=rota_id,
+                tipo=MudancaHorario.TIPO_ADICAO,
+                dia_semana=dias[0] if len(dias) == 1 else None,
+                dias=dias,
+                hora_nova=hora,
+                detalhes=f"Novo horário: {hora} {quando}",
+            )
+            logger.info(f"Addition: {hora} {quando}")
 
-    for (old_hora, new_hora), dias in change_groups.items():
-        stats["alteracoes"] += len(dias)
-        dias_str = _formatar_dias(dias)
-        await _record_change(
-            db,
-            rota_id=rota_id,
-            tipo=MudancaHorario.TIPO_ALTERACAO_HORARIO,
-            dia_semana=dias[0] if len(dias) == 1 else None,
-            hora_anterior=old_hora,
-            hora_nova=new_hora,
-            detalhes=f"Horário alterado: {old_hora} → {new_hora} ({dias_str})",
-        )
-        logger.info(f"Time change: {old_hora} → {new_hora} ({dias_str})")
-
-    for hora, dias in removal_groups.items():
-        stats["remocoes"] += len(dias)
-        dias_str = _formatar_dias(dias)
-        await _record_change(
-            db,
-            rota_id=rota_id,
-            tipo=MudancaHorario.TIPO_REMOCAO,
-            dia_semana=dias[0] if len(dias) == 1 else None,
-            hora_anterior=hora,
-            detalhes=f"Horário removido: {hora} ({dias_str})",
-        )
-        logger.info(f"Removal: {hora} ({dias_str})")
-
-    for hora, dias in addition_groups.items():
-        stats["adicoes"] += len(dias)
-        dias_str = _formatar_dias(dias)
-        await _record_change(
-            db,
-            rota_id=rota_id,
-            tipo=MudancaHorario.TIPO_ADICAO,
-            dia_semana=dias[0] if len(dias) == 1 else None,
-            hora_nova=hora,
-            detalhes=f"Novo horário: {hora} ({dias_str})",
-        )
-        logger.info(f"Addition: {hora} ({dias_str})")
-
-    for key in set(existing_map.keys()) & set(new_map.keys()):
-        existing_h = existing_map[key]
-        new_h = new_map[key]
+    # Mesma saída com rótulo de sentido renomeado e/ou nota diferente.
+    pares_iguais = [(k, k) for k in existing_map.keys() & new_map.keys()]
+    for chave_antiga, chave_nova in sorted(renomeacoes + pares_iguais, key=str):
+        existing_h = existing_map[chave_antiga]
+        new_h = new_map[chave_nova]
 
         obs_changed = existing_h.observacao != new_h.get("observacao")
         nota_changed = existing_h.nota != new_h.get("nota")
@@ -291,14 +352,23 @@ async def compare_and_update_horarios(
                 db,
                 rota_id=rota_id,
                 tipo=MudancaHorario.TIPO_ALTERACAO,
-                dia_semana=key[0],
-                hora_anterior=key[1],
-                hora_nova=key[1],
+                dia_semana=chave_antiga[0],
+                hora_anterior=chave_antiga[2],
+                hora_nova=chave_nova[2],
                 detalhes=" | ".join(detalhes_parts),
             )
-            logger.info(f"Modification detected: {key}")
+            logger.info(f"Modification detected: {chave_antiga} -> {chave_nova}")
 
-    if stats["adicoes"] > 0 or stats["remocoes"] > 0 or stats["alteracoes"] > 0:
+    # A grade gravada tem que ser exatamente a raspada. A decisão de regravar
+    # olha o conteúdo inteiro, não os contadores acima: se o registro de
+    # mudanças deixar passar algum caso, o dado publicado continua certo.
+    conteudo_antigo = Counter(
+        (h.dia_semana, h.observacao, _hora_str(h.hora), h.nota) for h in existing
+    )
+    conteudo_novo = Counter(
+        (h["dia_semana"], h.get("observacao"), h["hora"], h.get("nota")) for h in new_horarios
+    )
+    if conteudo_antigo != conteudo_novo:
         await _update_horarios(db, rota_id, new_horarios)
         logger.info(f"Updated schedules: {stats}")
 

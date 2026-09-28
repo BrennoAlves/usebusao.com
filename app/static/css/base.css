@@ -1519,6 +1519,19 @@ button.linha-row { width: 100%; }
     word-break: break-word;
 }
 .chip-horario--jasaiu .chip-nota { opacity: 0.55; }
+/* Saída de dia útil que só roda em alguns dias ("só seg e sex"). */
+.chip-dias {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--brutal-black);
+}
+.chip-horario--naohoje {
+    border-style: dashed;
+    color: #A8A29E;
+}
 
 .chips-legenda {
     display: flex; gap: 16px;

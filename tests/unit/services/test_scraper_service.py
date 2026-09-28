@@ -439,3 +439,83 @@ async def test_agrega_sucessos_e_erros_por_empresa(db_session):
     assert resultados["success"] == 1
     assert resultados["errors"] == 1
     assert len(resultados["details"]) == 2
+
+
+# ── Rota que some da fonte ──
+#
+# Regressão: a 3704 da Presidente saiu do site da viação (PDF em 404) e seguiu
+# publicada com a grade velha, porque rota que não vem no scraping nunca era
+# tocada.
+
+
+async def _ativas(db, empresa_id):
+    rotas = (await db.execute(select(Rota).where(Rota.empresa_id == empresa_id))).scalars()
+    return sorted(r.numero for r in rotas if r.ativa)
+
+
+def _payload_listando(*numeros):
+    return {
+        "rotas": [{"numero": n, "nome": f"Linha {n}"} for n in numeros],
+        "horarios": {n: [{"dia_semana": 0, "hora": "06:00"}] for n in numeros},
+        "hashes": {},
+        "listadas": list(numeros),
+    }
+
+
+@pytest.mark.asyncio
+async def test_rota_que_sumiu_da_listagem_e_desativada(db_session):
+    from app.models import ProblemaRota
+
+    empresa = await make_empresa(db_session, nome="Empresa Some", slug="empresa-some")
+    for numero in ("1", "2", "3"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(_payload_listando("1", "2"))),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2"]
+    problema = (await db_session.execute(select(ProblemaRota))).scalar_one()
+    assert "não aparece mais" in problema.texto
+
+
+@pytest.mark.asyncio
+async def test_listagem_parcial_nao_desativa_em_massa(db_session):
+    """Página que trouxe menos da metade das linhas é página quebrada."""
+    empresa = await make_empresa(db_session, nome="Empresa Parcial", slug="empresa-parcial")
+    for numero in ("1", "2", "3", "4", "5"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(_payload_listando("1"))),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2", "3", "4", "5"]
+
+
+@pytest.mark.asyncio
+async def test_sem_listagem_nada_e_desativado(db_session):
+    """Scraper que não informa a listagem (ou falhou nela) não desativa nada."""
+    empresa = await make_empresa(db_session, nome="Empresa Sem Lista", slug="empresa-sem-lista")
+    for numero in ("1", "2"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+    payload = _payload_listando("1")
+    del payload["listadas"]
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(payload)),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2"]

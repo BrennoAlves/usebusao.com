@@ -264,6 +264,12 @@ async def _scrape_empresa(
             if new_hash:
                 rota.content_hash = new_hash
 
+        listadas = scrape_result.get("listadas")
+        if listadas:
+            result["rotas_updated"] += await _desativar_rotas_fora_da_fonte(
+                db, empresa, set(listadas)
+            )
+
         # Limpa observações brutas de rotas que não vieram neste scraping
         all_rotas_result = await db.execute(select(Rota).where(Rota.empresa_id == empresa.id))
         for rota in all_rotas_result.scalars():
@@ -294,6 +300,50 @@ async def _scrape_empresa(
         logger.error(f"Unexpected error scraping {empresa.slug}: {e}")
 
     return result
+
+
+async def _desativar_rotas_fora_da_fonte(
+    db: AsyncSession, empresa: Empresa, listadas: set[str]
+) -> int:
+    """Desativa rota ativa que a viação deixou de publicar; devolve quantas.
+
+    Rota que some do site nunca volta com "0 horários" — simplesmente não vem
+    —, então sem isto ela ficava no ar para sempre com a grade velha (a 3704
+    da Presidente ficou meses assim, com o PDF dando 404). Os horários ficam
+    preservados e o admin é avisado; se a linha voltar à listagem com
+    horários, o scraping a reativa sozinho.
+
+    Listagem que trouxe menos da metade das rotas ativas é tratada como
+    página quebrada, não como extinção em massa, e não desativa nada.
+    """
+    ativas = (
+        (await db.execute(select(Rota).where(Rota.empresa_id == empresa.id, Rota.ativa.is_(True))))
+        .scalars()
+        .all()
+    )
+    sumidas = [r for r in ativas if r.numero not in listadas and not r.horarios_fixos]
+    if not sumidas:
+        return 0
+    if len(listadas) < len(ativas) * 0.5:
+        logger.warning(
+            f"{empresa.slug}: a fonte listou {len(listadas)} linha(s) com {len(ativas)} ativas "
+            f"— listagem suspeita, nenhuma rota desativada"
+        )
+        return 0
+
+    for rota in sumidas:
+        logger.warning(f"Rota {rota.numero} ({empresa.slug}) sumiu da fonte — desativando")
+        rota.ativa = False
+        db.add(
+            ProblemaRota(
+                rota_id=rota.id,
+                texto="[AUTOMÁTICO] Rota desativada: não aparece mais na lista de linhas do "
+                "site da viação. Horários preservados — confira se a linha foi extinta ou "
+                "mudou de número.",
+                ip_origem="sistema",
+            )
+        )
+    return len(sumidas)
 
 
 async def _reprocessar_obs_bruta(rota: Rota, processar_observacoes: ProcessarObservacoes) -> None:

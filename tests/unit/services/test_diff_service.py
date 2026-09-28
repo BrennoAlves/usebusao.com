@@ -411,3 +411,143 @@ async def test_mixed_changes_additions_and_removals(db_session):
     assert MudancaHorario.TIPO_ADICAO in tipos
     assert MudancaHorario.TIPO_REMOCAO in tipos
     assert MudancaHorario.TIPO_ALTERACAO_HORARIO in tipos
+
+
+# ── Mesma hora nos dois sentidos ──
+#
+# Regressão: o diff indexava por (dia, hora) sem o sentido. Numa linha em que
+# 06:10 sai das duas pontas, as duas linhas do banco caíam na mesma chave e a
+# mudança num lado só passava em branco — dependendo da ordem das linhas, a
+# saída removida continuava publicada e a grade nunca era regravada.
+
+
+async def _grade(db, rota_id):
+    linhas = (await db.execute(select(Horario).where(Horario.rota_id == rota_id))).scalars()
+    return sorted((h.dia_semana, h.hora.strftime("%H:%M"), h.observacao) for h in linhas)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ordem", [("Saída de A", "Saída de B"), ("Saída de B", "Saída de A")])
+async def test_saida_removida_de_um_sentido_so(db_session, ordem):
+    empresa = await make_empresa(
+        db_session, nome=f"Dois Lados {ordem[0]}", slug=f"dl-{ordem[0][-1]}"
+    )
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="520", nome="Dois lados")
+    for sentido in ordem:
+        await make_horario(
+            db_session, rota_id=rota.id, dia_semana=6, hora=time(6, 10), observacao=sentido
+        )
+
+    stats = await compare_and_update_horarios(
+        db_session, rota.id, [{"dia_semana": 6, "hora": "06:10", "observacao": "Saída de A"}]
+    )
+    await db_session.commit()
+
+    assert await _grade(db_session, rota.id) == [(6, "06:10", "Saída de A")]
+    assert stats["remocoes"] == 1
+    m = (
+        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
+    ).scalar_one()
+    assert m.tipo == MudancaHorario.TIPO_REMOCAO
+    assert "Saída de B" in m.detalhes
+
+
+@pytest.mark.asyncio
+async def test_saida_adicionada_no_outro_sentido(db_session):
+    empresa = await make_empresa(db_session, nome="Dois Lados Add", slug="dl-add")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="521", nome="Dois lados")
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=6, hora=time(17, 25), observacao="Saída de A"
+    )
+
+    stats = await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [
+            {"dia_semana": 6, "hora": "17:25", "observacao": "Saída de A"},
+            {"dia_semana": 6, "hora": "17:25", "observacao": "Saída de B"},
+        ],
+    )
+    await db_session.commit()
+
+    assert await _grade(db_session, rota.id) == [
+        (6, "17:25", "Saída de A"),
+        (6, "17:25", "Saída de B"),
+    ]
+    assert stats["adicoes"] == 1
+
+
+@pytest.mark.asyncio
+async def test_hora_mudada_nas_duas_pontas_gera_um_registro(db_session):
+    """A mesma mudança nos dois sentidos é uma frase só no "Mudou recentemente"."""
+    empresa = await make_empresa(db_session, nome="Dois Lados Alt", slug="dl-alt")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="522", nome="Dois lados")
+    for sentido in ("Saída de A", "Saída de B"):
+        await make_horario(
+            db_session, rota_id=rota.id, dia_semana=6, hora=time(6, 10), observacao=sentido
+        )
+
+    stats = await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [
+            {"dia_semana": 6, "hora": "06:20", "observacao": "Saída de A"},
+            {"dia_semana": 6, "hora": "06:20", "observacao": "Saída de B"},
+        ],
+    )
+    await db_session.commit()
+
+    assert stats["alteracoes"] == 2
+    m = (
+        await db_session.execute(select(MudancaHorario).where(MudancaHorario.rota_id == rota.id))
+    ).scalar_one()
+    assert (m.hora_anterior, m.hora_nova) == ("06:10", "06:20")
+    assert "Saída de A, Saída de B" in m.detalhes
+
+
+@pytest.mark.asyncio
+async def test_hora_nao_pareia_com_a_do_outro_sentido(db_session):
+    """06:10 que sai de A e 06:25 que entra em B não são "06:10 virou 06:25"."""
+    empresa = await make_empresa(db_session, nome="Dois Lados Par", slug="dl-par")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="523", nome="Dois lados")
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(7, 0), observacao="Saída de A"
+    )
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(7, 0), observacao="Saída de B"
+    )
+    await make_horario(
+        db_session, rota_id=rota.id, dia_semana=0, hora=time(6, 10), observacao="Saída de A"
+    )
+
+    stats = await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [
+            {"dia_semana": 0, "hora": "07:00", "observacao": "Saída de A"},
+            {"dia_semana": 0, "hora": "07:00", "observacao": "Saída de B"},
+            {"dia_semana": 0, "hora": "06:25", "observacao": "Saída de B"},
+        ],
+    )
+    await db_session.commit()
+
+    assert stats == {"adicoes": 1, "remocoes": 1, "alteracoes": 0}
+
+
+@pytest.mark.asyncio
+async def test_grade_regravada_mesmo_sem_mudanca_registravel(db_session):
+    """Linha duplicada no banco some na regravação, mesmo sem mudança de horário."""
+    empresa = await make_empresa(db_session, nome="Dois Lados Dup", slug="dl-dup")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="524", nome="Dois lados")
+    for _ in range(2):
+        await make_horario(
+            db_session, rota_id=rota.id, dia_semana=1, hora=time(9, 0), observacao="Saída de A"
+        )
+
+    stats = await compare_and_update_horarios(
+        db_session, rota.id, [{"dia_semana": 1, "hora": "09:00", "observacao": "Saída de A"}]
+    )
+    await db_session.commit()
+
+    assert stats == {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
+    assert await _grade(db_session, rota.id) == [(1, "09:00", "Saída de A")]

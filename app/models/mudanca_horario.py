@@ -30,6 +30,10 @@ class MudancaHorario(Base):
     )  # adicao, remocao ou alteracao_horario
     detalhes: Mapped[str | None] = mapped_column(Text, nullable=True)
     dia_semana: Mapped[int | None] = mapped_column(nullable=True)
+    # Dias da semana afetados, "1,2,3" — é o que deixa a frase pública dizer
+    # "de terça a quinta" quando a mudança não pegou a semana inteira.
+    # Registros antigos têm NULL e caem no `dia_semana`.
+    dias: Mapped[str | None] = mapped_column(String(20), nullable=True)
     hora_anterior: Mapped[str | None] = mapped_column(String(10), nullable=True)
     hora_nova: Mapped[str | None] = mapped_column(String(10), nullable=True)
 

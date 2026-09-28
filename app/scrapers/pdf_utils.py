@@ -46,11 +46,51 @@ from .errors import ScraperError
 _RE_HORA = re.compile(r"^\d{2}:\d{2}$")
 
 # Dias da semana cobertos por cada tipo de coluna (0 = segunda, 6 = domingo).
+# Cabeçalho fora desses três (ex.: "SEGUNDA E SEXTA") vira o tipo "dias_04",
+# com os dígitos dos dias — ver `_tipo_dos_dias`.
 _DIAS_POR_TIPO: dict[str, tuple[int, ...]] = {
     "seg_sex": (0, 1, 2, 3, 4),
     "sabado": (5,),
     "domingo": (6,),
 }
+
+# Palavra de cabeçalho → dia da semana. Consultada já sem pontuação e sem o
+# sufixo "-FEIRA" ("SEXTA-FEIRA," → "SEXTA").
+_DIA_DA_PALAVRA: dict[str, int] = {
+    "SEGUNDA": 0,
+    "SEG": 0,
+    "TERÇA": 1,
+    "TERCA": 1,
+    "TER": 1,
+    "QUARTA": 2,
+    "QUA": 2,
+    "QUINTA": 3,
+    "QUI": 3,
+    "SEXTA": 4,
+    "SEX": 4,
+    "SÁBADO": 5,
+    "SABADO": 5,
+    "SÁBADOS": 5,
+    "SABADOS": 5,
+    "SAB": 5,
+    "SÁB": 5,
+    "DOMINGO": 6,
+    "DOMINGOS": 6,
+    "DOM": 6,
+}
+# "SEGUNDA À SEXTA" é intervalo; "SEGUNDA E SEXTA" e "SEGUNDA, QUARTA" são lista.
+_CONECTORES_INTERVALO = {"À", "A", "ATÉ", "ATE", "AO"}
+_CONECTORES_LISTA = {"E", ","}
+# Completam o cabeçalho sem acrescentar dia ("DOMINGO E FERIADO").
+_COMPLEMENTOS_DE_DIA = {"FEIRA", "FEIRAS", "FERIADO", "FERIADOS"}
+# Palavras de cabeçalho coladas (um espaço) ficam a poucos pontos uma da outra;
+# entre um cabeçalho de coluna e o seguinte há dezenas.
+_VAO_ENTRE_CABECALHOS = 40
+
+# Horário cercado de texto corrido é frase de legenda ("O HORARIO DE 13:35 SAI
+# DO TERMINAL..."), não saída do quadro: numa linha com um horário só, a partir
+# de tantas palavras de texto já é prosa. Linha de quadro tem horário + nota.
+_PALAVRAS_DE_PROSA = 6
 
 # Tolerância em pixels para considerar que duas palavras estão na mesma linha.
 _TOLERANCIA_LINHA = 8
@@ -77,11 +117,111 @@ def e_comunicado(texto: str) -> bool:
     return any(termo in texto_lower for termo in SKIP_LINE_TERMS)
 
 
-def extrair_posicoes_headers(palavras: list[dict]) -> dict[str, list[float]]:
-    """Acha as palavras-chave de cabeçalho, tratando cabeçalho composto.
+def _tipo_dos_dias(dias: set[int]) -> str:
+    """Nome do tipo de coluna para um conjunto de dias."""
+    for tipo, dias_do_tipo in _DIAS_POR_TIPO.items():
+        if dias == set(dias_do_tipo):
+            return tipo
+    return "dias_" + "".join(str(d) for d in sorted(dias))
 
-    Agrupa as palavras em linhas e processa cabeçalho por linha para não contar
-    duas vezes um composto como "SEGUNDA À SEXTA-FEIRA".
+
+def dias_do_tipo(tipo: str) -> tuple[int, ...]:
+    """Dias da semana de um tipo de coluna (``"seg_sex"``, ``"dias_04"``...)."""
+    if tipo in _DIAS_POR_TIPO:
+        return _DIAS_POR_TIPO[tipo]
+    if tipo.startswith("dias_"):
+        return tuple(int(d) for d in tipo.removeprefix("dias_"))
+    return (6,)
+
+
+def _palavra_de_cabecalho(texto: str) -> str:
+    """``"SEXTA-FEIRA,"`` → ``"SEXTA"``: sem pontuação nas pontas nem sufixo -FEIRA."""
+    t = texto.upper().strip(".;:()")
+    t = t.rstrip(",")
+    for sufixo in ("-FEIRAS", "-FEIRA"):
+        t = t.removesuffix(sufixo)
+    return t
+
+
+def _cabecalhos_da_linha(linha: list[dict]) -> list[tuple[float, set[int]]]:
+    """Lê os cabeçalhos de dia de uma linha: ``[(x0, {dias}), ...]``.
+
+    Entende intervalo ("SEGUNDA À SEXTA-FEIRA"), lista ("SEGUNDA E SEXTA",
+    "SEGUNDA, QUARTA E SEXTA-FEIRA") e complemento ("DOMINGO E FERIADO").
+    Dois dias seguidos sem conector entre eles, ou um vão grande, são
+    cabeçalhos de colunas diferentes.
+
+    "SEG" ou "SEGUNDA" sozinho é a abreviação da coluna de dias úteis, como
+    sempre foi lido; "SEGUNDA-FEIRA" por extenso e sozinho é só a segunda.
+    """
+    cabecalhos: list[tuple[float, set[int]]] = []
+    atual: dict | None = None
+
+    def fechar():
+        nonlocal atual
+        if atual and atual["dias"]:
+            dias = atual["dias"]
+            if dias == {0} and atual["palavras"] == 1 and not atual["por_extenso"]:
+                dias = set(_DIAS_POR_TIPO["seg_sex"])
+            cabecalhos.append((atual["x0"], dias))
+        atual = None
+
+    fim_anterior = None
+    for w in linha:
+        texto = w["text"]
+        vao = w["x0"] - fim_anterior if fim_anterior is not None and "x1" in w else 0
+        fim_anterior = w.get("x1")
+        # Só palavra em maiúsculas no PDF: legenda em caixa baixa ("opera de
+        # segunda a sábado") não é cabeçalho.
+        if texto != texto.upper():
+            fechar()
+            continue
+        if vao > _VAO_ENTRE_CABECALHOS:
+            fechar()
+
+        t = _palavra_de_cabecalho(texto)
+        if t in _DIA_DA_PALAVRA:
+            dia = _DIA_DA_PALAVRA[t]
+            if atual is None or atual["conector"] is None:
+                fechar()
+                atual = {
+                    "x0": w["x0"],
+                    "dias": set(),
+                    "ultimo": None,
+                    "conector": None,
+                    "palavras": 0,
+                    "por_extenso": False,
+                }
+            atual["palavras"] += 1
+            atual["por_extenso"] |= "-FEIRA" in texto.upper()
+            if atual["conector"] == "intervalo" and atual["ultimo"] is not None:
+                atual["dias"].update(range(atual["ultimo"], dia + 1))
+            else:
+                atual["dias"].add(dia)
+            atual["ultimo"] = dia
+            atual["conector"] = "lista" if texto.rstrip().endswith(",") else None
+        elif atual is not None and t in _CONECTORES_INTERVALO and atual["ultimo"] is not None:
+            atual["conector"] = "intervalo"
+            atual["palavras"] += 1
+        elif atual is not None and t in _CONECTORES_LISTA:
+            atual["conector"] = "lista"
+            atual["palavras"] += 1
+        elif atual is not None and t in _COMPLEMENTOS_DE_DIA:
+            atual["conector"] = None
+            atual["palavras"] += 1
+        else:
+            fechar()
+    fechar()
+    return cabecalhos
+
+
+def extrair_posicoes_headers(palavras: list[dict]) -> dict[str, list[float]]:
+    """Acha os cabeçalhos de dia do quadro: ``{tipo: [x0, ...]}``.
+
+    Cada cabeçalho vira o tipo dos dias que ele nomeia — "SEGUNDA À SEXTA-FEIRA"
+    é ``seg_sex``, "SEGUNDA E SEXTA" é ``dias_04``. Só conta linha que é de
+    cabeçalho: aviso no topo do PDF com "(QUARTA-FEIRA)" no meio da frase não
+    abre coluna.
     """
     cabecalhos: dict[str, list[float]] = {
         "seg_sex": [],
@@ -89,85 +229,148 @@ def extrair_posicoes_headers(palavras: list[dict]) -> dict[str, list[float]]:
         "domingo": [],
     }
 
-    for linha_words in _agrupar_por_linha(palavras):
-        textos_upper = [w["text"].upper() for w in linha_words]
-
-        # Only process lines that look like schedule headers
-        has_day_keyword = any(
-            t in textos_upper
-            for t in [
-                "SEGUNDA",
-                "SEGUNDA,",
-                "SEG",
-                "SÁBADO",
-                "SABADO",
-                "SAB",
-                "SEXTA-FEIRA",
-                "SEXTA-FEIRAS",
-            ]
-        )
-        if not has_day_keyword:
+    # Tolerância apertada: com a padrão, linhas próximas encadeiam e o
+    # cabeçalho pode vir grudado na primeira fileira de horários.
+    for linha in _agrupar_por_linha(palavras, tolerancia=3):
+        achados = _cabecalhos_da_linha(linha)
+        if not achados:
             continue
-
-        # Process words, consuming compound headers
-        # Only match words that are uppercase in the original PDF (skip legend text)
-        consumed: set[int] = set()
-        for i, w in enumerate(linha_words):
-            if i in consumed:
-                continue
-            if w["text"] != w["text"].upper():
-                continue
-            t = w["text"].upper()
-
-            if t in ["SEGUNDA", "SEGUNDA,", "SEG"]:
-                cabecalhos["seg_sex"].append(w["x0"])
-                consumed.add(i)
-                # Consume "À SEXTA-FEIRA" etc.
-                for j in range(i + 1, min(i + 5, len(linha_words))):
-                    tj = linha_words[j]["text"].upper()
-                    if tj in [
-                        "À",
-                        "A",
-                        "SEXTA-FEIRA",
-                        "SEXTA-FEIRAS",
-                        "SEX",
-                        "SEXTA",
-                        "FEIRA",
-                        "FEIRAS",
-                    ]:
-                        consumed.add(j)
-                    else:
-                        break
-            elif t in ["SÁBADO", "SABADO", "SAB", "SÁBADOS"]:
-                cabecalhos["sabado"].append(w["x0"])
-                consumed.add(i)
-            elif t in ["DOMINGO", "DOMINGOS", "DOM"]:
-                cabecalhos["domingo"].append(w["x0"])
-                consumed.add(i)
-                # Consume "E FERIADO"
-                for j in range(i + 1, min(i + 3, len(linha_words))):
-                    tj = linha_words[j]["text"].upper()
-                    if tj in ["E", "FERIADO", "FERIADOS"]:
-                        consumed.add(j)
-                    else:
-                        break
-            elif t in ["SEXTA-FEIRA", "SEXTA-FEIRAS"]:
-                # Standalone SEXTA-FEIRA (no SEGUNDA nearby)
-                cabecalhos["seg_sex"].append(w["x0"])
-                consumed.add(i)
+        de_cabecalho = sum(
+            1
+            for w in linha
+            if (t := _palavra_de_cabecalho(w["text"])) in _DIA_DA_PALAVRA
+            or t in _CONECTORES_INTERVALO
+            or t in _CONECTORES_LISTA
+            or t in _COMPLEMENTOS_DE_DIA
+        )
+        if de_cabecalho < len(linha) * 0.6:
+            continue
+        for x0, dias in achados:
+            cabecalhos.setdefault(_tipo_dos_dias(dias), []).append(x0)
 
     return cabecalhos
 
 
-def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> float:
+def _e_saida(w: dict) -> bool:
+    return w["text"].upper() in ("SAÍDA", "SAIDA")
+
+
+def _linha_dos_rotulos(palavras: list[dict]) -> list[dict] | None:
+    """A linha com os rótulos "SAÍDA ..." dos dois lados, ou None se não houver."""
+    for s in sorted((w for w in palavras if _e_saida(w)), key=lambda w: (w["top"], w["x0"])):
+        mesma = [w for w in palavras if abs(w["top"] - s["top"]) <= 3]
+        if sum(1 for w in mesma if _e_saida(w)) >= 2:
+            return sorted(mesma, key=lambda w: w["x0"])
+    return None
+
+
+def _centro(w: dict) -> float:
+    return (w["x0"] + w.get("x1", w["x0"])) / 2
+
+
+def _divisao_pelas_faixas(linha_rotulos: list[dict], retangulos: list[dict]) -> float | None:
+    """Vão entre as faixas desenhadas atrás dos rótulos "SAÍDA ..." de cada lado.
+
+    É o que o leitor vê: cada lado do quadro é uma faixa cinza com o rótulo,
+    e a fronteira é o espaço entre as duas. Retângulo que cobre os dois
+    rótulos é moldura, não faixa, e fica de fora.
+    """
+    saidas = [w for w in linha_rotulos if _e_saida(w)]
+    esq, dir_ = saidas[0], saidas[-1]
+    top = min(w["top"] for w in saidas)
+    bottom = max(w.get("bottom", w["top"]) for w in saidas)
+
+    def contem(r, w):
+        return r["x0"] <= _centro(w) <= r["x1"]
+
+    na_linha = [r for r in retangulos if r["top"] <= top + 2 and r["bottom"] >= bottom - 2]
+    faixa_esq = [r for r in na_linha if contem(r, esq) and not contem(r, dir_)]
+    faixa_dir = [r for r in na_linha if contem(r, dir_) and not contem(r, esq)]
+    if not faixa_esq or not faixa_dir:
+        return None
+    fim_esq = max(r["x1"] for r in faixa_esq)
+    inicio_dir = min(r["x0"] for r in faixa_dir)
+    if fim_esq > inicio_dir + 1:
+        return None
+    return (fim_esq + inicio_dir) / 2
+
+
+def _ajustar_ao_vao(estimativa: float, palavras: list[dict], abaixo_de: float) -> float:
+    """Leva a estimativa para o vão livre mais próximo entre as colunas do quadro.
+
+    O quadro vai da linha dos rótulos até o último horário. Um X no meio de
+    uma coluna de horários mandaria metade dela para o lado errado; num vão,
+    qualquer ponto separa as mesmas palavras.
+    """
+    horas = [
+        w
+        for w in palavras
+        if _RE_HORA.match(w["text"]) and w["top"] > abaixo_de and not _horario_em_prosa(w, palavras)
+    ]
+    if not horas:
+        return estimativa
+    fundo = max(w["top"] for w in horas)
+    ocupado = sorted(
+        (w["x0"], w["x1"]) for w in palavras if "x1" in w and abaixo_de < w["top"] <= fundo + 2
+    )
+    fundidos: list[list[float]] = []
+    for x0, x1 in ocupado:
+        if fundidos and x0 <= fundidos[-1][1]:
+            fundidos[-1][1] = max(fundidos[-1][1], x1)
+        else:
+            fundidos.append([x0, x1])
+    vaos = [(a[1], b[0]) for a, b in zip(fundidos, fundidos[1:], strict=False)]
+    if not vaos:
+        return estimativa
+    for ini, fim in vaos:
+        if ini <= estimativa <= fim:
+            return (ini + fim) / 2
+    ini, fim = min(vaos, key=lambda v: min(abs(v[0] - estimativa), abs(v[1] - estimativa)))
+    return (ini + fim) / 2
+
+
+def _divisao_pelos_rotulos(linha_rotulos: list[dict], palavras: list[dict]) -> float:
+    """Meio caminho entre o centro de cada rótulo, ajustado ao vão do quadro.
+
+    Rótulo de lado costuma vir centralizado na sua metade, então a média dos
+    centros cai perto da fronteira — perto, não em cima: com rótulos de
+    tamanhos diferentes ela pode cair dentro da primeira coluna do lado
+    direito, daí o ajuste ao vão.
+    """
+    saidas = [w for w in linha_rotulos if _e_saida(w)]
+    inicio_dir = saidas[-1]["x0"]
+    esq = [w for w in linha_rotulos if w["x0"] < inicio_dir]
+    dir_ = [w for w in linha_rotulos if w["x0"] >= inicio_dir]
+    centro_esq = (esq[0]["x0"] + esq[-1].get("x1", esq[-1]["x0"])) / 2
+    centro_dir = (dir_[0]["x0"] + dir_[-1].get("x1", dir_[-1]["x0"])) / 2
+    abaixo_de = max(w.get("bottom", w["top"]) for w in linha_rotulos)
+    return _ajustar_ao_vao((centro_esq + centro_dir) / 2, palavras, abaixo_de)
+
+
+def calcular_divisao_x(
+    cabecalhos: dict, palavras: list, centro_x: float, retangulos: list | None = None
+) -> float:
     """Acha o X que separa a coluna da esquerda da coluna da direita.
 
     Ordem das estratégias:
-    1. Par de cabeçalhos: se o mesmo tipo aparece duas vezes, a divisão está entre eles
-    2. Rótulos SAÍDA: ponto médio entre dois "SAÍDA" da mesma linha
-    3. Maior vão entre cabeçalhos perto do centro da página
+    1. Faixas desenhadas atrás dos rótulos "SAÍDA ..." (o vão entre elas)
+    2. Centro dos rótulos "SAÍDA ...", ajustado ao vão livre do quadro
+    3. Par de cabeçalhos: se o mesmo tipo aparece duas vezes, a divisão está entre eles
+    4. Maior vão entre cabeçalhos perto do centro da página
+
+    Os rótulos vêm antes dos cabeçalhos porque o par de cabeçalhos mede pela
+    borda esquerda de cada um e sai deslocado para a esquerda — em PDFs reais,
+    de 30 a 125pt. Tudo que fica entre o valor errado e o certo (a coluna de
+    domingo, as notas dela) caía do outro lado.
     """
-    # Estratégia 1: Pares de headers iguais (ex: 2x "seg_sex" = um de cada lado)
+    linha_rotulos = _linha_dos_rotulos(palavras)
+    if linha_rotulos:
+        pelas_faixas = _divisao_pelas_faixas(linha_rotulos, retangulos or [])
+        if pelas_faixas is not None:
+            return pelas_faixas
+        return _divisao_pelos_rotulos(linha_rotulos, palavras)
+
+    # Estratégia 3: Pares de headers iguais (ex: 2x "seg_sex" = um de cada lado)
     # Se "seg_sex" aparece nas posições x=50 e x=350, a divisão fica entre elas.
     # Quando múltiplos tipos têm pares, usa a interseção das faixas.
     pair_ranges = []
@@ -182,13 +385,7 @@ def calcular_divisao_x(cabecalhos: dict, palavras: list, centro_x: float) -> flo
         if constraint_lo < constraint_hi:
             return (constraint_lo + constraint_hi) / 2
 
-    # Estratégia 2: Rótulos "SAÍDA" (aparecem 2x no PDF, um de cada lado)
-    for linha_words in _agrupar_por_linha(palavras):
-        saida_positions = [w["x0"] for w in linha_words if w["text"].upper() in ["SAÍDA", "SAIDA"]]
-        if len(saida_positions) >= 2:
-            return (saida_positions[0] + saida_positions[1]) / 2
-
-    # Estratégia 3 (fallback): Maior gap entre headers próximo ao centro da página
+    # Estratégia 4 (fallback): Maior gap entre headers próximo ao centro da página
     # Coleta todas as posições X de headers e encontra o maior espaço vazio
     todas_posicoes = []
     for positions in cabecalhos.values():
@@ -275,18 +472,20 @@ def construir_definicoes_colunas(cabecalhos: dict, divisao_x: float) -> list[dic
     return colunas
 
 
-def detectar_colunas(palavras: list, centro_x: float) -> tuple[list[dict], float]:
+def detectar_colunas(
+    palavras: list, centro_x: float, retangulos: list | None = None
+) -> tuple[list[dict], float]:
     """Detecta as fronteiras das colunas, tratando cabeçalho composto.
 
     Lê "SEGUNDA À SEXTA-FEIRA" e "DOMINGO E FERIADO" como um cabeçalho só, e usa
-    os rótulos "SAÍDA" para dividir esquerda/direita com mais confiança.
+    as faixas e os rótulos "SAÍDA" para dividir esquerda/direita.
     """
     cabecalhos = extrair_posicoes_headers(palavras)
 
-    if not cabecalhos["seg_sex"] and not cabecalhos["sabado"] and not cabecalhos["domingo"]:
+    if not any(cabecalhos.values()):
         return [], centro_x
 
-    divisao_x = calcular_divisao_x(cabecalhos, palavras, centro_x)
+    divisao_x = calcular_divisao_x(cabecalhos, palavras, centro_x, retangulos)
     colunas = construir_definicoes_colunas(cabecalhos, divisao_x)
 
     # Espelha colunas para o lado oposto se um lado ficou sem colunas
@@ -450,12 +649,12 @@ def parse_quadro(
     que o resultado do scraping é montado). `saida_destino_padrao` é o rótulo
     do lado direito quando o PDF não diz o destino ("Saída do Trevo" etc).
     """
-    palavras, centro_x = _palavras_do_pdf(pdf_bytes)
+    palavras, centro_x, retangulos = _palavras_do_pdf(pdf_bytes)
     if not palavras:
         return []
 
     numero = rota_data.get("numero", "")
-    colunas, divisao_x = detectar_colunas(palavras, centro_x)
+    colunas, divisao_x = detectar_colunas(palavras, centro_x, retangulos)
     if not colunas:
         logger.warning(f"Rota {numero}: cabeçalhos de coluna não encontrados (PDF de comunicado?)")
         return []
@@ -478,7 +677,8 @@ def parse_quadro(
         palavras,
         colunas,
         divisao_x,
-        saida_esquerda=f"Saída de {origem}" if origem else "Saída da Cidade",
+        saida_esquerda=_rotulo_unico(palavras)
+        or (f"Saída de {origem}" if origem else "Saída da Cidade"),
         saida_direita=f"Saída de {destino}" if destino else saida_destino_padrao,
     )
 
@@ -548,6 +748,7 @@ async def scrape_rotas_com_pdf(scraper) -> ScrapeResult:
     try:
         html = await scraper.fetch_page(scraper.base_url, scraper.get_wait_selector())
         rotas = await scraper.parse_rotas(html)
+        result["listadas"] = [str(r["numero"]) for r in rotas]
         scraper.logger.info(f"{len(rotas)} rota(s) candidata(s) encontrada(s)")
 
         for rota in rotas:
@@ -644,11 +845,13 @@ async def _baixar_pdf(pdf_url: str, logger) -> bytes:
     raise ScraperError(f"Falha ao baixar {pdf_url}")  # inalcançável
 
 
-def _palavras_do_pdf(pdf_bytes: bytes) -> tuple[list[dict], float]:
-    """Devolve as palavras de todas as páginas e o centro X da primeira.
+def _palavras_do_pdf(pdf_bytes: bytes) -> tuple[list[dict], float, list[dict]]:
+    """Devolve as palavras e os retângulos de todas as páginas e o centro X da primeira.
 
-    O `top` de cada palavra é deslocado pela altura das páginas anteriores,
-    para que a coordenada cresça de forma contínua no PDF inteiro.
+    O `top` de cada palavra e retângulo é deslocado pela altura das páginas
+    anteriores, para que a coordenada cresça de forma contínua no PDF inteiro.
+    Os retângulos são as faixas de fundo desenhadas no quadro — é por elas que
+    se acha a fronteira entre os dois lados (ver `calcular_divisao_x`).
     """
     import pdfplumber
 
@@ -658,9 +861,10 @@ def _palavras_do_pdf(pdf_bytes: bytes) -> tuple[list[dict], float]:
 
         with pdfplumber.open(tmp.name) as pdf:
             if not pdf.pages:
-                return [], 0.0
+                return [], 0.0, []
 
             palavras: list[dict] = []
+            retangulos: list[dict] = []
             offset_y = 0
             for pagina in pdf.pages:
                 palavras_pagina = pagina.extract_words(x_tolerance=PDF_WORD_X_TOLERANCE)
@@ -668,16 +872,28 @@ def _palavras_do_pdf(pdf_bytes: bytes) -> tuple[list[dict], float]:
                     p["top"] += offset_y
                     p["bottom"] += offset_y
                 palavras.extend(palavras_pagina)
+                for r in pagina.rects:
+                    retangulos.append(
+                        {
+                            "x0": r["x0"],
+                            "x1": r["x1"],
+                            "top": r["top"] + offset_y,
+                            "bottom": r["bottom"] + offset_y,
+                        }
+                    )
                 offset_y += pagina.height
 
-            return palavras, pdf.pages[0].width / 2
+            return palavras, pdf.pages[0].width / 2, retangulos
 
 
-def _agrupar_por_linha(palavras: list[dict]) -> list[list[dict]]:
+def _agrupar_por_linha(
+    palavras: list[dict], tolerancia: float = _TOLERANCIA_LINHA
+) -> list[list[dict]]:
     """Agrupa palavras por posição Y; cada linha sai ordenada da esquerda para a direita.
 
-    A linha continua enquanto a palavra seguinte estiver a menos de 8px da
-    anterior — acompanha o desalinhamento leve de sobrescritos e notas.
+    A linha continua enquanto a palavra seguinte estiver a menos de
+    `tolerancia` (8px por padrão) da anterior — acompanha o desalinhamento
+    leve de sobrescritos e notas.
     """
     if not palavras:
         return []
@@ -687,7 +903,7 @@ def _agrupar_por_linha(palavras: list[dict]) -> list[list[dict]]:
     ultimo_top = None
 
     for p in sorted(palavras, key=lambda w: (w["top"], w["x0"])):
-        if ultimo_top is None or abs(p["top"] - ultimo_top) < _TOLERANCIA_LINHA:
+        if ultimo_top is None or abs(p["top"] - ultimo_top) < tolerancia:
             grupo.append(p)
         else:
             linhas.append(sorted(grupo, key=lambda w: w["x0"]))
@@ -709,14 +925,16 @@ def _extrair_horarios(
     saida_direita: str,
 ) -> list[HorarioScrapedData]:
     """Transforma cada HH:MM do quadro em horários por dia da semana."""
-    tops = [p["top"] for p in palavras if _RE_HORA.match(p["text"])]
+    do_quadro = [
+        p for p in palavras if _RE_HORA.match(p["text"]) and not _horario_em_prosa(p, palavras)
+    ]
     # Abaixo do último horário começa a legenda — nota nenhuma vem de lá.
-    max_schedule_y = max(tops) if tops else float("inf")
+    max_schedule_y = max(p["top"] for p in do_quadro) if do_quadro else float("inf")
 
     horarios: list[HorarioScrapedData] = []
-    for p in palavras:
+    for p in do_quadro:
         hora = p["text"]
-        if not _RE_HORA.match(hora) or not _hora_valida(hora):
+        if not _hora_valida(hora):
             continue
 
         coluna = classificar_coluna(p["x0"], colunas, divisao_x)
@@ -726,7 +944,7 @@ def _extrair_horarios(
         obs = saida_esquerda if coluna["lado"] == "esquerdo" else saida_direita
         nota = _encontrar_nota_adjacente(p, palavras, divisao_x, coluna["lado"], max_schedule_y)
 
-        for dia in _DIAS_POR_TIPO.get(coluna["tipo"], (6,)):
+        for dia in dias_do_tipo(coluna["tipo"]):
             horario: HorarioScrapedData = {"dia_semana": dia, "hora": hora, "observacao": obs}
             if nota:
                 horario["nota"] = nota
@@ -735,6 +953,44 @@ def _extrair_horarios(
 
     horarios.sort(key=lambda h: (h["dia_semana"], h["hora"]))
     return horarios
+
+
+def _rotulo_unico(palavras: list[dict]) -> str | None:
+    """``"Saída de RODOVIÁRIA"`` quando o quadro tem um lado só, com rótulo próprio.
+
+    Linha circular sai de um ponto só, e esse ponto pode não ser a origem do
+    título ("COLINAS DEL REI/RODOVIÁRIA - CIRCULAR" sai da Rodoviária). Com um
+    único "SAÍDA ..." no PDF inteiro, vale o que ele diz.
+    """
+    saidas = [w for w in palavras if _e_saida(w)]
+    if len(saidas) != 1:
+        return None
+    saida = saidas[0]
+    resto = sorted(
+        (w for w in palavras if abs(w["top"] - saida["top"]) <= 3 and w["x0"] > saida["x0"]),
+        key=lambda w: w["x0"],
+    )
+    nome: list[str] = []
+    fim = saida.get("x1", saida["x0"])
+    for w in resto:
+        if w["x0"] - fim > _VAO_ENTRE_CABECALHOS:
+            break
+        nome.append(w["text"])
+        fim = w.get("x1", w["x0"])
+    if nome and nome[0].upper() in ("DA", "DO", "DE"):
+        nome = nome[1:]
+    return f"Saída de {' '.join(nome)}" if nome else None
+
+
+def _horario_em_prosa(palavra_hora: dict, palavras: list[dict]) -> bool:
+    """Diz se o HH:MM está no meio de uma frase (legenda, aviso), e não no quadro.
+
+    Uma legenda como "O HORARIO DE 13:35 SAI DO TERMINAL..." cai na faixa X de
+    alguma coluna e, sem este filtro, vira uma saída que não existe.
+    """
+    mesma_linha = [p for p in palavras if abs(p["top"] - palavra_hora["top"]) <= 3]
+    horas = sum(1 for p in mesma_linha if _RE_HORA.match(p["text"]))
+    return horas == 1 and len(mesma_linha) - horas >= _PALAVRAS_DE_PROSA
 
 
 def _hora_valida(hora: str) -> bool:
