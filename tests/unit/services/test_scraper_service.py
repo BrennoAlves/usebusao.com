@@ -610,3 +610,44 @@ async def test_sumico_em_massa_avisa_o_admin_sem_desativar(db_session):
     rotas = {r.id: r.numero for r in (await db_session.execute(select(Rota))).scalars()}
     assert sorted(rotas[p.rota_id] for p in problemas) == ["3", "4", "5"]
     assert all("nada foi desativado" in p.texto for p in problemas)
+
+
+@pytest.mark.asyncio
+async def test_gemini_fora_nao_troca_observacao_limpa_por_texto_bruto(db_session):
+    """Regressão: com o modelo do Gemini desativado, o fallback devolvia o texto cru
+    do PDF e ele substituía a observação limpa — 28 rotas no ar com a legenda crua.
+
+    A observação limpa fica, e o hash não é gravado: a próxima execução tenta de
+    novo e, com o Gemini de volta, atualiza.
+    """
+    empresa = await make_empresa(db_session, nome="Empresa Gemini", slug="empresa-gemini")
+    limpa = "Circula pela Estação nos dias úteis."
+    rota = await make_rota(
+        db_session, empresa_id=empresa.id, numero="1", nome="Linha 1", observacoes=limpa
+    )
+    payload = _payload_listando("1")
+    payload["rotas"][0]["observacoes"] = "OBS: CIRCULA PELA ESTACAO | TELS.: (32) 0000-0000"
+    payload["hashes"] = {"1": "hash-1"}
+
+    async def gemini_fora(texto):
+        return texto  # o fallback do GeminiService: devolve o texto cru
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(payload)),
+        processar_observacoes=gemini_fora,
+        hoje=HOJE,
+    )
+    await db_session.refresh(rota)
+    assert (rota.observacoes, rota.content_hash) == (limpa, None)
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(payload)),
+        processar_observacoes=fake_processar_observacoes("Circula pela Estação."),
+        hoje=HOJE,
+    )
+    await db_session.refresh(rota)
+    assert (rota.observacoes, rota.content_hash) == ("Circula pela Estação.", "hash-1")

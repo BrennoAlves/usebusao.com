@@ -192,12 +192,26 @@ async def _scrape_empresa(
                 await _reprocessar_obs_bruta(rota, processar_observacoes)
                 continue
 
-            # Process raw observations through Gemini for cleaning
+            # A observação bruta do PDF passa pelo Gemini. Com ele fora do ar, o
+            # fallback devolve o texto cru; se a rota já tem observação limpa, ela
+            # fica, e o hash não é gravado para a próxima execução tentar de novo —
+            # senão o site mostraria a legenda crua do PDF até o PDF mudar.
             raw_obs = rota_data.get("observacoes")
             if raw_obs:
                 try:
                     processed_obs = await processar_observacoes(raw_obs)
-                    if processed_obs:
+                    if (
+                        processed_obs
+                        and _looks_raw(processed_obs)
+                        and rota.observacoes
+                        and not _looks_raw(rota.observacoes)
+                    ):
+                        logger.warning(
+                            f"Rota {rota_data['numero']}: observação voltou crua do Gemini — "
+                            "mantendo a limpa e tentando de novo na próxima execução"
+                        )
+                        new_hash = None
+                    elif processed_obs:
                         rota.observacoes = processed_obs
                 except Exception as e:
                     logger.warning(
