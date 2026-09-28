@@ -60,7 +60,6 @@
          chipCascade   — cascata dos chips de horário (.chip-anim)
          popScale/swapIn — troca de conteúdo pontual
          pulseRing     — anel de atenção (próxima saída / fav-flash)
-         confete-cai   — confete do voto
          slug-indicator — indicador "líquido" dos seletores (JS attachSlug)
          view-transition — morph do badge da linha entre telas (MPA)
        Tudo neutralizado sob prefers-reduced-motion (bloco no fim do base.css). */

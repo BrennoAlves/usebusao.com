@@ -6,11 +6,9 @@
    `Cache-Control: public, max-age=604800, immutable`. O cache-bust é o
    ?v={{ cache_v }} da tag <script>, igual ao dos CSS.
 
-   Fica FORA daqui, inline em base.html de propósito:
-     - o gate `.anim` no <head>: script síncrono, ES5, que precisa escrever a
-       classe no <html> antes da primeira pintura;
-     - a revelação do banner de voto: mesma razão (o banner não pode "pular"
-       depois do primeiro paint).
+   Fica FORA daqui, inline em base.html de propósito, o gate `.anim` no <head>:
+   script síncrono, ES5, que precisa escrever a classe no <html> antes da
+   primeira pintura.
 
    FORMA DE ROTA: tudo que entra (JSON da home, localStorage, data-* dos botões)
    passa por rotaCanonica(). A forma canônica é a do servidor:
@@ -561,75 +559,6 @@ document.querySelectorAll('input, textarea, select').forEach(input => {
                 document.body.classList.remove('keyboard-open');
             }
         }, 100);
-    });
-});
-
-// ------------------------------------------------------- banner de voto do v2
-// A revelação (remover .d-none) fica inline em base.html, antes do primeiro
-// paint. Aqui ficam só as reações ao clique.
-
-function collapseBannerVoto() {
-    const el = document.getElementById('banner-voto');
-    if (!el || el.classList.contains('d-none')) return;
-    if (prmReduzido()) {
-        el.classList.add('d-none');
-    } else {
-        el.classList.add('banner-collapsing');
-        setTimeout(() => { el.classList.add('d-none'); el.classList.remove('banner-collapsing'); }, 260);
-    }
-}
-
-function dismissBannerVoto() {
-    localStorage.setItem('usebusao_voto_banner_dismiss', '1');
-    collapseBannerVoto();
-}
-
-// Chuva de confete: cores vivas se gostou, tons de tinta se não.
-function votoConfete(gostou) {
-    if (prmReduzido()) return;
-    const vivas = ['#F6558C', '#FFD02E', '#7C5CE0', '#00B37E', '#17130D'];
-    const tinta = ['#57534E', '#A8A29E', '#E7E5E4', '#17130D'];
-    const cores = gostou ? vivas : tinta;
-
-    let layer = document.getElementById('voto-fx');
-    if (!layer) {
-        layer = document.createElement('div');
-        layer.id = 'voto-fx';
-        document.body.appendChild(layer);
-    }
-
-    const total = gostou ? 44 : 24;
-    for (let i = 0; i < total; i++) {
-        const el = document.createElement('span');
-        el.className = 'confete';
-        const size = 8 + Math.random() * 10;
-        el.style.left = (Math.random() * 100) + 'vw';
-        el.style.width = size + 'px';
-        el.style.height = size + 'px';
-        el.style.background = cores[Math.floor(Math.random() * cores.length)];
-        if (Math.random() < 0.5) el.style.borderRadius = '50%';  // mistura quadrados e bolinhas
-        el.style.animationDelay = (Math.random() * 0.4) + 's';
-        el.style.animationDuration = (1.2 + Math.random() * 0.8) + 's';
-        layer.appendChild(el);
-        el.addEventListener('animationend', e => e.target.remove());
-    }
-    setTimeout(() => { if (layer) layer.innerHTML = ''; }, 2600);
-}
-
-document.querySelectorAll('#voto-banner-botoes .voto-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const gostou = btn.dataset.voto === '1';
-        try { localStorage.setItem('usebusao_voto_design', gostou ? 'sim' : 'nao'); } catch (e) {}
-        votoConfete(gostou);
-        document.getElementById('voto-banner-botoes').style.display = 'none';
-        document.getElementById('voto-banner-obrigado').style.display = 'inline';
-        fetch('/api/voto-design', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gostou: gostou }),
-        }).catch(() => {});  // falha silenciosa: o voto local já foi registrado
-        // Recolhe a faixa depois do agradecimento.
-        setTimeout(collapseBannerVoto, 1800);
     });
 });
 

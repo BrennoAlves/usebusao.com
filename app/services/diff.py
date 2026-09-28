@@ -21,6 +21,7 @@ Usa pareamento inteligente: quando um horário é removido e outro
 Agrupa mudanças idênticas entre dias (ex: "Seg a Sex").
 """
 
+import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
@@ -149,6 +150,7 @@ def _registro(
     detalhes: str,
     hora_anterior: str | None = None,
     hora_nova: str | None = None,
+    sentidos: list[str] | None = None,
 ) -> dict:
     """Os campos de um ``MudancaHorario``, sem rota nem data — quem grava completa."""
     return {
@@ -158,6 +160,7 @@ def _registro(
         "hora_anterior": hora_anterior,
         "hora_nova": hora_nova,
         "detalhes": detalhes,
+        "sentidos": json.dumps(sentidos, ensure_ascii=False) if sentidos else None,
     }
 
 
@@ -391,6 +394,7 @@ def _planejar(existing, new_horarios: list[HorarioScrapedData]) -> tuple[DiffSta
                     f"Horário alterado: {old_hora} → {new_hora} {quando}",
                     hora_anterior=old_hora,
                     hora_nova=new_hora,
+                    sentidos=sentidos,
                 )
             )
 
@@ -404,6 +408,7 @@ def _planejar(existing, new_horarios: list[HorarioScrapedData]) -> tuple[DiffSta
                     dias,
                     f"Horário removido: {hora} {quando}",
                     hora_anterior=hora,
+                    sentidos=sentidos,
                 )
             )
 
@@ -424,6 +429,7 @@ def _planejar(existing, new_horarios: list[HorarioScrapedData]) -> tuple[DiffSta
                     f"Saída removida: {hora} {quando}, nota {_nomes_das_notas(notas)}; "
                     f"outras saídas das {hora} continuam",
                     hora_anterior=hora,
+                    sentidos=sentidos,
                 )
             )
 
@@ -437,6 +443,7 @@ def _planejar(existing, new_horarios: list[HorarioScrapedData]) -> tuple[DiffSta
                     dias,
                     f"Novo horário: {hora} {quando}",
                     hora_nova=hora,
+                    sentidos=sentidos,
                 )
             )
 

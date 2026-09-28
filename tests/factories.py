@@ -271,6 +271,7 @@ async def make_mudanca_horario(
     hora_anterior: str | None = None,
     hora_nova: str | None = "08:00",
     data: datetime | None = None,
+    sentidos: str | None = None,
 ) -> MudancaHorario:
     mudanca = MudancaHorario(
         rota_id=rota_id,
@@ -279,6 +280,7 @@ async def make_mudanca_horario(
         dia_semana=dia_semana,
         hora_anterior=hora_anterior,
         hora_nova=hora_nova,
+        sentidos=sentidos,
     )
     if data is not None:
         mudanca.data = data

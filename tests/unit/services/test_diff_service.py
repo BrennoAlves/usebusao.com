@@ -666,7 +666,7 @@ async def test_hora_que_acabou_de_vez_continua_publica(db_session):
 
     assert stats == {"adicoes": 0, "remocoes": 2, "alteracoes": 0}
     (m,) = await _mudancas(db_session, rota.id)
-    assert descrever(m) == "A saída das 06:20 deixou de existir às segundas."
+    assert descrever(m) == "A saída das 06:20 de Tijuco deixou de existir às segundas."
 
 
 def test_contagem_bate_com_a_gravacao():
@@ -781,3 +781,69 @@ async def test_renomeacao_dos_dois_sentidos_nao_cruza(db_session):
         ("06:00", trevo_y),
         ("08:00", trevo_y),
     }
+
+
+@pytest.mark.asyncio
+async def test_troca_de_lado_diz_de_onde_sai(db_session):
+    """Regressão (116): o sábado 06:00 passou de Colinas para Giarola e o site dizia
+    "deixou de existir" e "Nova saída" na mesma hora, sem dizer de qual lado."""
+    empresa = await make_empresa(db_session, nome="Empresa Lado", slug="empresa-lado")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="116", nome="Giarola")
+    for sentido, hora in (
+        ("Saída de COLINAS DEL REI", time(6, 0)),
+        ("Saída de GIAROLA", time(7, 0)),
+    ):
+        await make_horario(db_session, rota_id=rota.id, dia_semana=5, hora=hora, observacao=sentido)
+
+    await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [
+            {"dia_semana": 5, "hora": "06:00", "observacao": "Saída de GIAROLA"},
+            {"dia_semana": 5, "hora": "07:00", "observacao": "Saída de GIAROLA"},
+        ],
+    )
+    await db_session.commit()
+
+    frases = sorted(descrever(m) for m in await _mudancas(db_session, rota.id))
+    assert frases == [
+        "A saída das 06:00 de Colinas del Rei deixou de existir aos sábados.",
+        "Nova saída às 06:00 de Giarola aos sábados.",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_mudanca_nos_dois_lados_diz_nos_dois_sentidos(db_session):
+    empresa = await make_empresa(db_session, nome="Empresa Dois", slug="empresa-dois-sentidos")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="540", nome="Dois")
+    for sentido in ("Saída de A", "Saída de B"):
+        await make_horario(
+            db_session, rota_id=rota.id, dia_semana=6, hora=time(6, 10), observacao=sentido
+        )
+
+    await compare_and_update_horarios(
+        db_session,
+        rota.id,
+        [{"dia_semana": 6, "hora": "06:20", "observacao": s} for s in ("Saída de A", "Saída de B")],
+    )
+    await db_session.commit()
+
+    (m,) = await _mudancas(db_session, rota.id)
+    assert descrever(m) == (
+        "A saída das 06:10, nos dois sentidos, passou a sair às 06:20 aos domingos e feriados."
+    )
+
+
+@pytest.mark.asyncio
+async def test_sentido_generico_nao_entra_na_frase(db_session):
+    """ "Saída da Cidade" não diz nada ao passageiro; a frase fica sem o lado."""
+    empresa = await make_empresa(db_session, nome="Empresa Genérico", slug="empresa-generico")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="541", nome="Genérico")
+
+    await compare_and_update_horarios(
+        db_session, rota.id, [{"dia_semana": 5, "hora": "09:00", "observacao": "Saída da Cidade"}]
+    )
+    await db_session.commit()
+
+    (m,) = await _mudancas(db_session, rota.id)
+    assert descrever(m) == "Nova saída às 09:00 aos sábados."
