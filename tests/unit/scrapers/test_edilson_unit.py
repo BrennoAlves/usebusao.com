@@ -145,3 +145,36 @@ async def test_edilson_via_orquestrador_persiste_rotas_e_horarios(db_session, _s
     assert len(por_rota["102"]) == 5
 
     assert resultados["details"][0]["horarios_updated"] == 19
+
+
+@pytest.mark.asyncio
+async def test_linha_complementar_de_santa_cruz_nao_entra_na_aba():
+    """Regressão: o 05:20 de Santa Cruz virava saída diária de Tiradentes.
+
+    A aba de Tiradentes traz, abaixo do quadro oficial, a "Linha complementar"
+    que sai de Santa Cruz. Só o quadro da seção "Saída de Tiradentes" é da aba.
+    """
+    html = """
+    <button class="tab-btn" data-target="tir-sj">Tiradentes x SJDR</button>
+    <div id="tir-sj">
+      <section>
+        <header>Saída de Tiradentes Sentido São João del-Rei Quadro oficial</header>
+        <table>
+          <thead><tr><th>Seg. a Sexta</th><th>Sábado</th><th>Domingo</th></tr></thead>
+          <tbody><tr><td>05:50 Mococa</td><td>07:00</td><td>07:00</td></tr></tbody>
+        </table>
+      </section>
+      <section>
+        <header>Saída de Santa Cruz Sentido Tiradentes Linha complementar</header>
+        <table>
+          <thead><tr><th>Horário</th><th>Observação</th></tr></thead>
+          <tbody><tr><td>05:20</td><td>Diário</td></tr></tbody>
+        </table>
+      </section>
+    </div>
+    """
+    scraper = EdilsonOffline(html)
+    (rota,) = await scraper.parse_rotas(html)
+    horarios = await scraper.parse_horarios(html, rota)
+
+    assert {h["hora"] for h in horarios} == {"05:50", "07:00"}

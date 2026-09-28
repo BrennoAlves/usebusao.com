@@ -127,6 +127,7 @@ class DKNScraper(PlaywrightBaseScraper):
             html = await self.fetch_page(self.base_url, self.get_wait_selector())
             rotas = await self.parse_rotas(html)
             result["rotas"] = rotas
+            result["listadas"] = [str(r["numero"]) for r in rotas]
 
             self.logger.info(f"Found {len(rotas)} routes")
 

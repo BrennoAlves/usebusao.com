@@ -567,3 +567,38 @@ async def test_rota_acessivel_via_slug(app_client, integration_db_session):
     assert resp.status_code == 200
     assert "Linha Acesso por Slug" in resp.text
     assert "888" in resp.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_dia_da_semana_de_hoje_vem_do_servidor(app_client, integration_db_session):
+    """Regressão: "roda hoje" das saídas parciais usava o relógio do navegador.
+
+    O período de hoje (``diaHoje``) já vinha do servidor, no fuso da cidade;
+    com o dia da semana tirado do celular, os dois podiam discordar e as
+    saídas "só seg e sex" ficavam apagadas numa sexta.
+    """
+    import json
+    import re
+
+    from app.utils.timeutils import agora_sp
+
+    empresa = await make_empresa(integration_db_session, nome="Empresa Dia", slug="empresa-dia")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="151",
+        nome="Linha Dia",
+        slug="151-linha-dia",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(6, 0))
+
+    response = await app_client.get(f"/rota/{rota.id}", follow_redirects=True)
+    assert response.status_code == 200
+    meta = json.loads(
+        re.search(r'<script type="application/json" id="rota-meta">(.*?)</script>', response.text)[
+            1
+        ]
+    )
+    assert meta["diaSemanaHoje"] == agora_sp().weekday()
+    assert "getDay()" not in response.text

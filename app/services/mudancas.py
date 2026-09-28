@@ -21,9 +21,44 @@ _QUANDO = {
 }
 
 
-def _quando(dia_semana: int | None) -> str:
+# Nome de cada dia no plural, com o artigo que ele pede ("às terças", "aos sábados").
+_DIA_NO_PLURAL = (
+    "às segundas",
+    "às terças",
+    "às quartas",
+    "às quintas",
+    "às sextas",
+    "aos sábados",
+    "aos domingos e feriados",
+)
+_DIA_POR_EXTENSO = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def _quando_dias(dias: list[int]) -> str:
+    """``[1, 2, 3]`` → ``" de terça a quinta"``; ``[0, 4]`` → ``" às segundas e sextas"``."""
+    if set(dias) == set(range(7)):
+        return " todos os dias"
+    if set(dias) == {0, 1, 2, 3, 4}:
+        return " " + _QUANDO["uteis"]
+    if len(dias) == 1:
+        return " " + _DIA_NO_PLURAL[dias[0]]
+    if dias == list(range(dias[0], dias[-1] + 1)) and 6 not in dias:
+        return f" de {_DIA_POR_EXTENSO[dias[0]]} a {_DIA_POR_EXTENSO[dias[-1]]}"
+    partes = [_DIA_NO_PLURAL[d] for d in dias]
+    return " " + ", ".join(partes[:-1]) + f" e {partes[-1]}"
+
+
+def _quando(mudanca) -> str:
+    dias_txt = getattr(mudanca, "dias", None)
+    if dias_txt:
+        return _quando_dias(sorted(int(d) for d in dias_txt.split(",")))
+    dia_semana = mudanca.dia_semana
     if dia_semana is None:
         return ""
+    # Registro antigo, sem `dias`: um dia só. Dia útil avulso é aquele dia,
+    # não "de segunda a sexta".
+    if dia_semana < 5:
+        return " " + _DIA_NO_PLURAL[dia_semana]
     return " " + _QUANDO.get(periodo_do_dia(dia_semana), "")
 
 
@@ -35,7 +70,7 @@ def descrever(mudanca) -> str | None:
     """
     tipo = mudanca.tipo
     nova, antiga = mudanca.hora_nova, mudanca.hora_anterior
-    quando = _quando(mudanca.dia_semana)
+    quando = _quando(mudanca)
 
     if tipo == MudancaTipo.ALTERACAO_HORARIO and antiga and nova:
         return f"A saída das {antiga} passou a sair às {nova}{quando}."
@@ -68,18 +103,36 @@ if __name__ == "__main__":
     from datetime import datetime as _dt
     from types import SimpleNamespace as _NS
 
-    def _m(tipo, ant=None, nova=None, dia=0, dia_do_mes=1):
+    def _m(tipo, ant=None, nova=None, dia=0, dia_do_mes=1, dias=None):
         return _NS(
             tipo=tipo,
             hora_anterior=ant,
             hora_nova=nova,
             dia_semana=dia,
+            dias=dias,
             data=_dt(2026, 7, dia_do_mes),
         )
 
     assert (
-        descrever(_m(MudancaTipo.ALTERACAO_HORARIO, "06:10", "06:25"))
+        descrever(_m(MudancaTipo.ALTERACAO_HORARIO, "06:10", "06:25", dia=None, dias="0,1,2,3,4"))
         == "A saída das 06:10 passou a sair às 06:25 de segunda a sexta."
+    )
+    # Mudança que não pegou a semana inteira diz os dias — senão "deixou de
+    # existir" parece que a saída acabou, quando ela segue na segunda e na sexta.
+    assert (
+        descrever(_m(MudancaTipo.REMOCAO, ant="09:30", dia=None, dias="1,2,3"))
+        == "A saída das 09:30 deixou de existir de terça a quinta."
+    )
+    assert (
+        descrever(_m(MudancaTipo.REMOCAO, ant="09:30", dia=None, dias="1,3"))
+        == "A saída das 09:30 deixou de existir às terças e às quintas."
+    )
+    assert descrever(_m(MudancaTipo.ADICAO, nova="05:30", dia=1, dias="1")) == (
+        "Nova saída às 05:30 às terças."
+    )
+    # Registro antigo (sem `dias`) de um dia útil só é aquele dia.
+    assert (
+        descrever(_m(MudancaTipo.ADICAO, nova="05:30", dia=4)) == "Nova saída às 05:30 às sextas."
     )
     assert (
         descrever(_m(MudancaTipo.ADICAO, nova="22:00", dia=5)) == "Nova saída às 22:00 aos sábados."

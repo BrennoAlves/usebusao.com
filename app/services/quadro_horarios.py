@@ -95,6 +95,14 @@ def nome_curto_sentido(nome: str | None) -> str:
 # ---------------------------------------------------------------------------
 
 
+def rotulo_dias(dias) -> str:
+    """``[0, 4]`` → ``"seg e sex"``; ``[0, 2, 4]`` → ``"seg, qua e sex"``."""
+    nomes = [DIAS_CURTO[d] for d in sorted(dias)]
+    if len(nomes) <= 1:
+        return "".join(nomes)
+    return ", ".join(nomes[:-1]) + f" e {nomes[-1]}"
+
+
 def agrupar_por_periodo(horarios, entrada) -> dict[str, list[dict]]:
     """Distribui ``horarios`` nos três períodos, ordenados por hora.
 
@@ -102,18 +110,32 @@ def agrupar_por_periodo(horarios, entrada) -> dict[str, list[dict]]:
     entradas idênticas colapsam numa só. É isso que faz um horário de dias úteis,
     gravado 5 vezes (seg a sex), aparecer uma vez só na tela. Quem chama escolhe
     o que entra no dict e, com isso, o que conta como "o mesmo horário".
+
+    Saída de dia útil que não roda os cinco dias (quadro com coluna "SEGUNDA E
+    SEXTA") ganha ``"dias": [0, 4]`` — sem isso ela apareceria como diária.
     """
     grupos: dict[str, list[dict]] = {p: [] for p in PERIODOS}
     vistos: dict[str, set] = {p: set() for p in PERIODOS}
+    dias_uteis: dict[tuple, set[int]] = {}
+    chaves_uteis: list[tuple] = []
 
     for h in sorted(horarios, key=lambda x: formatar_hora(x.hora)):
         periodo = periodo_do_dia(h.dia_semana)
         item = entrada(h)
         chave = tuple(item.items())
+        if periodo == "uteis":
+            dias_uteis.setdefault(chave, set()).add(h.dia_semana)
         if chave in vistos[periodo]:
             continue
         vistos[periodo].add(chave)
         grupos[periodo].append(item)
+        if periodo == "uteis":
+            chaves_uteis.append(chave)
+
+    todos_uteis = set(_DIAS_DO_PERIODO["uteis"])
+    for item, chave in zip(grupos["uteis"], chaves_uteis, strict=True):
+        if dias_uteis[chave] != todos_uteis:
+            item["dias"] = sorted(dias_uteis[chave])
 
     return grupos
 
@@ -122,19 +144,23 @@ def expandir_por_periodo(grupos: dict) -> list[dict]:
     """Inverso de ``agrupar_por_periodo``: um registro por dia da semana.
 
     Uma entrada de dias úteis vira 5 registros (seg a sex), que é como o banco
-    guarda a grade. Saída no formato ``HorarioScrapedData``, pronta para o diff.
+    guarda a grade — ou só os dias de ``entrada["dias"]``, quando ela tiver.
+    Saída no formato ``HorarioScrapedData``, pronta para o diff.
     """
-    return [
-        {
-            "dia_semana": dia,
-            "hora": entrada["hora"],
-            "observacao": entrada.get("observacao") or None,
-            "nota": entrada.get("nota") or None,
-        }
-        for periodo, dias in _DIAS_DO_PERIODO.items()
-        for entrada in grupos.get(periodo, [])
-        for dia in dias
-    ]
+    registros = []
+    for periodo, dias_do_periodo in _DIAS_DO_PERIODO.items():
+        for entrada in grupos.get(periodo, []):
+            dias = [d for d in entrada.get("dias") or () if d in dias_do_periodo]
+            for dia in dias or dias_do_periodo:
+                registros.append(
+                    {
+                        "dia_semana": dia,
+                        "hora": entrada["hora"],
+                        "observacao": entrada.get("observacao") or None,
+                        "nota": entrada.get("nota") or None,
+                    }
+                )
+    return registros
 
 
 # ---------------------------------------------------------------------------
@@ -198,6 +224,16 @@ def _entrada_publica(h) -> dict:
     return {"hora": formatar_hora(h.hora), "nota": getattr(h, "nota", None)}
 
 
+def _separar_por_direcao(horarios, direcoes: list[str]) -> dict[str, list]:
+    """Horário do segundo sentido vai para ``dir2``; todo o resto, para ``dir1``."""
+    por_direcao: dict[str, list] = {"dir1": [], "dir2": []}
+    for h in horarios:
+        obs = (h.observacao or "").strip()
+        alvo = "dir2" if len(direcoes) > 1 and obs == direcoes[1] else "dir1"
+        por_direcao[alvo].append(h)
+    return por_direcao
+
+
 def montar_quadro(rota, horarios) -> dict:
     """Monta a grade da página da rota: dois sentidos × três períodos.
 
@@ -214,47 +250,48 @@ def montar_quadro(rota, horarios) -> dict:
     que garante que uma rota de sentido único apareça inteira.
     """
     direcoes, nome1, nome2 = _descobrir_sentidos(rota, horarios)
+    por_direcao = _separar_por_direcao(horarios, direcoes)
 
-    por_direcao: dict[str, list] = {"dir1": [], "dir2": []}
-    for h in horarios:
-        obs = (h.observacao or "").strip()
-        alvo = "dir2" if len(direcoes) > 1 and obs == direcoes[1] else "dir1"
-        por_direcao[alvo].append(h)
-
-    return {
+    quadro = {
         "direcoes": direcoes,
         "dir1": {"nome": nome1, **agrupar_por_periodo(por_direcao["dir1"], _entrada_publica)},
         "dir2": {"nome": nome2, **agrupar_por_periodo(por_direcao["dir2"], _entrada_publica)},
     }
+    for direcao in ("dir1", "dir2"):
+        for entrada in quadro[direcao]["uteis"]:
+            if "dias" in entrada:
+                entrada["dias_rotulo"] = rotulo_dias(entrada["dias"])
+    return quadro
 
 
 def montar_quadro_evento(rota, horarios) -> dict:
     """Grade de um evento especial: uma lista única por sentido, sem dia da semana.
 
-    Um evento (Carnaval, Natal) tem a mesma grade em todos os seus dias, então o
-    painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Consequência:
-    ``montar_quadro`` joga tudo em "uteis" e os outros períodos vêm vazios — o
-    achatamento abaixo depende disso, mas continua correto se algum registro
-    legado tiver outro dia.
+    Um evento (Carnaval, Natal) tem a mesma grade em todos os seus dias, e o
+    painel grava **todo** ``HorarioEspecial`` com ``dia_semana=0``. Por isso a
+    lista é montada direto, sem os baldes de período de ``montar_quadro``:
+    lá, o ``dia_semana=0`` faria cada saída parecer "só seg". Registro legado
+    com outro dia entra na mesma lista.
     """
-    base = montar_quadro(rota, horarios)
-    resultado = {
-        "direcoes": base["direcoes"],
-        "dir1": {"nome": base["dir1"]["nome"], "todos": []},
-        "dir2": {"nome": base["dir2"]["nome"], "todos": []},
-    }
+    direcoes, nome1, nome2 = _descobrir_sentidos(rota, horarios)
+    por_direcao = _separar_por_direcao(horarios, direcoes)
 
-    for direcao in ("dir1", "dir2"):
+    def lista_unica(horarios_do_sentido) -> list[dict]:
+        entradas: list[dict] = []
         vistos: set[tuple] = set()
-        for periodo in PERIODOS:
-            for entrada in base[direcao][periodo]:
-                chave = (entrada["hora"], entrada.get("nota") or "")
-                if chave in vistos:
-                    continue
+        for h in sorted(horarios_do_sentido, key=lambda x: formatar_hora(x.hora)):
+            entrada = _entrada_publica(h)
+            chave = (entrada["hora"], entrada["nota"] or "")
+            if chave not in vistos:
                 vistos.add(chave)
-                resultado[direcao]["todos"].append(entrada)
+                entradas.append(entrada)
+        return entradas
 
-    return resultado
+    return {
+        "direcoes": direcoes,
+        "dir1": {"nome": nome1, "todos": lista_unica(por_direcao["dir1"])},
+        "dir2": {"nome": nome2, "todos": lista_unica(por_direcao["dir2"])},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +419,18 @@ if __name__ == "__main__":
 
     # Ida e volta do balde: 1 entrada de úteis ↔ 5 registros.
     assert len(expandir_por_periodo({"uteis": [{"hora": "06:00"}]})) == 5
+
+    # Saída só de segunda e sexta não vira diária na grade nem na volta.
+    _parcial = [_h(d, "09:30", "Saída de SÃO JOÃO DEL REI") for d in (0, 4)]
+    _qp = montar_quadro(_rota, _parcial)
+    assert _qp["dir1"]["uteis"] == [
+        {"hora": "09:30", "nota": None, "dias": [0, 4], "dias_rotulo": "seg e sex"}
+    ], _qp["dir1"]["uteis"]
+    assert [r["dia_semana"] for r in expandir_por_periodo({"uteis": _qp["dir1"]["uteis"]})] == [
+        0,
+        4,
+    ]
+    assert rotulo_dias([0, 2, 4]) == "seg, qua e sex"
 
     # Próxima saída: 06:00 já passou às 06:30, a próxima é 07:00.
     _agora = datetime(2026, 7, 22, 6, 30)  # quarta-feira

@@ -189,9 +189,10 @@ def _dados_da_rota(linhas: list[str], numero: str) -> dict[str, str | None]:
 
         dados["nome"] = nome_limpo
 
-        # Split logic
-        if "/" in nome_limpo:
-            parts = nome_limpo.split("/", 1)
+        # Split logic — a viação às vezes digita contrabarra ("BIQUINHA\IF-SUDESTE")
+        barra = "/" if "/" in nome_limpo else "\\" if "\\" in nome_limpo else None
+        if barra:
+            parts = nome_limpo.split(barra, 1)
             if len(parts) == 2:
                 dados["origem"] = parts[0].strip()
                 dados["destino"] = parts[1].strip()

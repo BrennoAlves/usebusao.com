@@ -9,25 +9,34 @@ from app.scrapers.pdf_utils import (
     classificar_coluna,
     construir_definicoes_colunas,
     detectar_colunas,
+    dias_do_tipo,
     extrair_observacoes,
     extrair_posicoes_headers,
     parse_quadro,
 )
 
 
-def pdf_com_texto(itens: Sequence[tuple[float, float, str]], largura=612, altura=792) -> bytes:
+def pdf_com_texto(
+    itens: Sequence[tuple[float, float, str]],
+    largura=612,
+    altura=792,
+    faixas: Sequence[tuple[float, float, float, float]] = (),
+) -> bytes:
     """Monta um PDF de uma página com cada texto na coordenada (x, y) informada.
 
     Escrito à mão de propósito: os testes de `parse_quadro` precisam das palavras
     que o pdfplumber realmente devolve (x0/x1/top vindos do layout), não de dicts
     montados na medida. `y` é a linha de base contada a partir do rodapé.
+    `faixas` são retângulos cinza ``(x, y, largura, altura)`` desenhados atrás do
+    texto — como as faixas dos rótulos "SAÍDA ..." nos PDFs das viações.
     """
 
     def escapa(t: str) -> str:
         return t.replace("\\", r"\\").replace("(", r"\(").replace(")", r"\)")
 
     fluxo = (
-        "BT /F1 10 Tf\n"
+        "".join(f"0.8 g {x} {y} {w} {h} re f 0 g\n" for x, y, w, h in faixas)
+        + "BT /F1 10 Tf\n"
         + "".join(f"1 0 0 1 {x} {y} Tm ({escapa(t)}) Tj\n" for x, y, t in itens)
         + "ET"
     ).encode("latin-1")
@@ -84,13 +93,106 @@ class TestExtrairPosicoesHeaders:
         cab = extrair_posicoes_headers(palavras)
         assert len(cab["domingo"]) == 1
 
-    def test_standalone_sexta_feira(self):
-        """'SEXTA-FEIRA' isolado sem SEGUNDA é tratado como seg_sex."""
+    def test_sexta_feira_sozinha_e_so_sexta(self):
+        """'SEXTA-FEIRA' sozinho é a coluna de sexta, não a de seg a sex."""
+        cab = extrair_posicoes_headers([{"text": "SEXTA-FEIRA", "x0": 50, "top": 50}])
+        assert cab["seg_sex"] == []
+        assert cab["dias_4"] == [50]
+
+    def test_seg_abreviado_sozinho_continua_seg_sex(self):
+        """'SEG' sozinho é a abreviação da coluna de dias úteis."""
+        cab = extrair_posicoes_headers([{"text": "SEG", "x0": 50, "top": 50}])
+        assert cab["seg_sex"] == [50]
+
+    @pytest.mark.parametrize(
+        ("textos", "tipo"),
+        [
+            (["SEGUNDA", "E", "SEXTA"], "dias_04"),
+            (["SEGUNDA,", "QUARTA", "E", "SEXTA-FEIRA"], "dias_024"),
+            (["TERÇA-FEIRA"], "dias_1"),
+            (["SEGUNDA", "A", "SÁBADO"], "dias_012345"),
+        ],
+    )
+    def test_cabecalho_com_dias_avulsos(self, textos, tipo):
+        """Regressão: 'SEGUNDA E SEXTA' era lido como seg a sex, e 'TERÇA-FEIRA' sumia.
+
+        Saídas de segunda e sexta apareciam no site de terça a quinta.
+        """
         palavras = [
-            {"text": "SEXTA-FEIRA", "x0": 50, "top": 50},
+            {"text": t, "x0": 50 + i * 60, "x1": 50 + i * 60 + 50, "top": 50}
+            for i, t in enumerate(textos)
         ]
         cab = extrair_posicoes_headers(palavras)
-        assert len(cab["seg_sex"]) == 1
+        assert cab.get(tipo) == [50]
+        assert dias_do_tipo(tipo) == tuple(int(d) for d in tipo.removeprefix("dias_"))
+
+    @staticmethod
+    def _linha(textos, top, x0=50, passo=60):
+        return [
+            {"text": t, "x0": x0 + i * passo, "x1": x0 + i * passo + 50, "top": top}
+            for i, t in enumerate(textos)
+        ]
+
+    def test_virgula_solta_e_conector_de_lista(self):
+        """Regressão: "," isolado fechava o cabeçalho e "SEGUNDA" sozinho virava seg a sex."""
+        cab = extrair_posicoes_headers(
+            self._linha(["SEGUNDA", ",", "QUARTA", "E", "SEXTA-FEIRA"], 50)
+        )
+        assert cab.get("dias_024") == [50]
+        assert cab["seg_sex"] == []
+
+    def test_virgula_solta_conta_como_palavra_de_cabecalho(self):
+        """Com 4 dias separados por vírgula solta, os dias sozinhos não chegam a 60%."""
+        textos = ["SEGUNDA", ",", "TERÇA", ",", "QUINTA", ",", "SEXTA"]
+        cab = extrair_posicoes_headers(self._linha(textos, 50, passo=30))
+        assert cab.get("dias_0134") == [50]
+
+    def test_cabecalho_quebrado_em_duas_linhas(self):
+        """Regressão: "SEGUNDA À" / "SEXTA-FEIRA" virava uma coluna de segunda e outra de sexta."""
+        palavras = [
+            {"text": "SEGUNDA", "x0": 50, "x1": 100, "top": 50},
+            {"text": "À", "x0": 104, "x1": 110, "top": 50},
+            {"text": "SÁBADO", "x0": 200, "x1": 240, "top": 50},
+            {"text": "DOMINGO", "x0": 300, "x1": 345, "top": 50},
+            {"text": "SEXTA-FEIRA", "x0": 55, "x1": 115, "top": 62},
+        ]
+        cab = extrair_posicoes_headers(palavras)
+        assert cab["seg_sex"] == [50]
+        assert cab["sabado"] == [200]
+        assert cab["domingo"] == [300]
+        assert "dias_0" not in cab and "dias_4" not in cab
+
+    def test_abreviacao_so_vale_depois_da_juncao(self):
+        """Com vírgula no fim, a linha de cima continua embaixo: não é a abreviação de seg a sex."""
+        palavras = [
+            {"text": "SEGUNDA,", "x0": 50, "x1": 105, "top": 50},
+            {"text": "QUARTA", "x0": 45, "x1": 85, "top": 62},
+            {"text": "E", "x0": 88, "x1": 93, "top": 62},
+            {"text": "SEXTA", "x0": 96, "x1": 126, "top": 62},
+        ]
+        cab = extrair_posicoes_headers(palavras)
+        assert cab.get("dias_024") == [50]
+        assert cab["seg_sex"] == []
+
+    def test_conector_pendente_nao_junta_com_coluna_de_outra_posicao(self):
+        """Só continua na linha de baixo o que está embaixo do cabeçalho pendente."""
+        palavras = [
+            {"text": "SEGUNDA", "x0": 50, "x1": 100, "top": 50},
+            {"text": "E", "x0": 104, "x1": 110, "top": 50},
+            {"text": "SEXTA-FEIRA", "x0": 300, "x1": 360, "top": 62},
+        ]
+        cab = extrair_posicoes_headers(palavras)
+        assert cab.get("dias_0") == [50]
+        assert cab.get("dias_4") == [300]
+
+    def test_aviso_com_dia_da_semana_nao_abre_coluna(self):
+        """Frase de aviso com '(QUARTA-FEIRA)' no meio não é cabeçalho."""
+        texto = "A PARTIR DO DIA 18/03/2026 (QUARTA-FEIRA) PASSARA A VIGORAR O NOVO QUADRO"
+        palavras = [
+            {"text": t, "x0": 10 + i * 40, "x1": 10 + i * 40 + 35, "top": 20}
+            for i, t in enumerate(texto.split())
+        ]
+        assert not any(extrair_posicoes_headers(palavras).values())
 
     def test_lowercase_legend_text_ignored(self):
         """Texto em minúsculas como 'segunda' em legenda não é detectado como header."""
@@ -103,8 +205,12 @@ class TestExtrairPosicoesHeaders:
 
 
 class TestCalcularDivisaoX:
-    def test_header_pairs_highest_priority(self):
-        """Pares de headers têm prioridade máxima sobre rótulos SAÍDA."""
+    def test_rotulos_saida_vem_antes_dos_pares(self):
+        """Rótulos SAÍDA valem mais que pares de cabeçalho.
+
+        O par de cabeçalhos mede pela borda esquerda de cada um e, nos PDFs
+        reais, saía de 30 a 125pt à esquerda da fronteira de verdade.
+        """
         cabecalhos = {
             "seg_sex": [50, 350],
             "sabado": [150, 450],
@@ -118,9 +224,80 @@ class TestCalcularDivisaoX:
             {"text": "SEG", "x0": 350, "top": 50},
             {"text": "SAB", "x0": 450, "top": 50},
         ]
-        # constraint_lo=max(50,150)=150, constraint_hi=min(350,450)=350
+        # meio caminho entre os dois rótulos: (30+330)/2
         result = calcular_divisao_x(cabecalhos, palavras, 300.0)
-        assert result == 250.0
+        assert result == 180.0
+
+    def test_pares_de_cabecalho_sem_rotulos(self):
+        """Sem rótulos SAÍDA, a divisão sai dos pares de cabeçalho."""
+        cabecalhos = {"seg_sex": [50, 350], "sabado": [150, 450], "domingo": []}
+        palavras = [
+            {"text": "SEG", "x0": 50, "top": 50},
+            {"text": "SAB", "x0": 150, "top": 50},
+            {"text": "SEG", "x0": 350, "top": 50},
+            {"text": "SAB", "x0": 450, "top": 50},
+        ]
+        # constraint_lo=max(50,150)=150, constraint_hi=min(350,450)=350
+        assert calcular_divisao_x(cabecalhos, palavras, 300.0) == 250.0
+
+    def test_rotulos_de_tamanhos_diferentes_ajustam_ao_vao(self):
+        """A média dos rótulos cai na 1ª coluna da direita: vai para o vão livre.
+
+        Rótulo curto à esquerda e longo à direita puxam a média para dentro da
+        primeira coluna de horários do lado direito, que iria inteira para o
+        lado errado.
+        """
+
+        def w(texto, x0, x1, top):
+            return {"text": texto, "x0": x0, "x1": x1, "top": top, "bottom": top + 8}
+
+        palavras = [
+            w("SAÍDA", 10, 40, 30),
+            w("DO", 42, 52, 30),
+            w("A", 54, 60, 30),
+            w("SAÍDA", 300, 330, 30),
+            w("DO", 332, 342, 30),
+            w("ALTO", 344, 370, 30),
+            w("DAS", 372, 392, 30),
+            w("ÁGUAS", 394, 430, 30),
+            w("GRANDES", 432, 560, 30),
+            w("05:25", 50, 75, 60),
+            w("06:00", 50, 75, 72),
+            w("05:25", 225, 250, 60),
+            w("06:00", 225, 250, 72),
+        ]
+        # sem ajuste: (35 + 430) / 2 = 232.5, no meio da coluna em 225-250
+        resultado = calcular_divisao_x({"seg_sex": [50, 225]}, palavras, 300.0)
+        assert 75 < resultado < 225
+
+    def test_vao_entre_horario_e_nota_nao_e_calha(self):
+        """Regressão: a estimativa caía nos 3pt entre "08:25" e a nota "DKN".
+
+        O ajuste ao vão parava ali e separava a nota do horário dela.
+        """
+
+        def w(texto, x0, x1, top):
+            return {"text": texto, "x0": x0, "x1": x1, "top": top, "bottom": top + 8}
+
+        palavras = [
+            w("SAÍDA", 10, 40, 30),
+            w("DO", 42, 52, 30),
+            w("A", 54, 60, 30),
+            w("SAÍDA", 300, 330, 30),
+            w("DO", 332, 342, 30),
+            w("ALTO", 344, 370, 30),
+            w("DAS", 372, 392, 30),
+            w("ÁGUAS", 394, 430, 30),
+            w("GRANDES", 432, 560, 30),
+            w("06:00", 50, 75, 60),
+            w("08:25", 200, 231, 60),
+            w("DKN", 234, 255, 60),
+            w("06:10", 300, 325, 60),
+            w("07:00", 300, 325, 72),
+        ]
+        # média dos rótulos: (35 + 430) / 2 = 232.5, entre o 08:25 e o DKN
+        resultado = calcular_divisao_x({"seg_sex": [50, 300]}, palavras, 300.0)
+        assert 255 < resultado < 300
 
     def test_saida_fallback_when_no_pairs(self):
         """Rótulos SAÍDA usados quando não há pares de headers."""
@@ -479,6 +656,68 @@ class TestParseQuadro:
         }
         assert len(horarios) == 14  # 2 lados x (5 dias úteis + sábado + domingo)
 
+    def test_prosa_e_avaliada_uma_vez_por_horario(self, monkeypatch):
+        """Regressão de desempenho: cada HH:MM varria o PDF inteiro, e duas vezes.
+
+        O filtro de prosa rodava na divisão dos lados e de novo na extração,
+        sempre contra todas as palavras. Agora é uma vez por PDF, e cada
+        horário só olha as palavras da própria faixa de altura.
+        """
+        import app.scrapers.pdf_utils as pdf_utils
+        from app.scrapers.delrei import extrair_info_do_pdf
+
+        original = pdf_utils._horario_em_prosa
+        vizinhas: list[int] = []
+
+        def espiao(palavra_hora, palavras):
+            vizinhas.append(len(palavras))
+            return original(palavra_hora, palavras)
+
+        monkeypatch.setattr(pdf_utils, "_horario_em_prosa", espiao)
+        pdf = pdf_com_texto(QUADRO_DOIS_LADOS)
+        palavras, _, _ = pdf_utils._palavras_do_pdf(pdf)
+        horas = [p for p in palavras if pdf_utils._RE_HORA.match(p["text"])]
+
+        rota: RotaScrapedData = {"numero": "100", "nome": "Linha 100"}
+        parse_quadro(
+            pdf,
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+
+        assert len(vizinhas) == len(horas)
+        assert max(vizinhas) < len(palavras) / 2
+
+    def test_nota_so_olha_a_linha_do_horario(self, monkeypatch):
+        """Regressão de desempenho: a busca da nota varria o PDF inteiro por horário."""
+        import app.scrapers.pdf_utils as pdf_utils
+        from app.scrapers.delrei import extrair_info_do_pdf
+
+        original = pdf_utils._encontrar_nota_adjacente
+        vizinhas: list[int] = []
+
+        def espiao(palavra_hora, palavras, *args):
+            vizinhas.append(len(palavras))
+            return original(palavra_hora, palavras, *args)
+
+        monkeypatch.setattr(pdf_utils, "_encontrar_nota_adjacente", espiao)
+        pdf = pdf_com_texto(QUADRO_DOIS_LADOS)
+        palavras, _, _ = pdf_utils._palavras_do_pdf(pdf)
+
+        rota: RotaScrapedData = {"numero": "100", "nome": "Linha 100"}
+        horarios = parse_quadro(
+            pdf,
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+
+        assert vizinhas and max(vizinhas) < len(palavras) / 2
+        assert {h["hora"] for h in horarios if h.get("nota") == "EL"} == {"05:30"}
+
     def test_pdf_sem_cabecalho_de_dia(self):
         """PDF de comunicado (sem colunas de dia) não devolve horário nenhum."""
         itens = [(60, 760, "COMUNICADO IMPORTANTE"), (60, 735, "08:00")]
@@ -491,3 +730,228 @@ class TestParseQuadro:
             logger=logging.getLogger("teste"),
         )
         assert horarios == []
+
+
+class TestQuadrosDaAuditoria:
+    """Layouts reais que o parser lia errado — auditoria de setembro/2026.
+
+    Cada teste reproduz, em PDF sintético, o layout de uma linha em que o
+    site publicava saída inexistente, no dia errado ou no sentido errado.
+    """
+
+    @staticmethod
+    def _parse(itens, faixas=()):
+        from app.scrapers.delrei import extrair_info_do_pdf
+
+        rota: RotaScrapedData = {"numero": "900", "nome": "Linha 900"}
+        return parse_quadro(
+            pdf_com_texto(itens, faixas=faixas),
+            rota,
+            extrair_info=extrair_info_do_pdf,
+            saida_destino_padrao="Saída do Trevo",
+            logger=logging.getLogger("teste"),
+        )
+
+    @staticmethod
+    def _dias(horarios, hora, observacao):
+        return sorted(
+            h["dia_semana"] for h in horarios if h["hora"] == hora and h["observacao"] == observacao
+        )
+
+    def test_segunda_e_sexta_e_terca(self):
+        """DKN 124: colunas 'SEGUNDA E SEXTA' e 'TERCA-FEIRA' em cada lado."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - SAO JOAO/CAQUENDE"),
+                (60, 735, "SAIDA DA RODOVIARIA"),
+                (330, 735, "SAIDA DO CAQUENDE"),
+                (60, 715, "SEGUNDA E SEXTA"),
+                (180, 715, "TERCA-FEIRA"),
+                (330, 715, "SEGUNDA E SEXTA"),
+                (450, 715, "TERCA-FEIRA"),
+                (60, 695, "09:30"),
+                (180, 695, "05:30"),
+                (330, 695, "11:00"),
+                (450, 695, "06:45"),
+            ]
+        )
+        assert self._dias(horarios, "09:30", "Saída de SAO JOAO") == [0, 4]
+        assert self._dias(horarios, "05:30", "Saída de SAO JOAO") == [1]
+        assert self._dias(horarios, "11:00", "Saída de CAQUENDE") == [0, 4]
+        assert self._dias(horarios, "06:45", "Saída de CAQUENDE") == [1]
+
+    def test_horario_citado_na_legenda_nao_vira_saida(self):
+        """DKN 106: 'O HORARIO DE 13:35 SAI DO TERMINAL...' virava saída de domingo."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - TIJUCO/BENGO"),
+                (60, 735, "SAIDA DA TIJUCO"),
+                (330, 735, "SAIDA DO BENGO"),
+                (60, 715, "SEG"),
+                (160, 715, "SAB"),
+                (240, 715, "DOM"),
+                (330, 715, "SEG"),
+                (430, 715, "SAB"),
+                (510, 715, "DOM"),
+                (60, 695, "13:35"),
+                (160, 695, "11:30"),
+                (240, 695, "17:00"),
+                (330, 695, "06:00"),
+                (430, 695, "12:30"),
+                (510, 695, "18:00"),
+                # o 13:35 da frase cai na coluna de domingo da esquerda
+                (
+                    98,
+                    600,
+                    "LEGENDA O HORARIO DE 13:35 SAI DO TERMINAL RODOVIARIO E VAI ATE O CUNHA",
+                ),
+            ]
+        )
+        assert self._dias(horarios, "13:35", "Saída de TIJUCO") == [0, 1, 2, 3, 4]
+
+    def test_saida_com_nota_longa_nao_e_prosa(self):
+        """Regressão: horário sozinho na linha com nota comprida à direita sumia do quadro.
+
+        Prosa é horário com texto dos dois lados ("... DE 13:35 SAI ..."); nota
+        de itinerário só tem texto à direita.
+        """
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - TIJUCO/BENGO"),
+                (60, 735, "SAIDA DA TIJUCO"),
+                (330, 735, "SAIDA DO BENGO"),
+                (60, 715, "SEG"),
+                (160, 715, "SAB"),
+                (240, 715, "DOM"),
+                (330, 715, "SEG"),
+                (430, 715, "SAB"),
+                (510, 715, "DOM"),
+                (60, 695, "06:00"),
+                (160, 695, "07:00"),
+                (240, 695, "08:00"),
+                (330, 695, "06:30"),
+                (430, 695, "07:30"),
+                (510, 695, "08:30"),
+                (60, 675, "22:00"),
+                (92, 675, "VIA TERMINAL RODOVIARIO E BAIRRO DAS FABRICAS"),
+            ]
+        )
+        assert self._dias(horarios, "22:00", "Saída de TIJUCO") == [0, 1, 2, 3, 4]
+
+    def test_faixas_definem_os_lados(self):
+        """Del Rei 116: bloco da esquerda mais largo que meia página.
+
+        O sábado da 'SAÍDA DO GIAROLA' fica à direita do meio entre os dois
+        'SEG' e ia parar na 'SAÍDA DO COLINAS'.
+        """
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - GIAROLA/COLINAS"),
+                (150, 735, "SAIDA DO GIAROLA"),
+                (400, 735, "SAIDA DO COLINAS"),
+                (80, 715, "SEG"),
+                (270, 715, "SAB"),
+                (400, 715, "SEG"),
+                (80, 695, "06:00"),
+                (80, 675, "13:10"),
+                (270, 695, "06:00"),
+            ],
+            faixas=[(40, 730, 310, 16), (355, 730, 205, 16)],
+        )
+        assert self._dias(horarios, "06:00", "Saída de GIAROLA") == [0, 1, 2, 3, 4, 5]
+        assert all(h["observacao"] != "Saída de COLINAS" for h in horarios)
+
+    def test_nota_do_domingo_perto_da_divisao(self):
+        """Del Rei 103: a nota 'DKN' ao lado do domingo caía do lado de lá e sumia."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - TIJUCO/ALTO"),
+                (60, 735, "SAIDA DO TIJUCO"),
+                (330, 735, "SAIDA DO ALTO"),
+                (30, 715, "SEG"),
+                (130, 715, "SAB"),
+                (215, 715, "DOM"),
+                (300, 715, "SEG"),
+                (400, 715, "SAB"),
+                (480, 715, "DOM"),
+                (30, 695, "06:10"),
+                (130, 695, "06:20"),
+                (215, 695, "08:25"),
+                (258, 695, "DKN"),
+                (300, 695, "06:10"),
+                (400, 695, "06:20"),
+                (480, 695, "09:25"),
+            ],
+            faixas=[(20, 730, 255, 16), (285, 730, 280, 16)],
+        )
+        (domingo,) = [h for h in horarios if h["hora"] == "08:25"]
+        assert (domingo["dia_semana"], domingo["observacao"]) == (6, "Saída de TIJUCO")
+        assert domingo.get("nota") == "DKN"
+
+    def test_circular_com_um_rotulo_so(self):
+        """Del Rei 132: a circular sai da Rodoviária, não da origem do título."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - COLINAS DEL REI/RODOVIARIA - CIRCULAR"),
+                (230, 735, "SAIDA DA RODOVIARIA"),
+                (230, 715, "SEGUNDA A SEXTA-FEIRA"),
+                (250, 695, "06:00"),
+                (250, 675, "07:05"),
+            ]
+        )
+        assert {h["observacao"] for h in horarios} == {"Saída de RODOVIARIA"}
+        assert self._dias(horarios, "06:00", "Saída de RODOVIARIA") == [0, 1, 2, 3, 4]
+
+    def test_rotulo_unico_de_um_lado_nao_nomeia_o_outro(self):
+        """Regressão: quadro de dois lados com um "SAÍDA" só dava o nome dele aos dois lados."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - CENTRO/BAIRRO"),
+                (360, 735, "SAIDA DO BAIRRO"),
+                (60, 715, "SEG"),
+                (160, 715, "SAB"),
+                (360, 715, "SEG"),
+                (460, 715, "SAB"),
+                (60, 695, "05:30"),
+                (160, 695, "06:00"),
+                (360, 695, "05:45"),
+                (460, 695, "06:15"),
+            ]
+        )
+        assert self._dias(horarios, "05:30", "Saída de CENTRO") == [0, 1, 2, 3, 4]
+        assert self._dias(horarios, "05:45", "Saída de BAIRRO") == [0, 1, 2, 3, 4]
+
+    def test_saida_na_legenda_nao_e_rotulo(self):
+        """Regressão: "SAÍDA" numa observação abaixo do quadro virava o nome do sentido."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - COLINAS/RODOVIARIA"),
+                (230, 715, "SEGUNDA A SEXTA-FEIRA"),
+                (250, 695, "06:00"),
+                (250, 675, "07:05"),
+                (60, 640, "OBS: SAIDA EM FRENTE A IGREJA MATRIZ"),
+            ]
+        )
+        assert {h["observacao"] for h in horarios} == {"Saída de COLINAS"}
+
+    def test_cabecalho_quebrado_no_pdf(self):
+        """Caminho completo do cabeçalho em duas linhas: é seg a sex, não seg + sex."""
+        horarios = self._parse(
+            [
+                (60, 760, "LINHA 900 - TIJUCO/BENGO"),
+                (60, 740, "SAIDA DA TIJUCO"),
+                (330, 740, "SAIDA DO BENGO"),
+                (60, 722, "SEGUNDA A"),
+                (160, 722, "SABADO"),
+                (330, 722, "SEGUNDA A"),
+                (430, 722, "SABADO"),
+                (60, 712, "SEXTA-FEIRA"),
+                (330, 712, "SEXTA-FEIRA"),
+                (60, 695, "09:30"),
+                (160, 695, "10:00"),
+                (330, 695, "11:00"),
+                (430, 695, "12:00"),
+            ]
+        )
+        assert self._dias(horarios, "09:30", "Saída de TIJUCO") == [0, 1, 2, 3, 4]
+        assert self._dias(horarios, "11:00", "Saída de BENGO") == [0, 1, 2, 3, 4]

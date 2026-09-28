@@ -41,6 +41,9 @@ REGRAS:
 3. NAO altere horarios que nao foram mencionados
 4. Mantenha a ordenacao por hora (crescente)
 5. Retorne SEMPRE um JSON valido (sem markdown, sem ```)
+6. Em "uteis", a saida que tem o campo "dias" (lista com 0=seg a 4=sex) NAO roda todos os
+   dias uteis. Mantenha o campo nas saidas que ja o tem e nao o acrescente nas outras, a menos
+   que a instrucao peca para mudar os dias
 
 FORMATO DE ENTRADA - Quadro atual:
 {schedule_json}

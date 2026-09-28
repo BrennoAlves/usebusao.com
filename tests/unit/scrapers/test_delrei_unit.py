@@ -29,6 +29,25 @@ class TestExtrairInfoDoPdf:
         assert info["origem"] == "CENTRO"
         assert info["destino"] == "BAIRRO"
 
+    def test_titulo_com_contrabarra(self):
+        """Regressão (linha 137): 'BIQUINHA\\IF-SUDESTE' ficava sem origem e destino.
+
+        Sem as pontas, os dois sentidos saíam como "Saída da Cidade" e
+        "Saída do Trevo", que não dizem nada a quem pega o ônibus.
+        """
+        palavras = [
+            {"text": "LINHA", "x0": 10, "top": 10},
+            {"text": "137", "x0": 50, "top": 10},
+            {"text": "-", "x0": 70, "top": 10},
+            {"text": "BIQUINHA\\IF-SUDESTE", "x0": 90, "top": 10},
+            {"text": "08:00", "x0": 10, "top": 80},
+        ]
+
+        info = extrair_info_do_pdf(palavras, "137")
+
+        assert info["origem"] == "BIQUINHA"
+        assert info["destino"] == "IF-SUDESTE"
+
     def test_itinerario_via_vira_descricao(self):
         """'ORIGEM / DESTINO - VIA X' guarda o itinerário na descrição."""
         palavras = [

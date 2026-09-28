@@ -6,7 +6,8 @@ import re
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
-from .quadro_horarios import PERIODOS
+from ..utils.texto import chave_canonica
+from .quadro_horarios import DIAS_CURTO, PERIODOS
 
 _SHEET_NAMES = {
     "uteis": "Dias Uteis",
@@ -16,6 +17,72 @@ _SHEET_NAMES = {
 _SHEET_NAME_REVERSE = {v: k for k, v in _SHEET_NAMES.items()}
 
 _HEADERS = ["Hora", "Observacao", "Nota"]
+# Só a aba de dias úteis tem a coluna "Dias": saída que não roda os cinco
+# dias ("seg, sex"). Vazia = todos. Planilha antiga, sem a coluna, continua
+# valendo.
+_HEADER_DIAS = "Dias"
+_DIAS_UTEIS = (0, 1, 2, 3, 4)
+# "seg" → 0 ... "sex" → 4, na grafia de ``chave_canonica`` ("Terça" → "terca").
+_DIA_DO_PREFIXO = {chave_canonica(DIAS_CURTO[d]): d for d in _DIAS_UTEIS}
+# Palavras entre os dias: "seg e sex" é lista, "seg a qua" é intervalo, e o
+# "-feira" de "sexta-feira" não acrescenta nada.
+_LISTA = {"e"}
+_INTERVALO = {"a", "ate", "ao"}
+_SUFIXOS = {"feira", "feiras"}
+
+
+def _dias_parciais(dias) -> list[int] | None:
+    """Os dias úteis de uma saída parcial, ou None se ela roda os cinco."""
+    dias = sorted({d for d in dias or () if d in _DIAS_UTEIS})
+    return dias if dias and len(dias) < len(_DIAS_UTEIS) else None
+
+
+def _formatar_dias(dias) -> str:
+    """``[0, 4]`` → ``"seg, sex"``; saída de todos os dias úteis → ``""``."""
+    parciais = _dias_parciais(dias)
+    return ", ".join(DIAS_CURTO[d] for d in parciais) if parciais else ""
+
+
+def _ler_dias(texto, sheet_name: str, row_idx: int) -> list[int] | None:
+    """Lê a coluna Dias: ``"seg, sex"``, ``"seg e sex"``, ``"seg a qua"``, ``"Terça"``...
+
+    Dia avulso, lista e intervalo, por extenso ou abreviado. Intervalo sem uma
+    das pontas, ou de trás para a frente ("sex a seg"), é recusado.
+    """
+    if texto is None or not str(texto).strip():
+        return None
+
+    def invalido() -> ValueError:
+        return ValueError(
+            f"Dias invalidos na aba '{sheet_name}', linha {row_idx}: '{texto}'. "
+            f"Use seg, ter, qua, qui e sex, separados por virgula ou em intervalo (seg a qua)."
+        )
+
+    dias: set[int] = set()
+    anterior: int | None = None
+    em_intervalo = False
+    for palavra in chave_canonica(str(texto)).split("-"):
+        if palavra in _LISTA or palavra in _SUFIXOS:
+            continue
+        if palavra in _INTERVALO:
+            if anterior is None or em_intervalo:
+                raise invalido()
+            em_intervalo = True
+            continue
+        dia = _DIA_DO_PREFIXO.get(palavra[:3])
+        if dia is None:
+            raise invalido()
+        if em_intervalo:
+            if dia < anterior:
+                raise invalido()
+            dias.update(range(anterior, dia + 1))
+            em_intervalo = False
+        dias.add(dia)
+        anterior = dia
+    if em_intervalo:
+        raise invalido()
+    return _dias_parciais(dias)
+
 
 _HEADER_FONT = Font(bold=True, color="FFFFFF", size=11)
 _HEADER_FILL = PatternFill(start_color="000000", end_color="000000", fill_type="solid")
@@ -35,8 +102,9 @@ def export_to_xlsx(horarios_grouped: dict) -> bytes:
     for day_key, sheet_name in _SHEET_NAMES.items():
         ws = wb.create_sheet(title=sheet_name)
         items = horarios_grouped.get(day_key, [])
+        headers = _HEADERS + [_HEADER_DIAS] if day_key == "uteis" else _HEADERS
 
-        for col_idx, header in enumerate(_HEADERS, 1):
+        for col_idx, header in enumerate(headers, 1):
             cell = ws.cell(row=1, column=col_idx, value=header)
             cell.font = _HEADER_FONT
             cell.fill = _HEADER_FILL
@@ -54,9 +122,14 @@ def export_to_xlsx(horarios_grouped: dict) -> bytes:
             nota_cell = ws.cell(row=row_idx, column=3, value=item.get("nota", ""))
             nota_cell.border = _THIN_BORDER
 
+            if day_key == "uteis":
+                dias_cell = ws.cell(row=row_idx, column=4, value=_formatar_dias(item.get("dias")))
+                dias_cell.border = _THIN_BORDER
+
         ws.column_dimensions["A"].width = 12
         ws.column_dimensions["B"].width = 30
         ws.column_dimensions["C"].width = 15
+        ws.column_dimensions["D"].width = 18
 
     output = io.BytesIO()
     wb.save(output)
@@ -111,35 +184,15 @@ def import_from_xlsx(file_bytes: bytes, max_rows: int = 500) -> dict:
             obs_val = ws.cell(row=row_idx, column=2).value
             nota_val = ws.cell(row=row_idx, column=3).value
 
-            result[day_key].append(
-                {
-                    "hora": hora_str,
-                    "observacao": str(obs_val).strip() if obs_val else "",
-                    "nota": str(nota_val).strip() if nota_val else "",
-                }
-            )
+            item = {
+                "hora": hora_str,
+                "observacao": str(obs_val).strip() if obs_val else "",
+                "nota": str(nota_val).strip() if nota_val else "",
+            }
+            if day_key == "uteis":
+                dias = _ler_dias(ws.cell(row=row_idx, column=4).value, sheet_name, row_idx)
+                if dias:
+                    item["dias"] = dias
+            result[day_key].append(item)
 
     return result
-
-
-def compute_diff(current: dict, proposed: dict) -> dict:
-    """Compara horários atuais com os propostos e retorna resumo de diferenças."""
-    stats = {"adicoes": 0, "remocoes": 0, "alteracoes": 0}
-
-    for day_key in PERIODOS:
-        current_set = {item["hora"] for item in current.get(day_key, [])}
-        proposed_set = {item["hora"] for item in proposed.get(day_key, [])}
-
-        stats["adicoes"] += len(proposed_set - current_set)
-        stats["remocoes"] += len(current_set - proposed_set)
-
-        current_map = {item["hora"]: item for item in current.get(day_key, [])}
-        for item in proposed.get(day_key, []):
-            if item["hora"] in current_map:
-                orig = current_map[item["hora"]]
-                if item.get("observacao", "") != orig.get("observacao", "") or item.get(
-                    "nota", ""
-                ) != orig.get("nota", ""):
-                    stats["alteracoes"] += 1
-
-    return stats

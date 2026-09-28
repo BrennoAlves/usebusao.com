@@ -381,6 +381,40 @@ const INITIAL_EMPRESA_ID = {{ initial_empresa_id or 'null' }};
 const INITIAL_ROTA_ID = {{ initial_rota_id or 'null' }};
 const INITIAL_HORARIOS = {{ horarios_json | safe }};
 const INITIAL_ROTA_INFO = {{ rota_info_json | safe }};
+// Os mesmos rótulos da grade pública (quadro_horarios.DIAS_CURTO).
+const DIAS_CURTO = {{ dias_curto_json | safe }};
+
+// ============== DIAS DE SAÍDA PARCIAL ==============
+// Saída de dia útil que não roda os cinco dias carrega "dias" (0=seg ... 4=sex).
+// Sem isso ela vira diária ao salvar.
+function diasParciais(item) {
+    if (!Array.isArray(item?.dias)) return null;
+    const dias = [...new Set(item.dias.map(Number))]
+        .filter(d => Number.isInteger(d) && d >= 0 && d <= 4)
+        .sort((a, b) => a - b);
+    return dias.length && dias.length < 5 ? dias : null;
+}
+
+// Espelho de quadro_horarios.rotulo_dias: [0, 4] → "seg e sex".
+function rotuloDias(dias) {
+    const nomes = [...dias].sort((a, b) => a - b).map(d => DIAS_CURTO[d]);
+    if (nomes.length <= 1) return nomes.join('');
+    return nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+}
+
+function diasHtml(item) {
+    const dias = diasParciais(item);
+    return dias ? `<div class="small text-muted mt-1">só ${rotuloDias(dias)}</div>` : '';
+}
+
+function chaveSaida(item) {
+    return [item.hora, item.observacao || '', item.nota || ''].map(v => String(v).trim()).join('|');
+}
+
+function minutosDaHora(hora) {
+    const [h, m] = String(hora).split(':').map(Number);
+    return h * 60 + m;
+}
 
 // ============== STATE ==============
 const state = {
@@ -572,7 +606,7 @@ function renderEditableTable() {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td class="text-center fw-bold align-middle">${idx + 1}</td>
-            <td><input type="time" value="${item.hora || ''}" data-field="hora" data-idx="${idx}" step="60"></td>
+            <td><input type="time" value="${item.hora || ''}" data-field="hora" data-idx="${idx}" step="60">${diasHtml(item)}</td>
             <td><input type="text" value="${item.observacao || ''}" data-field="observacao" data-idx="${idx}" placeholder="..."></td>
             <td><input type="text" value="${item.nota || ''}" data-field="nota" data-idx="${idx}" placeholder="..."></td>
             <td class="text-center align-middle"><button class="btn btn-remove-row" data-idx="${idx}" title="Remover"><i class="bi bi-x-lg"></i></button></td>
@@ -637,7 +671,7 @@ function renderDiffTable() {
             tr.className = 'gemini-removed';
             tr.innerHTML = `
                 <td class="text-center fw-bold align-middle">${rowNum}</td>
-                <td><input type="time" value="${cur.hora}" disabled step="60"></td>
+                <td><input type="time" value="${cur.hora}" disabled step="60">${diasHtml(cur)}</td>
                 <td><input type="text" value="${cur.observacao || ''}" disabled></td>
                 <td><input type="text" value="${cur.nota || ''}" disabled></td>
                 <td class="text-center align-middle"><i class="bi bi-dash-circle-fill text-danger fs-5"></i></td>
@@ -649,7 +683,7 @@ function renderDiffTable() {
             tr.className = 'gemini-added';
             tr.innerHTML = `
                 <td class="text-center fw-bold align-middle">${rowNum}</td>
-                <td><input type="time" value="${prop.hora}" disabled step="60"></td>
+                <td><input type="time" value="${prop.hora}" disabled step="60">${diasHtml(prop)}</td>
                 <td><input type="text" value="${prop.observacao || ''}" disabled></td>
                 <td><input type="text" value="${prop.nota || ''}" disabled></td>
                 <td class="text-center align-middle"><i class="bi bi-plus-circle-fill text-success fs-5"></i></td>
@@ -659,7 +693,8 @@ function renderDiffTable() {
             const obsChanged = (cur.observacao || '') !== (prop.observacao || '');
             const notaChanged = (cur.nota || '') !== (prop.nota || '');
             const horaChanged = cur.hora !== prop.hora;
-            const changed = obsChanged || notaChanged || horaChanged;
+            const diasChanged = diasHtml(cur) !== diasHtml(prop);
+            const changed = obsChanged || notaChanged || horaChanged || diasChanged;
 
             if (changed) {
                 // MODIFIED
@@ -670,6 +705,8 @@ function renderDiffTable() {
                     <td>
                         ${horaChanged ? `<span class="diff-old">${cur.hora}</span> ` : ''}
                         <input type="time" value="${prop.hora}" disabled step="60">
+                        ${diasChanged ? `<span class="diff-old">${diasParciais(cur) ? 'só ' + rotuloDias(diasParciais(cur)) : 'todos os dias'}</span>` : ''}
+                        ${diasHtml(prop)}
                     </td>
                     <td>
                         ${obsChanged ? `<span class="diff-old">${cur.observacao || '(vazio)'}</span><br>` : ''}
@@ -687,7 +724,7 @@ function renderDiffTable() {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="text-center fw-bold align-middle">${rowNum}</td>
-                    <td><input type="time" value="${cur.hora}" disabled step="60"></td>
+                    <td><input type="time" value="${cur.hora}" disabled step="60">${diasHtml(cur)}</td>
                     <td><input type="text" value="${cur.observacao || ''}" disabled></td>
                     <td><input type="text" value="${cur.nota || ''}" disabled></td>
                     <td></td>
@@ -835,7 +872,7 @@ function showImportPreview(proposed, diff) {
         
         items.forEach(item => {
             html += `<tr>
-                <td width="30%" class="fw-bold ps-3">${item.hora}</td>
+                <td width="30%" class="fw-bold ps-3">${item.hora}${diasHtml(item)}</td>
                 <td width="35%">${item.observacao || '<span class="text-muted">-</span>'}</td>
                 <td width="35%">${item.nota || '<span class="text-muted">-</span>'}</td>
             </tr>`;
@@ -882,23 +919,72 @@ function setGeminiActionsVisible(visible) {
     chatActions.classList.toggle('show', visible);
 }
 
-function normalizeGeminiSchedule(schedule) {
-    const normalizeItems = (items) => {
+// Normaliza a sugestão do Gemini. Nos dias úteis, "dias" (saída parcial) é
+// preservado. Se o Gemini devolver a saída sem ele, ela herda os dias da saída
+// atual de mesma hora, sentido e nota; e, se a hora mudou ("mude o 09:30 para
+// 09:45"), da saída parcial de mesmo sentido e nota que sumiu da sugestão, a
+// até 60 minutos — o mesmo critério do diff para "horário alterado". Sem isso
+// a saída viraria diária ao salvar.
+function normalizeGeminiSchedule(schedule, current) {
+    const normalizeItems = (items, atuais) => {
         if (!Array.isArray(items)) return [];
-        return items
+        const sugeridas = items
             .map(item => ({
-                hora: String(item?.hora || '').trim(),
-                observacao: String(item?.observacao || '').trim(),
-                nota: String(item?.nota || '').trim(),
+                saida: {
+                    hora: String(item?.hora || '').trim(),
+                    observacao: String(item?.observacao || '').trim(),
+                    nota: String(item?.nota || '').trim(),
+                },
+                // undefined = o Gemini não disse; null = disse que roda todos os dias.
+                dias: Array.isArray(item?.dias) ? diasParciais(item) : undefined,
             }))
-            .filter(item => /^\d{2}:\d{2}$/.test(item.hora))
+            .filter(({ saida }) => /^\d{2}:\d{2}$/.test(saida.hora));
+
+        if (atuais) {
+            const chavesAtuais = new Set(atuais.map(chaveSaida));
+            const chavesSugeridas = new Set(sugeridas.map(({ saida }) => chaveSaida(saida)));
+            const parciais = atuais.filter(a => diasParciais(a));
+            const diasExatos = new Map(parciais.map(a => [chaveSaida(a), diasParciais(a)]));
+            const sumidas = parciais.filter(a => !chavesSugeridas.has(chaveSaida(a)));
+            const mesmoSentidoENota = (a, s) =>
+                String(a.observacao || '').trim() === s.observacao &&
+                String(a.nota || '').trim() === s.nota;
+
+            sugeridas.forEach(sugerida => {
+                const { saida } = sugerida;
+                if (sugerida.dias !== undefined) return;
+                const chave = chaveSaida(saida);
+                if (chavesAtuais.has(chave)) {
+                    sugerida.dias = diasExatos.get(chave);
+                    return;
+                }
+                let origem = null;
+                let menor = 61;
+                sumidas.forEach(a => {
+                    if (!mesmoSentidoENota(a, saida)) return;
+                    const distancia = Math.abs(minutosDaHora(a.hora) - minutosDaHora(saida.hora));
+                    if (distancia < menor) {
+                        menor = distancia;
+                        origem = a;
+                    }
+                });
+                if (origem) {
+                    sugerida.dias = diasParciais(origem);
+                    sumidas.splice(sumidas.indexOf(origem), 1);
+                }
+            });
+            sugeridas.forEach(({ saida, dias }) => { if (dias) saida.dias = dias; });
+        }
+
+        return sugeridas
+            .map(({ saida }) => saida)
             .sort((a, b) => a.hora.localeCompare(b.hora));
     };
 
     return {
-        uteis: normalizeItems(schedule?.uteis),
-        sabado: normalizeItems(schedule?.sabado),
-        domingo: normalizeItems(schedule?.domingo),
+        uteis: normalizeItems(schedule?.uteis, current?.uteis || []),
+        sabado: normalizeItems(schedule?.sabado, null),
+        domingo: normalizeItems(schedule?.domingo, null),
     };
 }
 
@@ -948,7 +1034,7 @@ function sendGeminiMessage() {
             state.chatHistory.push({ role: 'assistant', content: explicacao });
 
             if (data.modified_schedule) {
-                state.pendingGeminiChanges = normalizeGeminiSchedule(data.modified_schedule);
+                state.pendingGeminiChanges = normalizeGeminiSchedule(data.modified_schedule, state.horarios);
                 renderTable();
                 setGeminiActionsVisible(true);
                 showToast('Sugestão pronta. Revise e clique em "Aplicar sugestão".');

@@ -8,6 +8,7 @@ separando variantes (Mococa, Iago, Direto) em rotas distintas.
 import re
 
 from ..custom_types import HorarioScrapedData, RotaScrapedData
+from ..utils.texto import chave_canonica
 from .playwright_base import PlaywrightBaseScraper
 
 
@@ -102,6 +103,8 @@ class EdilsonScraper(PlaywrightBaseScraper):
             return self._parse_santa_cruz(tables[0])
 
         for table in tables:
+            if not _tabela_da_rota(table, rota_data.get("origem")):
+                continue
             headers = [th.get_text(strip=True).lower() for th in table.find_all("th")]
 
             # Detect table type by headers
@@ -299,3 +302,23 @@ class EdilsonScraper(PlaywrightBaseScraper):
                     horarios.append(horario)
 
         return horarios
+
+
+def _tabela_da_rota(table, origem: str | None) -> bool:
+    """Diz se a tabela é da rota da aba, pela seção "Saída de X" que a envolve.
+
+    A aba "Tiradentes → SJ del-Rei" traz, abaixo do quadro oficial, a
+    "Linha complementar" que sai de Santa Cruz. Lida como parte da aba, o
+    05:20 de Santa Cruz virava uma saída diária de Tiradentes (e de São João,
+    na outra aba) que não existe. Sem seção ou sem origem, a tabela vale.
+    """
+    secao = table.find_parent("section")
+    cabecalho = secao.find("header") if secao else None
+    if not cabecalho or not origem:
+        return True
+    m = re.search(
+        r"sa[ií]da de (.+?)(?:\s+sentido\b|$)", cabecalho.get_text(" ", strip=True), re.IGNORECASE
+    )
+    if not m:
+        return True
+    return chave_canonica(m.group(1)) == chave_canonica(origem)

@@ -199,7 +199,7 @@
     {% for dia in ['uteis', 'sabado', 'domingo'] %}
     <div class="chips-grid js-chips" data-dir="{{ dir_key }}" data-dia="{{ dia }}" hidden>
         {% for entry in dir_data[dia] %}
-        <span class="chip-horario js-chip" data-min="{{ entry.hora[:2]|int * 60 + entry.hora[3:5]|int }}">{{ entry.hora }}{% if entry.nota %}<sup class="chip-nota">{{ entry.nota }}</sup>{% endif %}</span>
+        <span class="chip-horario js-chip" data-min="{{ entry.hora[:2]|int * 60 + entry.hora[3:5]|int }}"{% if entry.dias %} data-dias="{{ entry.dias|join(',') }}"{% endif %}>{{ entry.hora }}{% if entry.nota %}<sup class="chip-nota">{{ entry.nota }}</sup>{% endif %}{% if entry.dias_rotulo %}<span class="chip-dias">só {{ entry.dias_rotulo }}</span>{% endif %}</span>
         {% endfor %}
         {% if dir_data[dia]|length == 0 %}
         <div class="text-center small fw-bold" style="grid-column: 1 / -1; color: var(--brutal-gray-500); padding: 10px;">Sem horários neste dia.</div>
@@ -336,7 +336,7 @@
     </div>
 </div>
 
-<script type="application/json" id="rota-meta">{{ {"diaHoje": dia_tipo_hoje} | tojson }}</script>
+<script type="application/json" id="rota-meta">{{ {"diaHoje": dia_tipo_hoje, "diaSemanaHoje": dia_semana_hoje} | tojson }}</script>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -367,6 +367,7 @@
     function initRotaPage() {
         const meta = JSON.parse(document.getElementById('rota-meta').textContent);
         const DIA_HOJE = meta.diaHoje;
+        const DIA_SEMANA_HOJE = meta.diaSemanaHoje;
         let activeDia = DIA_HOJE;
         let activeDir = 'dir1';
 
@@ -401,8 +402,14 @@
                 const pill = painel.querySelector('.js-prox-pill');
                 if (!grade) return;
 
-                const chips = Array.from(grade.querySelectorAll('.js-chip'));
-                chips.forEach(c => c.classList.remove('chip-horario--proximo', 'chip-horario--jasaiu'));
+                // Saída de dia útil que não roda hoje (coluna "SEGUNDA E SEXTA")
+                // continua na grade, mas não conta como próxima nem como já saiu.
+                // Dia da semana do servidor, no fuso da cidade — o mesmo de DIA_HOJE.
+                const rodaHoje = c => !c.dataset.dias || c.dataset.dias.split(',').includes(String(DIA_SEMANA_HOJE));
+                const todosChips = Array.from(grade.querySelectorAll('.js-chip'));
+                todosChips.forEach(c => c.classList.remove('chip-horario--proximo', 'chip-horario--jasaiu', 'chip-horario--naohoje'));
+                const chips = isToday ? todosChips.filter(rodaHoje) : todosChips;
+                if (isToday) todosChips.forEach(c => { if (!rodaHoje(c)) c.classList.add('chip-horario--naohoje'); });
 
                 let proximo = null, anterior = null, depois = [];
                 if (isToday) {

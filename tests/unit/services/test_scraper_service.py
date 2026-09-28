@@ -439,3 +439,174 @@ async def test_agrega_sucessos_e_erros_por_empresa(db_session):
     assert resultados["success"] == 1
     assert resultados["errors"] == 1
     assert len(resultados["details"]) == 2
+
+
+# ── Rota que some da fonte ──
+#
+# Regressão: a 3704 da Presidente saiu do site da viação (PDF em 404) e seguiu
+# publicada com a grade velha, porque rota que não vem no scraping nunca era
+# tocada.
+
+
+async def _ativas(db, empresa_id):
+    rotas = (await db.execute(select(Rota).where(Rota.empresa_id == empresa_id))).scalars()
+    return sorted(r.numero for r in rotas if r.ativa)
+
+
+def _payload_listando(*numeros):
+    return {
+        "rotas": [{"numero": n, "nome": f"Linha {n}"} for n in numeros],
+        "horarios": {n: [{"dia_semana": 0, "hora": "06:00"}] for n in numeros},
+        "hashes": {},
+        "listadas": list(numeros),
+    }
+
+
+@pytest.mark.asyncio
+async def test_rota_que_sumiu_da_listagem_e_desativada(db_session):
+    from app.models import ProblemaRota
+
+    empresa = await make_empresa(db_session, nome="Empresa Some", slug="empresa-some")
+    for numero in ("1", "2", "3"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(_payload_listando("1", "2"))),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2"]
+    problema = (await db_session.execute(select(ProblemaRota))).scalar_one()
+    assert "não aparece mais" in problema.texto
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("ativas", "listadas"), [(5, 1), (23, 13)])
+async def test_listagem_parcial_nao_desativa_em_massa(db_session, ativas, listadas):
+    """Sumiço de muitas linhas de uma vez é página quebrada, não extinção.
+
+    A trava antiga só olhava se a listagem trouxe metade das ativas: 13 de 23
+    passava e desativava 10 linhas numa execução só.
+    """
+    empresa = await make_empresa(
+        db_session, nome=f"Empresa Parcial {ativas}", slug=f"empresa-parcial-{ativas}"
+    )
+    numeros = [str(n) for n in range(1, ativas + 1)]
+    for numero in numeros:
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(_payload_listando(*numeros[:listadas]))),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == sorted(numeros)
+
+
+@pytest.mark.asyncio
+async def test_rota_que_volta_com_o_mesmo_pdf_e_reativada(db_session):
+    """Regressão: a rota sumia num dia e voltava no outro com o mesmo PDF.
+
+    O atalho "hash igual, nada mudou" rodava antes da reativação e a linha
+    ficava fora do ar para sempre, mesmo de volta ao site.
+    """
+    empresa = await make_empresa(db_session, nome="Empresa Volta", slug="empresa-volta")
+    for numero in ("1", "2", "3"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    def execucao(*numeros):
+        payload = _payload_listando(*numeros)
+        payload["hashes"] = {n: f"hash-{n}" for n in numeros}
+        return scrape_empresas(
+            db_session,
+            [empresa],
+            obter_scraper=_scraper_fixo(FakeScraper(payload)),
+            processar_observacoes=fake_processar_observacoes(),
+            hoje=HOJE,
+        )
+
+    await execucao("1", "2", "3")
+    await execucao("1", "2")
+    assert await _ativas(db_session, empresa.id) == ["1", "2"]
+
+    await execucao("1", "2", "3")
+    assert await _ativas(db_session, empresa.id) == ["1", "2", "3"]
+
+
+@pytest.mark.asyncio
+async def test_rota_desativada_a_mao_mantem_o_hash(db_session):
+    """Só o sumiço da listagem zera o hash; desativação manual fica como está."""
+    empresa = await make_empresa(db_session, nome="Empresa Manual", slug="empresa-manual")
+    rota = await make_rota(db_session, empresa_id=empresa.id, numero="1", nome="Linha 1")
+    rota.ativa = False
+    rota.content_hash = "hash-1"
+    await db_session.commit()
+
+    payload = _payload_listando("1")
+    payload["hashes"] = {"1": "hash-1"}
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(payload)),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    await db_session.refresh(rota)
+    assert (rota.ativa, rota.content_hash) == (False, "hash-1")
+
+
+@pytest.mark.asyncio
+async def test_sem_listagem_nada_e_desativado(db_session):
+    """Scraper que não informa a listagem (ou falhou nela) não desativa nada."""
+    empresa = await make_empresa(db_session, nome="Empresa Sem Lista", slug="empresa-sem-lista")
+    for numero in ("1", "2"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+    payload = _payload_listando("1")
+    del payload["listadas"]
+
+    await scrape_empresas(
+        db_session,
+        [empresa],
+        obter_scraper=_scraper_fixo(FakeScraper(payload)),
+        processar_observacoes=fake_processar_observacoes(),
+        hoje=HOJE,
+    )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2"]
+
+
+@pytest.mark.asyncio
+async def test_sumico_em_massa_avisa_o_admin_sem_desativar(db_session):
+    """Regressão: a trava só logava. Linhas extintas de verdade ficavam no ar para sempre.
+
+    Sem desativar (pode ser página quebrada), cada linha sumida ganha um aviso
+    no painel. Um só por linha, mesmo com a trava disparando execução após
+    execução.
+    """
+    from app.models import ProblemaRota
+
+    empresa = await make_empresa(db_session, nome="Empresa Massa", slug="empresa-massa")
+    for numero in ("1", "2", "3", "4", "5"):
+        await make_rota(db_session, empresa_id=empresa.id, numero=numero, nome=f"Linha {numero}")
+
+    for _ in range(2):
+        await scrape_empresas(
+            db_session,
+            [empresa],
+            obter_scraper=_scraper_fixo(FakeScraper(_payload_listando("1", "2"))),
+            processar_observacoes=fake_processar_observacoes(),
+            hoje=HOJE,
+        )
+
+    assert await _ativas(db_session, empresa.id) == ["1", "2", "3", "4", "5"]
+    problemas = (await db_session.execute(select(ProblemaRota))).scalars().all()
+    rotas = {r.id: r.numero for r in (await db_session.execute(select(Rota))).scalars()}
+    assert sorted(rotas[p.rota_id] for p in problemas) == ["3", "4", "5"]
+    assert all("nada foi desativado" in p.texto for p in problemas)
