@@ -10,8 +10,11 @@ Função pura: recebe os registros já carregados, não toca o banco.
 
 from __future__ import annotations
 
+import json
+
 from ..constants import MudancaTipo
-from .quadro_horarios import PERIODOS, periodo_do_dia
+from .corredores import titulo
+from .quadro_horarios import PERIODOS, e_sentido_generico, nome_curto_sentido, periodo_do_dia
 
 # Como cada balde de dia é dito numa frase.
 _QUANDO = {
@@ -62,6 +65,25 @@ def _quando(mudanca) -> str:
     return " " + _QUANDO.get(periodo_do_dia(dia_semana), "")
 
 
+def _de_onde(mudanca) -> str:
+    """``" de Giarola"``, ``", nos dois sentidos,"`` ou ``""`` quando não se sabe.
+
+    Sem o lado, uma hora que troca de sentido aparece como "deixou de existir"
+    e "Nova saída" ao mesmo tempo. Nome genérico ("Saída da Cidade") não diz
+    nada ao passageiro e fica de fora; o Edilson grava "Saída de X | Via Y", e
+    só a primeira parte é o lugar.
+    """
+    try:
+        sentidos = json.loads(getattr(mudanca, "sentidos", None) or "[]")
+    except (TypeError, ValueError):
+        return ""
+    if len(sentidos) >= 2:
+        return ", nos dois sentidos,"
+    if len(sentidos) == 1 and not e_sentido_generico(sentidos[0]):
+        return f" de {titulo(nome_curto_sentido(sentidos[0].split(' | ')[0]))}"
+    return ""
+
+
 def descrever(mudanca) -> str | None:
     """Uma frase para a mudança, ou ``None`` quando não há o que dizer.
 
@@ -71,13 +93,14 @@ def descrever(mudanca) -> str | None:
     tipo = mudanca.tipo
     nova, antiga = mudanca.hora_nova, mudanca.hora_anterior
     quando = _quando(mudanca)
+    de_onde = _de_onde(mudanca)
 
     if tipo == MudancaTipo.ALTERACAO_HORARIO and antiga and nova:
-        return f"A saída das {antiga} passou a sair às {nova}{quando}."
+        return f"A saída das {antiga}{de_onde} passou a sair às {nova}{quando}."
     if tipo == MudancaTipo.ADICAO and nova:
-        return f"Nova saída às {nova}{quando}."
+        return f"Nova saída às {nova}{de_onde}{quando}."
     if tipo == MudancaTipo.REMOCAO and (antiga or nova):
-        return f"A saída das {antiga or nova} deixou de existir{quando}."
+        return f"A saída das {antiga or nova}{de_onde} deixou de existir{quando}."
     return None
 
 
@@ -103,13 +126,14 @@ if __name__ == "__main__":
     from datetime import datetime as _dt
     from types import SimpleNamespace as _NS
 
-    def _m(tipo, ant=None, nova=None, dia=0, dia_do_mes=1, dias=None):
+    def _m(tipo, ant=None, nova=None, dia=0, dia_do_mes=1, dias=None, sentidos=None):
         return _NS(
             tipo=tipo,
             hora_anterior=ant,
             hora_nova=nova,
             dia_semana=dia,
             dias=dias,
+            sentidos=sentidos,
             data=_dt(2026, 7, dia_do_mes),
         )
 
@@ -159,4 +183,14 @@ if __name__ == "__main__":
     )
 
     assert set(PERIODOS) == set(_QUANDO), "todo balde de dia precisa de uma frase"
+    # Com o sentido gravado, a frase diz de onde sai; genérico fica de fora.
+    assert descrever(
+        _m(MudancaTipo.REMOCAO, ant="06:00", dia=5, sentidos='["Saída de COLINAS DEL REI"]')
+    ) == ("A saída das 06:00 de Colinas del Rei deixou de existir aos sábados.")
+    assert descrever(
+        _m(MudancaTipo.ADICAO, nova="09:00", dia=5, sentidos='["Saída da Cidade"]')
+    ) == ("Nova saída às 09:00 aos sábados.")
+    assert "—" not in descrever(
+        _m(MudancaTipo.ADICAO, nova="09:00", dia=6, sentidos='["Saída de A", "Saída de B"]')
+    )
     print("mudancas: OK")

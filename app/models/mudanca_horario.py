@@ -34,6 +34,10 @@ class MudancaHorario(Base):
     # "de terça a quinta" quando a mudança não pegou a semana inteira.
     # Registros antigos têm NULL e caem no `dia_semana`.
     dias: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Sentidos da mudança, em JSON (``["Saída de GIAROLA"]``) — é o que deixa a
+    # frase pública dizer de onde sai a saída. Registros antigos têm NULL, ou o
+    # que a migration conseguiu tirar do texto de ``detalhes``.
+    sentidos: Mapped[str | None] = mapped_column(Text, nullable=True)
     hora_anterior: Mapped[str | None] = mapped_column(String(10), nullable=True)
     hora_nova: Mapped[str | None] = mapped_column(String(10), nullable=True)
 

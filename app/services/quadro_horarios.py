@@ -80,6 +80,11 @@ def sentidos_da_rota(rota) -> list[str]:
     ]
 
 
+def e_sentido_generico(nome: str | None) -> bool:
+    """ "Saída da Cidade", "Direção 1"...: o scraper não sabia a cidade, e o nome não diz nada."""
+    return not nome or any(g in nome for g in _SENTIDOS_GENERICOS)
+
+
 def nome_curto_sentido(nome: str | None) -> str:
     """Tira o prefixo "Saída de/da/do" do nome de um sentido, para usar em frase."""
     if not nome:
@@ -211,9 +216,9 @@ def _descobrir_sentidos(rota, horarios) -> tuple[list[str], str, str]:
     # Nome genérico não diz nada ao leitor: troca por origem/destino da rota.
     if rota is not None and rota.origem and rota.destino:
         canonicos = sentidos_da_rota(rota)
-        if not visual1 or any(g in visual1 for g in _SENTIDOS_GENERICOS):
+        if e_sentido_generico(visual1):
             visual1 = canonicos[0]
-        if not visual2 or any(g in visual2 for g in _SENTIDOS_GENERICOS):
+        if e_sentido_generico(visual2):
             visual2 = canonicos[1]
 
     return direcoes, visual1, visual2

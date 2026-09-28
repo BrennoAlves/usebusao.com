@@ -602,3 +602,32 @@ async def test_dia_da_semana_de_hoje_vem_do_servidor(app_client, integration_db_
     )
     assert meta["diaSemanaHoje"] == agora_sp().weekday()
     assert "getDay()" not in response.text
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_mudanca_recente_diz_de_onde_sai(app_client, integration_db_session):
+    """A troca de lado aparece com o nome de cada ponta, não como sumiço + novidade."""
+    from app.models import MudancaHorario
+
+    empresa = await make_empresa(integration_db_session, nome="Empresa Lado", slug="empresa-lado-p")
+    rota = await make_rota(
+        integration_db_session,
+        empresa_id=empresa.id,
+        numero="152",
+        nome="Linha Lado",
+        slug="152-linha-lado",
+    )
+    await make_horario(integration_db_session, rota_id=rota.id, hora=time(6, 0))
+    await make_mudanca_horario(
+        integration_db_session,
+        rota_id=rota.id,
+        tipo=MudancaHorario.TIPO_REMOCAO,
+        dia_semana=5,
+        hora_anterior="06:00",
+        hora_nova=None,
+        sentidos='["Saída de COLINAS DEL REI"]',
+    )
+
+    response = await app_client.get(f"/rota/{rota.id}", follow_redirects=True)
+    assert "A saída das 06:00 de Colinas del Rei deixou de existir aos sábados." in response.text
