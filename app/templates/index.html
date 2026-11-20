@@ -27,20 +27,16 @@
                     </div>
                 </div>
                 <div class="hero-linha-next" id="hero-linha-next" style="display: none;">
-                    <div style="flex: 1;">
-                        <div class="hero-linha-next-label">Próximo sai às</div>
-                        <div class="hero-linha-next-time" id="hero-linha-time">--:--</div>
+                    <div class="proximo-topo">
+                        <div style="flex: 1;">
+                            <div class="hero-linha-next-label">Próximo sai às</div>
+                            <div class="hero-linha-next-time" id="hero-linha-time">--:--</div>
+                        </div>
+                        <span class="hero-linha-next-pill" id="hero-linha-pill"></span>
                     </div>
-                    <span class="hero-linha-next-pill" id="hero-linha-pill"></span>
-                </div>
-                <div class="hero-linha-grid" id="hero-linha-grid" style="display: none;">
-                    <div class="hero-linha-mini">
-                        <div class="hero-linha-mini-label">Já saiu</div>
-                        <div class="fw-bold" id="hero-linha-antes">--</div>
-                    </div>
-                    <div class="hero-linha-mini">
-                        <div class="hero-linha-mini-label">Depois</div>
-                        <div class="fw-bold" id="hero-linha-depois">--</div>
+                    <div class="proximo-rodape">
+                        <span>Saiu <strong id="hero-linha-antes">—</strong></span>
+                        <span>Depois <strong id="hero-linha-depois">—</strong></span>
                     </div>
                 </div>
                 <div id="hero-linha-vazio" class="small fw-bold mt-2" style="display: none; color: #fff;">
@@ -254,12 +250,11 @@
             document.getElementById('hero-linha-time').textContent = p0.hora;
             // Se o próximo é em outro dia, o pill mostra o dia (ex.: "amanhã") no lugar de "em X min".
             document.getElementById('hero-linha-pill').textContent = p0.dia_label ? p0.dia_label : `em ${fmtMinutos(p0.minutos_restantes)}`;
-            document.getElementById('hero-linha-next').style.display = 'flex';
+            document.getElementById('hero-linha-next').style.display = 'block';
             document.getElementById('hero-linha-antes').innerHTML = p0.anterior
                 ? `${p0.anterior} <span class="mini-sub">há ${fmtMinutos(p0.anterior_minutos)}</span>`
                 : '—';
             document.getElementById('hero-linha-depois').textContent = (p0.depois && p0.depois.length) ? p0.depois[0] : '—';
-            document.getElementById('hero-linha-grid').style.display = 'grid';
         });
     }
 
