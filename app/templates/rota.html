@@ -80,24 +80,19 @@
 {% set obs_gerais = observacoes_lista|rejectattr('sigla')|list %}
 
 <!-- Card "próximo" (mobile) -->
+<!-- Um cartão só: próximo em cima, "saiu" e "depois" no rodapé. Eram três
+     caixas com sombra empurrando a grade para fora da primeira tela. -->
 <div class="rota-next-card mb-3 d-md-none" id="rota-next-card" style="display: none;">
-    <span class="rota-next-icon"><i class="bi bi-lightning-charge-fill"></i></span>
-    <div style="flex: 1;">
-        <div class="hero-linha-next-label">Próximo sai às</div>
-        <div class="hero-linha-next-time" id="rota-next-time">--:--</div>
+    <div class="proximo-topo">
+        <div style="flex: 1;">
+            <div class="hero-linha-next-label">Próximo sai às</div>
+            <div class="hero-linha-next-time" id="rota-next-time">--:--</div>
+        </div>
+        <span class="hero-linha-next-pill" id="rota-next-pill"></span>
     </div>
-    <span class="hero-linha-next-pill" id="rota-next-pill"></span>
-</div>
-<div class="d-md-none mb-3" id="rota-next-grid" style="display: none;">
-    <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr;">
-        <div class="text-center" style="background:#fff; border:2.5px solid var(--brutal-black); border-radius: var(--radius-md); box-shadow: 3px 3px 0 0 var(--brutal-black); padding: 8px 12px;">
-            <div class="hero-linha-mini-label">Já saiu</div>
-            <div class="fw-bold" id="rota-next-antes">—</div>
-        </div>
-        <div class="text-center" style="background:#fff; border:2.5px solid var(--brutal-black); border-radius: var(--radius-md); box-shadow: 3px 3px 0 0 var(--brutal-black); padding: 8px 12px;">
-            <div class="hero-linha-mini-label">Depois</div>
-            <div class="fw-bold" id="rota-next-depois">—</div>
-        </div>
+    <div class="proximo-rodape">
+        <span>Saiu <strong id="rota-next-antes">—</strong></span>
+        <span>Depois <strong id="rota-next-depois">—</strong></span>
     </div>
 </div>
 
@@ -109,30 +104,14 @@
 </div>
 {% endif %}
 
-{% if mudancas_recentes %}
-<div class="rota-obs-box mb-3" style="background: #FFE3EE;">
-    <div class="fw-bold" style="font-family: var(--font-display); font-size: 0.95rem;">
-        <i class="bi bi-arrow-repeat me-1"></i>Mudou recentemente
-    </div>
-    <ul class="mb-0 mt-1 ps-3 small fw-bold" style="color: var(--brutal-gray-500);">
-        {% for m in mudancas_recentes %}
-        <li>{{ m.data | hora_local('%d/%m') }} — {{ m.texto }}</li>
-        {% endfor %}
-    </ul>
+<!-- Seletor de dia -->
+<div class="day-selector mb-3" id="day-selector">
+    <button class="day-btn js-day-btn" data-dia="uteis">Seg–Sex</button>
+    <button class="day-btn js-day-btn" data-dia="sabado">Sábado</button>
+    <button class="day-btn js-day-btn" data-dia="domingo">Dom/Fer</button>
 </div>
-{% endif %}
 
-{% if corredor_slug and rota.origem and rota.destino %}
-<a href="/corredor/{{ corredor_slug }}" class="rota-obs-box mb-3 d-block brutal-press"
-   style="background: #EAE3FF; text-decoration: none; color: inherit;">
-    <div class="small fw-bold">
-        <i class="bi bi-arrow-left-right me-1"></i>
-        Ver <strong>todas as linhas</strong> entre {{ rota.origem }} e {{ rota.destino }}, de todas as viações
-        <i class="bi bi-chevron-right ms-1"></i>
-    </div>
-</a>
-{% endif %}
-
+{# Colado no seletor de dia de propósito: é ele que este aviso explica. #}
 {% if feriado_hoje %}
 <div class="rota-obs-box mb-3" style="background: #FFF4CC;">
     <div class="small fw-bold">
@@ -141,13 +120,6 @@
     </div>
 </div>
 {% endif %}
-
-<!-- Seletor de dia -->
-<div class="day-selector mb-3" id="day-selector">
-    <button class="day-btn js-day-btn" data-dia="uteis">Seg–Sex</button>
-    <button class="day-btn js-day-btn" data-dia="sabado">Sábado</button>
-    <button class="day-btn js-day-btn" data-dia="domingo">Dom/Fer</button>
-</div>
 
 {% set esp = horarios_especiais_tabela %}
 {% set tem_esp1 = (esp.dir1.todos if esp else none) %}
@@ -222,6 +194,32 @@
 <div class="brutal-box p-4 text-center mb-4">
     <i class="bi bi-info-circle me-2"></i>Nenhum horário cadastrado para esta rota.
 </div>
+{% endif %}
+
+{# Avisos que não mudam a leitura da grade vêm DEPOIS dela: antes ficavam
+   acima e, no celular, a grade só aparecia rolando a página. #}
+{% if mudancas_recentes %}
+<div class="rota-obs-box mb-3" style="background: #FFE3EE;">
+    <div class="fw-bold" style="font-family: var(--font-display); font-size: 0.95rem;">
+        <i class="bi bi-arrow-repeat me-1"></i>Mudou recentemente
+    </div>
+    <ul class="mb-0 mt-1 ps-3 small fw-bold" style="color: var(--brutal-gray-500);">
+        {% for m in mudancas_recentes %}
+        <li>{{ m.data | hora_local('%d/%m') }} — {{ m.texto }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if corredor_slug and rota.origem and rota.destino %}
+<a href="/corredor/{{ corredor_slug }}" class="rota-obs-box mb-4 d-block brutal-press"
+   style="background: #EAE3FF; text-decoration: none; color: inherit;">
+    <div class="small fw-bold">
+        <i class="bi bi-arrow-left-right me-1"></i>
+        Ver <strong>todas as linhas</strong> entre {{ rota.origem }} e {{ rota.destino }}, de todas as viações
+        <i class="bi bi-chevron-right ms-1"></i>
+    </div>
+</a>
 {% endif %}
 
 {% if evento_ativo and horarios_especiais_tabela and evento_pre_inicio %}
@@ -438,17 +436,14 @@
                 // card mobile (só do sentido ativo)
                 if (dir === activeDir) {
                     const card = document.getElementById('rota-next-card');
-                    const grid = document.getElementById('rota-next-grid');
                     if (isToday && proximo) {
                         document.getElementById('rota-next-time').textContent = proximo.hora;
                         document.getElementById('rota-next-pill').textContent = `em ${fmtMinutos(proximo.min - now)}`;
                         document.getElementById('rota-next-antes').innerHTML = anterior ? `${anterior.hora} <span class="mini-sub">há ${fmtMinutos(now - anterior.min)}</span>` : '—';
-                        document.getElementById('rota-next-depois').textContent = depois.length ? depois.join('  ') : '—';
-                        card.style.display = 'flex';
-                        grid.style.display = 'block';
+                        document.getElementById('rota-next-depois').textContent = depois.length ? depois.join(' e ') : '—';
+                        card.style.display = 'block';
                     } else {
                         card.style.display = 'none';
-                        grid.style.display = 'none';
                     }
                 }
             });

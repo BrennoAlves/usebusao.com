@@ -87,9 +87,14 @@ main { flex: 1; }
     cursor: pointer;
 }
 
-.btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 7px 7px 0 0 var(--brutal-black);
+/* Hover só onde existe mouse: no toque o :hover fica "grudado" depois do tap e
+   o botão parece travado no estado levantado. Vale para todos os blocos
+   `@media (hover: hover)` deste arquivo. */
+@media (hover: hover) {
+    .btn:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 7px 7px 0 0 var(--brutal-black);
+    }
 }
 
 .btn:active {
@@ -107,9 +112,11 @@ main { flex: 1; }
     background: #fff;
 }
 
-.card:hover {
-    transform: translate(-3px, -3px) rotate(-0.5deg);
-    box-shadow: 8px 8px 0 0 var(--brutal-black);
+@media (hover: hover) {
+    .card:hover {
+        transform: translate(-3px, -3px) rotate(-0.5deg);
+        box-shadow: 8px 8px 0 0 var(--brutal-black);
+    }
 }
 
 .card:active {
@@ -266,15 +273,16 @@ main { flex: 1; }
     border: 2.5px solid transparent;
     border-radius: 999px;
     padding: 0.5rem 1rem;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.15s ease, transform var(--dur-press) var(--ease-out);
     display: inline-block;
     cursor: pointer;
 }
 
-.nav-pill:hover {
-    color: var(--brutal-black);
-    border-color: var(--brutal-black);
+.nav-pill:hover { color: var(--brutal-black); }
+@media (hover: hover) {
+    .nav-pill:hover { border-color: var(--brutal-black); }
 }
+.nav-pill:active { transform: scale(0.97); }
 
 .nav-pill.active {
     background-color: var(--brutal-pink);
@@ -423,10 +431,12 @@ img[width="32"] { width: 32px; height: 32px; }
     transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.hero-linha-sempre:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 8px 8px 0 0 var(--brutal-black);
-    color: var(--brutal-black);
+.hero-linha-sempre:hover { color: var(--brutal-black); }
+@media (hover: hover) {
+    .hero-linha-sempre:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 8px 8px 0 0 var(--brutal-black);
+    }
 }
 
 .hero-linha-tag {
@@ -445,15 +455,37 @@ img[width="32"] { width: 32px; height: 32px; }
 .hero-linha-sub { font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.85); }
 
 .hero-linha-next {
-    display: flex;
-    align-items: center;
-    gap: 12px;
     margin-top: 16px;
     background: #fff;
     border: var(--border-width) solid var(--brutal-black);
     border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+/* Cartão de próximo horário (herói da home e página da linha): a hora em cima,
+   "saiu" e "depois" numa faixa de rodapé. Eram três caixas; agora é uma. */
+.proximo-topo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 12px 14px;
 }
+.proximo-rodape {
+    display: flex;
+    justify-content: space-between;
+    /* Em 320px os dois lados não cabem numa linha: quebra o par inteiro para a
+       linha de baixo em vez de partir "Saiu 11:25 / há 7 min" no meio. */
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    white-space: nowrap;
+    padding: 8px 14px;
+    border-top: 2.5px solid var(--brutal-black);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--brutal-gray-500);
+    font-variant-numeric: tabular-nums;
+}
+.proximo-rodape strong { color: var(--brutal-black); font-weight: 700; }
 
 .hero-linha-next-label {
     font-size: 0.68rem;
@@ -466,10 +498,13 @@ img[width="32"] { width: 32px; height: 32px; }
 .hero-linha-next-time {
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 2rem;
-    letter-spacing: -1px;
+    /* A hora é o que a pessoa veio ver: o maior elemento do cartão. O clamp
+       segura a pílula "em X min" na mesma linha numa tela de 320px. */
+    font-size: clamp(2.4rem, 11vw, 3rem);
+    letter-spacing: -2px;
     line-height: 1;
     color: var(--brutal-black);
+    font-variant-numeric: tabular-nums;
 }
 
 .hero-linha-next-pill {
@@ -485,26 +520,9 @@ img[width="32"] { width: 32px; height: 32px; }
 
 /* Desktop: centraliza o horário do próximo (mobile fica alinhado à esquerda). */
 @media (min-width: 768px) {
-    .hero-linha-next > div { text-align: center; }
+    .hero-linha-next .proximo-topo > div { text-align: center; }
 }
 
-.hero-linha-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-
-.hero-linha-mini {
-    background: rgba(255,255,255,0.92);
-    border: 2px solid var(--brutal-black);
-    border-radius: var(--radius-md);
-    padding: 8px 12px;
-    text-align: center;
-}
-
-.hero-linha-mini-label {
-    font-size: 0.65rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: var(--brutal-gray-500);
-}
 /* "há X min" com peso/tamanho/cor diferentes da hora (como no mock) */
 .mini-sub {
     font-family: var(--font-body);
@@ -543,9 +561,11 @@ img[width="32"] { width: 32px; height: 32px; }
     transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.linha-row:hover {
-    transform: translate(-2px, -2px);
-    color: var(--brutal-black);
+.linha-row:hover { color: var(--brutal-black); }
+@media (hover: hover) {
+    .linha-row:hover { transform: translate(-2px, -2px); }
+    .linha-row--favorito:hover { box-shadow: 6px 6px 0 0 var(--brutal-black); }
+    .linha-row--popular:hover { box-shadow: 5px 5px 0 0 var(--brutal-black); }
 }
 
 /* Variante <button>: ocupa a largura do container, como o <a> já faz. */
@@ -560,13 +580,11 @@ button.linha-row { width: 100%; }
     border: var(--border-width) solid var(--brutal-black);
     box-shadow: 4px 4px 0 0 var(--brutal-black);
 }
-.linha-row--favorito:hover { box-shadow: 6px 6px 0 0 var(--brutal-black); }
 
 .linha-row--popular {
     border: 2.5px solid var(--brutal-black);
     box-shadow: 3px 3px 0 0 var(--brutal-black);
 }
-.linha-row--popular:hover { box-shadow: 5px 5px 0 0 var(--brutal-black); }
 
 /* Nome de rota em /rotas: até 2 linhas antes de truncar (o .text-truncate do
    Bootstrap corta em 1 linha e some com nomes longos parecidos). */
@@ -748,7 +766,9 @@ button.linha-row { width: 100%; }
     transition: transform var(--dur-press) var(--ease-snap), box-shadow var(--dur-press) var(--ease-snap);
 }
 .voto-sim { background: var(--brutal-cyan); color: #fff; }
-.voto-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--brutal-black); }
+@media (hover: hover) {
+    .voto-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--brutal-black); }
+}
 .voto-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--brutal-black); }
 
 @media (max-width: 575.98px) {
@@ -813,7 +833,8 @@ button.linha-row { width: 100%; }
                 background-color var(--dur-swap) var(--ease-out),
                 border-color var(--dur-swap) var(--ease-out),
                 box-shadow var(--dur-swap) var(--ease-out),
-                font-size var(--dur-swap) var(--ease-out);
+                font-size var(--dur-swap) var(--ease-out),
+                transform var(--dur-press) var(--ease-out);
     position: relative;
     /* borda transparente reserva o espaço → ativar não causa "pulo" */
     border: 2.5px solid transparent;
@@ -821,6 +842,8 @@ button.linha-row { width: 100%; }
     padding: 8px 0;
     border-radius: 999px;
 }
+
+.bottom-nav-item:active { transform: scale(0.97); }
 
 .bottom-nav-item i {
     display: block;
@@ -1107,6 +1130,15 @@ button.linha-row { width: 100%; }
     font-size: 0.8rem; font-weight: 700; color: #fff;
     text-decoration: underline; cursor: pointer;
 }
+/* Alvo de toque de 44px sem mexer no layout: o texto continua pequeno, quem
+   cresce é a área clicável (pseudo-elemento invisível em volta). */
+.link-btn, .hero-linha-trocar { position: relative; }
+.link-btn::after, .hero-linha-trocar::after {
+    content: '';
+    position: absolute;
+    inset: -13px -10px;
+}
+
 .seletor-overlay {
     position: fixed; inset: 0;
     background: rgba(23, 19, 13, 0.55);
@@ -1185,6 +1217,7 @@ button.linha-row { width: 100%; }
     transition: transform 0.15s var(--ease-snap);
 }
 .favoritos-list.editing .remove-fav { transform: translateY(-50%) scale(1); }
+.favoritos-list.editing .remove-fav:active { transform: translateY(-50%) scale(0.92); }
 
 /* Populares: rows no mobile/tablet, cards verticais em 5 colunas no desktop */
 .populares-list { display: flex; flex-direction: column; gap: 10px; }
@@ -1292,9 +1325,10 @@ button.linha-row { width: 100%; }
     border: none;
     background: var(--brutal-gray-100);
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, transform var(--dur-press) var(--ease-out);
     font-family: var(--font-display);
 }
+.direcao-tab:active { transform: scale(0.97); }
 
 .direcao-tab + .direcao-tab {
     border-left: var(--border-width) solid var(--brutal-black);
@@ -1522,21 +1556,14 @@ button.linha-row { width: 100%; }
 
 /* Card "próximo sai às" na rota */
 .rota-next-card {
-    display: flex; align-items: center; gap: 14px;
     background: #fff;
     border: var(--border-width) solid var(--brutal-black);
     border-radius: var(--radius-xl);
     box-shadow: 5px 5px 0 0 var(--brutal-black);
-    padding: 16px 18px;
+    overflow: hidden;
 }
-.rota-next-icon {
-    display: flex; align-items: center; justify-content: center;
-    width: 46px; height: 46px; flex-shrink: 0;
-    background: var(--brutal-cyan);
-    border: var(--border-width) solid var(--brutal-black);
-    border-radius: var(--radius-md);
-    color: #fff; font-size: 1.25rem;
-}
+.rota-next-card .proximo-topo { padding: 14px 18px; }
+.rota-next-card .proximo-rodape { padding: 8px 18px; }
 
 /* ============================================
    HOME / SOBRE — Card de apoio (LivePix)
@@ -1691,10 +1718,12 @@ button.linha-row { width: 100%; }
 .anchor-pill:nth-child(odd) { background: var(--brutal-yellow); }
 .anchor-pill:nth-child(even) { background: #fff; }
 
-.anchor-pill:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 0 var(--brutal-black);
-    color: var(--brutal-black);
+.anchor-pill:hover { color: var(--brutal-black); }
+@media (hover: hover) {
+    .anchor-pill:hover {
+        transform: translate(-1px, -1px);
+        box-shadow: 4px 4px 0 0 var(--brutal-black);
+    }
 }
 
 .bg-cream { background-color: var(--brutal-cream); }
@@ -1733,6 +1762,22 @@ button.linha-row { width: 100%; }
 
     .cta-btn { width: auto; }
 }
+
+/* ---- Foco de teclado ----
+   Só :focus-visible: aparece para quem navega por teclado, não a cada toque.
+   Roxo porque é a única cor da marca que contrasta com creme, branco, rosa e
+   amarelo ao mesmo tempo (a borda preta some contra as bordas de tinta). */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+.btn:focus-visible {
+    outline: 3px solid var(--brutal-purple);
+    outline-offset: 2px;
+}
+/* A busca zera o foco do input (ele não tem borda própria): quem mostra o
+   foco é a caixa em volta. */
+.hero-search-box:focus-within { box-shadow: 6px 6px 0 0 var(--brutal-pink); }
+.header-search .hero-search-box:focus-within { box-shadow: 3px 3px 0 0 var(--brutal-pink); }
 
 /* ---- Reduced Motion ----
    Bloco ÚNICO: quem quiser neutralizar uma animação específica sob
