@@ -305,3 +305,86 @@ def test_sanitizar_remove_tags_sem_escapar():
 
 def test_somente_digitos_limpa_a_mascara_do_telefone():
     assert somente_digitos("(32) 99999-1234") == "32999991234"
+
+
+def _com_secret(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "app.services.envio_publico.get_settings",
+        lambda: SimpleNamespace(turnstile_secret_key="secret-de-teste"),
+    )
+    registros: list[tuple] = []
+
+    async def _registra(*args, **kwargs):
+        registros.append((args, kwargs))
+
+    monkeypatch.setattr("app.services.envio_publico.registrar_erro", _registra)
+    return registros
+
+
+@pytest.mark.asyncio
+async def test_token_ausente_por_sitekey_invalida_loga_e_vai_para_o_admin(monkeypatch, caplog):
+    """Widget que falhou com 400020 (sitekey inválida) reprova todo envio.
+
+    Foi o caso de out–nov/2026: todo recado caía como suspeito e nada dizia por
+    quê. Agora o motivo vai para o log e o defeito de configuração, para o
+    painel de erros.
+    """
+    registros = _com_secret(monkeypatch)
+    with caplog.at_level("WARNING", logger="app.services.envio_publico"):
+        ok = await verificar_turnstile(None, "1.1.4.1", erro_cliente="400020")
+    assert ok is False
+    assert "token ausente" in caplog.text and "400020" in caplog.text
+    assert len(registros) == 1
+    assert "400020" in registros[0][1]["detalhes"]
+
+
+@pytest.mark.asyncio
+async def test_token_ausente_sem_erro_do_widget_so_loga(monkeypatch, caplog):
+    """Bot que nem rodou JS: reprova e loga, mas não é defeito nosso."""
+    registros = _com_secret(monkeypatch)
+    with caplog.at_level("WARNING", logger="app.services.envio_publico"):
+        ok = await verificar_turnstile("", "1.1.4.2", erro_cliente="")
+    assert ok is False
+    assert "erro do widget: nenhum" in caplog.text
+    assert registros == []
+
+
+@pytest.mark.asyncio
+async def test_token_recusado_loga_os_error_codes_da_cloudflare(monkeypatch, caplog):
+    registros = _com_secret(monkeypatch)
+
+    class _Resp:
+        def json(self):
+            return {
+                "success": False,
+                "error-codes": ["timeout-or-duplicate"],
+                "hostname": "usebusao.com",
+            }
+
+    async def _post(*_args, **_kwargs):
+        return _Resp()
+
+    monkeypatch.setattr("httpx.AsyncClient.post", _post)
+    with caplog.at_level("WARNING", logger="app.services.envio_publico"):
+        ok = await verificar_turnstile("tok", "1.1.4.3")
+    assert ok is False
+    assert "timeout-or-duplicate" in caplog.text and "usebusao.com" in caplog.text
+    assert registros == []
+
+
+@pytest.mark.asyncio
+async def test_secret_recusado_vai_para_o_admin(monkeypatch):
+    registros = _com_secret(monkeypatch)
+
+    class _Resp:
+        def json(self):
+            return {"success": False, "error-codes": ["invalid-input-secret"]}
+
+    async def _post(*_args, **_kwargs):
+        return _Resp()
+
+    monkeypatch.setattr("httpx.AsyncClient.post", _post)
+    assert await verificar_turnstile("tok", "1.1.4.4") is False
+    assert len(registros) == 1

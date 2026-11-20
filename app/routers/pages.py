@@ -873,6 +873,7 @@ async def contato_post(
     honeypot_field: str | None = Form(None),
     form_ts: str | None = Form(None, alias="fts"),
     cf_turnstile_response: str | None = Form(None, alias="cf-turnstile-response"),
+    cf_turnstile_erro: str | None = Form(None, alias="cf-turnstile-erro"),
     db: AsyncSession = Depends(get_db),
 ):
     """Adapter HTTP do contato: monta a política, chama o portão, traduz o veredito."""
@@ -899,6 +900,7 @@ async def contato_post(
         honeypot=honeypot_field,
         token=form_ts,
         turnstile=cf_turnstile_response,
+        turnstile_erro=cf_turnstile_erro,
     )
     if veredito.veredito == "limitado":
         return _erro("Você já enviou algumas mensagens agora há pouco. Aguarde alguns minutos.")
@@ -1106,6 +1108,7 @@ async def processar_adote_enviar(
     honeypot_field: str = Form(""),
     fts: str = Form(""),
     cf_turnstile_response: str | None = Form(None, alias="cf-turnstile-response"),
+    cf_turnstile_erro: str | None = Form(None, alias="cf-turnstile-erro"),
     is_human: str = Form(""),
     foto1: UploadFile | None = File(None),
     foto2: UploadFile | None = File(None),
@@ -1144,6 +1147,7 @@ async def processar_adote_enviar(
         honeypot=honeypot_field,
         token=fts,
         turnstile=cf_turnstile_response,
+        turnstile_erro=cf_turnstile_erro,
         humano=is_human,
     )
     if veredito.veredito != "aceito":

@@ -145,8 +145,27 @@ def classificar_token(token: str | None) -> str:
 # ---------------------------------------------------------------------------
 
 
+# Códigos que apontam defeito de configuração nosso, não comportamento do
+# visitante. Do lado do navegador (``data-error-callback`` do widget):
+# 1101xx = sitekey inválida/inexistente/domínio não autorizado, 4000xx = sitekey
+# inválida/desativada. Do lado do servidor (``error-codes`` do siteverify):
+# secret ausente ou recusado. Qualquer um deles faz o Turnstile reprovar TODO
+# envio — foi o que se viu em out–nov/2026, com a sitekey dando 400020 —,
+# então vão para o log de erros do admin em vez de virar só "suspeito".
+_PREFIXOS_ERRO_CONFIG_WIDGET = ("1101", "4000")
+_ERROS_CONFIG_SERVIDOR = frozenset({"missing-input-secret", "invalid-input-secret"})
+
+
+def _erro_de_config_do_widget(codigo: str | None) -> bool:
+    return codigo is not None and codigo.startswith(_PREFIXOS_ERRO_CONFIG_WIDGET)
+
+
 async def verificar_turnstile(
-    token: str | None, ip: str | None, *, falha_aberto: bool = False
+    token: str | None,
+    ip: str | None,
+    *,
+    falha_aberto: bool = False,
+    erro_cliente: str | None = None,
 ) -> bool:
     """Valida o token do Cloudflare Turnstile pela API (server-side).
 
@@ -165,12 +184,29 @@ async def verificar_turnstile(
     novo); formulário que bloqueia falha **fechado**, mantendo a porta trancada
     enquanto o autor está na tela e pode reenviar. Token ausente ou recusado pela
     Cloudflare continua ``False`` nos dois casos.
+
+    ``erro_cliente`` é o código que o widget entregou ao ``data-error-callback``
+    no navegador (vazio quando o widget não falhou ou nem rodou). Toda reprovação
+    é logada com o porquê — token ausente (e o erro do widget, se houve) ou os
+    ``error-codes`` da Cloudflare —, para um falso positivo ser diagnosticável.
     """
     secret = get_settings().turnstile_secret_key
     if not secret:
         logger.warning("TURNSTILE_SECRET_KEY não configurada — verificação anti-bot pulada.")
         return True
+    erro_cliente = (erro_cliente or "").strip()[:40] or None
     if not token:
+        logger.warning(
+            "Turnstile reprovou: token ausente (erro do widget: %s, ip=%s)",
+            erro_cliente or "nenhum",
+            ip,
+        )
+        if _erro_de_config_do_widget(erro_cliente):
+            await registrar_erro(
+                "turnstile",
+                "Widget do Turnstile falhou no navegador por erro de configuração",
+                detalhes=f"código {erro_cliente} — confira a sitekey no painel da Cloudflare",
+            )
         return False
     try:
         import httpx
@@ -180,7 +216,7 @@ async def verificar_turnstile(
                 "https://challenges.cloudflare.com/turnstile/v0/siteverify",
                 data={"secret": secret, "response": token, "remoteip": ip or ""},
             )
-        return bool(resp.json().get("success"))
+        corpo = resp.json()
     except Exception as exc:
         # Falha de rede/parse ao falar com a Cloudflare. Registra sempre: se
         # persistir, esta camada parou de proteger (ou de deixar passar) em
@@ -191,6 +227,23 @@ async def verificar_turnstile(
             detalhes=f"{type(exc).__name__}: {exc}",
         )
         return falha_aberto
+
+    if corpo.get("success"):
+        return True
+    codigos = [str(c) for c in corpo.get("error-codes") or []]
+    logger.warning(
+        "Turnstile reprovou: error-codes=%s hostname=%s ip=%s",
+        ",".join(codigos) or "nenhum",
+        corpo.get("hostname"),
+        ip,
+    )
+    if _ERROS_CONFIG_SERVIDOR & set(codigos):
+        await registrar_erro(
+            "turnstile",
+            "Cloudflare recusou o secret do Turnstile",
+            detalhes=f"error-codes: {', '.join(codigos)}",
+        )
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -225,6 +278,7 @@ async def avaliar_envio(
     honeypot: str | None = None,
     token: str | None = None,
     turnstile: str | None = None,
+    turnstile_erro: str | None = None,
     humano: str | None = None,
 ) -> Resultado:
     """Aplica a política ao envio e devolve o veredito.
@@ -269,7 +323,7 @@ async def avaliar_envio(
     # Quem bloqueia mantém a Cloudflare como porta fechada; quem só marca não
     # pode transformar indisponibilidade nossa em suspeita sobre o visitante.
     if "turnstile" in camadas and not await verificar_turnstile(
-        turnstile, ip, falha_aberto=not bloqueia
+        turnstile, ip, falha_aberto=not bloqueia, erro_cliente=turnstile_erro
     ):
         motivos.append("turnstile")
         if bloqueia:

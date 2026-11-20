@@ -88,7 +88,17 @@
                         {% if turnstile_site_key %}
                         <!-- Cloudflare Turnstile (anti-bot verificado no servidor) -->
                         <div class="cf-turnstile mb-4" data-sitekey="{{ turnstile_site_key }}"
-                             data-refresh-expired="auto" data-retry="auto"></div>
+                             data-refresh-expired="auto" data-retry="auto"
+                             data-error-callback="turnstileErro"></div>
+                        {# Código de erro do widget (ex.: 400020 = sitekey inválida), para o
+                           servidor separar "widget quebrado" de "bot que nem rodou JS". #}
+                        <input type="hidden" name="cf-turnstile-erro" id="cf-turnstile-erro" value="">
+                        <script>
+                        function turnstileErro(codigo) {
+                            var campo = document.getElementById('cf-turnstile-erro');
+                            if (campo) campo.value = String(codigo || '');
+                        }
+                        </script>
                         {% endif %}
 
                         <div class="d-grid">
