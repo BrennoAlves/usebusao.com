@@ -1,96 +1,56 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-CLAUDE.md
-.serena/
-# Virtual Environment
+build/
+dist/
 .venv/
 venv/
-ENV/
-env/
 
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-.cursorrules
-
-# Environment variables
+# Configuração local e segredos
 .env
-.env.local
-.env.production
-.env.*.local
+.env.*
+!.env.example
 
-# Database
+# Banco de dados
 *.db
-*.sqlite
-*.sqlite3
 *.db-wal
 *.db-shm
 *.db-journal
+*.sqlite
+*.sqlite3
 
-# Uploads de usuários (conteúdo enviado não deve ser versionado)
+# Conteúdo enviado pelos usuários
 /app/static/uploads/adocao/*
 /app/static/uploads/recados/*
 !/app/static/uploads/adocao/.gitkeep
 !/app/static/uploads/recados/.gitkeep
 
-# Logs
+# Logs e resultados temporários de coleta
 logs/
 *.log
+*_results.json
 
-# OS
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# Testing
+# Testes e ferramentas
 .pytest_cache/
 .coverage
 htmlcov/
 coverage.xml
-*.cover
-.tox/
-.nox/
-
-# Playwright
+.mypy_cache/
+.ruff_cache/
 playwright-report/
 test-results/
 
-# Scraper results (temporary)
-*_results.json
+# Editor e sistema
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
 
-# Type checkers
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Ruff
-.ruff_cache/
-
-# Claude Code e config de agentes (local, não versionar)
+# Arquivos de assistentes de IA
 .claude/
+.serena/
+.cursorrules
+CLAUDE.md
 AGENTS.md
