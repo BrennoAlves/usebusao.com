@@ -1,5 +1,5 @@
 """
-Pacote do painel administrativo do UseBusao.
+Pacote do painel administrativo do usebusao.com.
 
 Monta o router principal incluindo todos os sub-módulos:
 - auth: login, logout, sessões

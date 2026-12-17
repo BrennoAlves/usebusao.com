@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_partials.html" as ui %}
 
-{% block title %}Horário de Ônibus {{ rota.numero }} {{ rota.nome }} - {{ empresa.nome }} | USEBUSAO.COM{% endblock %}
+{% block title %}Horário de Ônibus {{ rota.numero }} {{ rota.nome }} - {{ empresa.nome }} | usebusao.com{% endblock %}
 {% block meta_description %}Confira o horário de ônibus da linha {{ rota.numero }} - {{ rota.nome }} ({{ empresa.nome }}). Itinerário completo, paradas, ida e volta em São João del Rei e região. Atualizado!{% endblock %}
 {% block og_title %}Horário Rota {{ rota.numero }} - {{ rota.nome }} | usebusao.com{% endblock %}
 {% block og_description %}Veja os horários atualizados da linha {{ rota.numero }} {{ rota.nome }} ({{ empresa.nome }}). Dias úteis, sábados e domingos.{% endblock %}
@@ -21,7 +21,7 @@
 
 {# Atributos do botão de favoritar (repetidos no header mobile e desktop) #}
 {% set fav_attrs %}data-rota-id="{{ rota.id }}" data-rota-slug="{{ rota.slug }}" data-rota-numero="{{ rota.numero }}" data-rota-nome="{{ rota.nome }}" data-rota-origem="{{ rota.origem or '' }}" data-empresa-slug="{{ empresa.slug }}" data-empresa-nome="{{ empresa.nome }}"{% endset %}
-{% set share_attrs %}data-share-titulo="Linha {{ rota.numero }} - {{ rota.nome }}" data-share-texto="Horários da linha {{ rota.numero }} ({{ empresa.nome }}) no usebusão"{% endset %}
+{% set share_attrs %}data-share-titulo="Linha {{ rota.numero }} - {{ rota.nome }}" data-share-texto="Horários da linha {{ rota.numero }} ({{ empresa.nome }}) no usebusao.com"{% endset %}
 
 {% block navbar %}
 <!-- Header contextual (mobile/tablet) -->

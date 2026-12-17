@@ -2,7 +2,7 @@
 Rotas de autenticação do painel administrativo.
 
 Gerencia login, logout e redirecionamento de sessões
-para o painel admin do UseBusao.
+para o painel admin do usebusao.com.
 """
 
 import hmac

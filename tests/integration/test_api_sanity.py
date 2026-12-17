@@ -39,7 +39,7 @@ async def test_root_page(app_client):
     """Smoke de renderização da home."""
     response = await app_client.get("/")
     assert response.status_code == 200
-    assert "usebusão" in response.text.lower()
+    assert "usebusao.com" in response.text.lower()
 
 
 @pytest.mark.integration

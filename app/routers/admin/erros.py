@@ -61,7 +61,7 @@ async def admin_erros(
             "total_items": total_items,
             "abertos_count": int(abertos_count),
             "mostrar": mostrar,
-            "page_title": "Erros da Aplicação - Admin UseBusao",
+            "page_title": "Erros da Aplicação - Admin usebusao.com",
             "active_tab": "erros",
             "admin_prefix": ADMIN_PREFIX,
         },

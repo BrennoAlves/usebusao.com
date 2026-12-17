@@ -4,7 +4,7 @@
 {% set titulo_curto = corredor.ponta_a ~ " → " ~ corredor.ponta_b %}
 {% set empresas = corredor.rotas | map(attribute='empresa.nome') | unique | list %}
 
-{% block title %}Ônibus de {{ corredor.ponta_a }} para {{ corredor.ponta_b }} — horários | USEBUSAO.COM{% endblock %}
+{% block title %}Ônibus de {{ corredor.ponta_a }} para {{ corredor.ponta_b }} — horários | usebusao.com{% endblock %}
 {% block meta_description %}Horários de ônibus entre {{ corredor.ponta_a }} e {{ corredor.ponta_b }}, nos dois sentidos, com as linhas de {{ empresas | join(', ') }} num quadro só. Atualizado todo dia.{% endblock %}
 {% block og_title %}Ônibus {{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }} | usebusao.com{% endblock %}
 {% block og_description %}Todas as linhas que ligam {{ corredor.ponta_a }} a {{ corredor.ponta_b }}, de todas as viações, com os horários de hoje.{% endblock %}
@@ -34,7 +34,7 @@
         <span class="ms-auto d-flex gap-2">
             <button class="ctx-icon-btn brutal-press js-share-btn"
                     data-share-titulo="Ônibus {{ corredor.ponta_a }} ↔ {{ corredor.ponta_b }}"
-                    data-share-texto="Horários dos dois sentidos no usebusão"
+                    data-share-texto="Horários dos dois sentidos no usebusao.com"
                     aria-label="Compartilhar"><i class="bi bi-share-fill"></i></button>
         </span>
     </div>

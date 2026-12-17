@@ -1,4 +1,4 @@
-"""Type definitions for UseBusao."""
+"""Type definitions for usebusao.com."""
 
 from typing import NotRequired, TypedDict
 

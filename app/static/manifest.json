@@ -1,6 +1,6 @@
 {
-  "name": "USEBUSAO.COM - Horários de Ônibus",
-  "short_name": "USEBUSAO.COM",
+  "name": "usebusao.com - Horários de Ônibus",
+  "short_name": "usebusao.com",
   "description": "Consulte horários de ônibus atualizados e rotas em tempo real.",
   "start_url": "/",
   "display": "standalone",

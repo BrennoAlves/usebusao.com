@@ -1,5 +1,5 @@
 /* ============================================================================
-   Runtime do site público do usebusão.
+   Runtime do site público do usebusao.com.
 
    Saiu de dentro de base.html (697 linhas de <script> inline reenviadas em toda
    página, sem cache) para cá: o nginx serve /static/* com

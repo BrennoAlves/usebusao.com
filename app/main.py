@@ -1,4 +1,4 @@
-"""Ponto de entrada da aplicação UseBusao."""
+"""Ponto de entrada da aplicação usebusao.com."""
 
 import time
 from contextlib import asynccontextmanager
@@ -31,7 +31,7 @@ APP_PATH = Path(__file__).parent
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger = get_logger()
-    logger.info("Starting UseBusao application...")
+    logger.info("Starting usebusao.com application...")
 
     if settings.admin_api_key == "change-me-in-production":
         if not settings.debug:
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    logger.info("Shutting down UseBusao application...")
+    logger.info("Shutting down usebusao.com application...")
     stop_scheduler()
     await close_db()
     logger.info("Application shutdown complete")

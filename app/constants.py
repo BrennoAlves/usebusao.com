@@ -1,4 +1,4 @@
-"""Constantes compartilhadas do UseBusao."""
+"""Constantes compartilhadas do usebusao.com."""
 
 from enum import IntEnum, StrEnum
 from typing import Final

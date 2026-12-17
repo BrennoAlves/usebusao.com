@@ -15,7 +15,7 @@ def run(cmd: list[str]) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Runner de suíte de testes do UseBusao.")
+    parser = argparse.ArgumentParser(description="Runner de suíte de testes do usebusao.com.")
     parser.add_argument(
         "--scope",
         choices=("gate", "all", "live"),

@@ -148,4 +148,8 @@ Se você representa uma empresa e quer corrigir um dado, ou prefere mandar os ho
 
 ## Licença
 
-[MIT](LICENSE). Use, copie e adapte. Se levar para a sua cidade, me conta.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). Você pode ler, rodar, estudar e adaptar para uso pessoal, comunitário, de ensino ou de pesquisa. Uso comercial não é permitido sem autorização.
+
+Required Notice: Copyright (c) 2026 Brenno Alves (https://www.brennoalves.com)
+
+Quer levar para a sua cidade sem fins lucrativos? Pode, e me conta. Para qualquer uso comercial, fale comigo antes.

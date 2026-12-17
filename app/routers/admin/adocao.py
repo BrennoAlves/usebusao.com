@@ -89,7 +89,7 @@ async def admin_adocao(
             "total_pages": total_pages,
             "total_items": total_items,
             "pendentes_count": pendentes_count,
-            "page_title": "Adoção - Admin UseBusao",
+            "page_title": "Adoção - Admin usebusao.com",
             "active_tab": "adocao",
             "admin_prefix": ADMIN_PREFIX,
         },

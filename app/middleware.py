@@ -1,4 +1,4 @@
-"""Middlewares da aplicação UseBusao."""
+"""Middlewares da aplicação usebusao.com."""
 
 import asyncio
 import time

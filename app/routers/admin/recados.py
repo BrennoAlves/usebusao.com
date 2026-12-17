@@ -53,7 +53,7 @@ async def admin_recados(
             "total_items": total_items,
             "suspeitos_count": int(suspeitos_count),
             "filtro": filtro,
-            "page_title": "Recados - Admin UseBusao",
+            "page_title": "Recados - Admin usebusao.com",
             "active_tab": "recados",
             "admin_prefix": ADMIN_PREFIX,
         },

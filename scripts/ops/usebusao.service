@@ -1,10 +1,10 @@
-# Systemd service file for UseBusao
+# Systemd service file for usebusao.com
 # Copy to: /etc/systemd/system/usebusao.service
 # Enable: sudo systemctl enable usebusao
 # Start: sudo systemctl start usebusao
 
 [Unit]
-Description=UseBusao FastAPI
+Description=usebusao.com FastAPI
 After=network.target
 
 [Service]

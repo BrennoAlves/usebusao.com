@@ -1,4 +1,4 @@
-"""Exportações públicas dos models SQLAlchemy do UseBusao."""
+"""Exportações públicas dos models SQLAlchemy do usebusao.com."""
 
 from __future__ import annotations
 

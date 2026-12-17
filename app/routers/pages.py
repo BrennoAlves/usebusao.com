@@ -1,5 +1,5 @@
 """
-Rotas de páginas públicas do UseBusao.
+Rotas de páginas públicas do usebusao.com.
 
 Renderiza as páginas do frontend: home (com busca, favoritos e rotas populares),
 detalhes de empresa, detalhes de rota com tabela de horários, e listagem geral.

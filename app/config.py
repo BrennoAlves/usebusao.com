@@ -1,5 +1,5 @@
 """
-Configuração da aplicação UseBusao.
+Configuração da aplicação usebusao.com.
 
 Define todas as configurações via variáveis de ambiente usando Pydantic Settings,
 incluindo banco de dados, API, rate limiting, scraping, logging e acesso admin.
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     )
 
     # Application
-    app_name: str = "UseBusao"
+    app_name: str = "usebusao.com"
     app_version: str = "1.0.0"
     debug: bool = False
 
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # Scraping
     scraper_timeout: int = 30  # seconds
     scraper_retry_attempts: int = 3
-    scraper_user_agent: str = "UseBusao/1.0 (+https://usebusao.com)"
+    scraper_user_agent: str = "usebusao/1.0 (+https://usebusao.com)"
 
     # Scheduler
     scheduler_enabled: bool = True
